@@ -5,6 +5,8 @@
 @media(max-width:900px){.shell{grid-template-columns:1fr}.side{display:none}.top{padding:0 18px}.content{padding:22px 17px 90px}.stats{grid-template-columns:repeat(2,1fr)}.formula-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick{grid-template-columns:1fr}.layout2{grid-template-columns:1fr}.mobilebar{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:5;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom))}.mobilebar button{border:0;background:none;color:#718096;font-size:10px;display:grid;gap:3px;justify-items:center}.mobilebar button.active{color:#2476bd}.mobilebar span{font-size:18px}.top .crumb{font-size:12px}}
 @media(max-width:560px){.formula-grid{grid-template-columns:1fr}.pagehead{align-items:center}.pagehead h1{font-size:22px}.fieldgrid,.formrow{grid-template-columns:1fr}.search{min-width:0;flex:1;width:100%}.stats .card{padding:14px}.statval{font-size:23px}}
 /* v1.1.0 移动端细节修正 */
+html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+
 html{-webkit-text-size-adjust:100%}
 body{overscroll-behavior-y:contain}
 @media(max-width:560px){

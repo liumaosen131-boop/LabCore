@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""LabCore 前端冒烟测试：布局不溢出、无脚本报错、导出能下载、计算能出结果。
+
+用法：python3 tests/smoke.py [页面路径]
+依赖：pip install playwright && playwright install chromium
+"""
+import pathlib
+import sys
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PAGE = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "app" / "src" / "main" / "assets" / "index.html")
+URL = pathlib.Path(PAGE).resolve().as_uri()
+
+PAGES = ["home", "calc", "library", "batch", "history", "settings"]
+WIDTHS = [360, 390]
+CHROME = "/usr/local/bin/chromium"
+
+failures: list[str] = []
+
+
+def check(cond: bool, msg: str) -> None:
+    if cond:
+        print(f"  PASS  {msg}")
+    else:
+        print(f"  FAIL  {msg}")
+        failures.append(msg)
+
+
+def main() -> int:
+    launch_args = {"args": ["--no-sandbox"]}
+    if pathlib.Path(CHROME).exists():
+        launch_args["executable_path"] = CHROME
+
+    with sync_playwright() as p:
+        browser = p.chromium.launch(**launch_args)
+
+        for width in WIDTHS:
+            print(f"\n[{width}px] 布局检查")
+            ctx = browser.new_context(
+                viewport={"width": width, "height": 800},
+                device_scale_factor=2,
+                is_mobile=True,
+                has_touch=True,
+            )
+            page = ctx.new_page()
+            errors: list[str] = []
+            page.on("pageerror", lambda e: errors.append(str(e)))
+            page.goto(URL)
+            page.wait_for_timeout(400)
+
+            for name in PAGES:
+                page.evaluate(f"go('{name}')")
+                page.wait_for_timeout(150)
+                size = page.evaluate(
+                    "() => { const d = document.documentElement;"
+                    " return { sw: d.scrollWidth, cw: d.clientWidth }; }"
+                )
+                check(size["sw"] <= size["cw"], f"{name} 无横向溢出（{size['sw']}/{size['cw']}）")
+            check(not errors, f"无 JS 报错（{errors[:2]}）" if errors else "无 JS 报错")
+            ctx.close()
+
+        print("\n[功能] 计算与导出")
+        ctx = browser.new_context(
+            viewport={"width": 390, "height": 800},
+            device_scale_factor=2,
+            is_mobile=True,
+            accept_downloads=True,
+        )
+        page = ctx.new_page()
+        page.goto(URL)
+        page.wait_for_timeout(400)
+
+        page.evaluate("go('calc')")
+        page.wait_for_timeout(300)
+        page.fill("#v_C", "0.03617")
+        page.fill("#v_V", "17.2")
+        page.fill("#v_M", "55.85")
+        page.fill("#v_m", "0.4096")
+        page.click('button[onclick*="doCalc"]')
+        page.wait_for_timeout(300)
+        result = page.inner_text("#calcResult")
+        check("结果" in result and any(ch.isdigit() for ch in result), "正向计算返回数值结果")
+
+        page.evaluate("go('settings')")
+        page.wait_for_timeout(200)
+        with page.expect_download(timeout=5000) as dl:
+            page.click("text=导出备份")
+        check(dl.value.suggested_filename == "LabCore_数据备份.json", "备份导出文件名正确")
+
+        page.evaluate("go('history')")
+        page.wait_for_timeout(200)
+        with page.expect_download(timeout=5000) as dl2:
+            page.click("text=导出记录")
+        check(dl2.value.suggested_filename.endswith(".csv"), "记录导出为 CSV")
+
+        page.evaluate("go('batch')")
+        page.wait_for_timeout(300)
+        page.click("text=＋ 添加样品行")
+        page.wait_for_timeout(200)
+        rows = page.evaluate("() => document.querySelectorAll('.tablewrap tbody tr').length")
+        check(rows >= 1, f"批量添加样品行（{rows} 行）")
+        page.click("text=计算全部")
+        page.wait_for_timeout(300)
+        filled = page.evaluate("() => document.querySelectorAll('.tablewrap tbody tr td:last-child').length")
+        check(filled >= 1, "批量计算有输出列")
+
+        ctx.close()
+        browser.close()
+
+    print()
+    if failures:
+        print(f"共 {len(failures)} 项失败：")
+        for f in failures:
+            print(" -", f)
+        return 1
+    print("全部通过")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

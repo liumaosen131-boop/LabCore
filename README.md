@@ -49,6 +49,19 @@ keytool -genkeypair -v -keystore release.jks -alias labcore \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
+## 测试
+
+```bash
+pip install playwright && python -m playwright install chromium
+python3 tests/smoke.py
+```
+
+冒烟测试覆盖：360px / 390px 两个宽度下 6 个页面无横向溢出、无 JS 报错、正向计算出结果、备份与记录能导出、批量录入可用。push 后 CI 会自动跑一遍。
+
+## 签名文件
+
+`release.jks`（别名 `labcore`）不在仓库里，单独保管，丢了就无法给已安装用户推送升级包。
+
 ## 数据说明
 
 公式与记录存在 WebView 的 localStorage，卸载或清缓存会丢，请定期用「导出备份」留一份 JSON。
