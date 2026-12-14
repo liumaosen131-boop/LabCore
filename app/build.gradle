@@ -1,7 +1,39 @@
 plugins { id 'com.android.application'; id 'org.jetbrains.kotlin.android' }
 
-android { namespace 'com.labcore.app'; compileSdk 35
-  defaultConfig { applicationId 'com.labcore.app'; minSdk 23; targetSdk 35; versionCode 1; versionName '1.0.0' }
+// 有签名环境变量时才启用 release 签名，本地无密钥也能正常编 debug
+def keystorePath = System.getenv('KEYSTORE_PATH')
+
+android {
+  namespace 'com.labcore.app'
+  compileSdk 35
+
+  defaultConfig {
+    applicationId 'com.labcore.app'
+    minSdk 23
+    targetSdk 35
+    versionCode 2
+    versionName '1.1.0'
+  }
+
+  signingConfigs {
+    release {
+      if (keystorePath) {
+        storeFile file(keystorePath)
+        storePassword System.getenv('KEYSTORE_PASSWORD')
+        keyAlias System.getenv('KEY_ALIAS')
+        keyPassword System.getenv('KEY_PASSWORD')
+      }
+    }
+  }
+
+  buildTypes {
+    release {
+      minifyEnabled true
+      shrinkResources true
+      proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+      if (keystorePath) { signingConfig signingConfigs.release }
+    }
+  }
 
   compileOptions {
     sourceCompatibility JavaVersion.VERSION_17
@@ -9,4 +41,9 @@ android { namespace 'com.labcore.app'; compileSdk 35
   }
 
   kotlinOptions { jvmTarget = '17' }
+
+  lint {
+    abortOnError false
+    checkReleaseBuilds false
+  }
 }

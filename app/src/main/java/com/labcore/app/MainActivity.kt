@@ -1,25 +1,179 @@
 package com.labcore.app
 
+import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.Intent
+import android.content.pm.ApplicationInfo
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.webkit.WebSettings
+import android.widget.Toast
 
 class MainActivity : Activity() {
-  private lateinit var web: WebView
-  override fun onCreate(savedInstanceState: Bundle?) {
-    super.onCreate(savedInstanceState)
-    web = WebView(this)
-    web.settings.javaScriptEnabled = true
-    web.settings.domStorageEnabled = true
-    web.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
-    web.webViewClient = WebViewClient()
-    web.webChromeClient = WebChromeClient()
-    setContentView(web)
-    if (savedInstanceState == null) web.loadUrl("file:///android_asset/index.html") else web.restoreState(savedInstanceState)
-  }
-  override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); web.saveState(outState) }
-  @Deprecated("Deprecated in Android API") override fun onBackPressed() { if (web.canGoBack()) web.goBack() else super.onBackPressed() }
+
+    private lateinit var web: WebView
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingName: String = "LabCore.txt"
+    private var pendingText: String = ""
+    private var lastBackAt: Long = 0L
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        web = WebView(this)
+        web.setBackgroundColor(Color.parseColor("#F3F6FA"))
+        web.overScrollMode = View.OVER_SCROLL_NEVER
+
+        with(web.settings) {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+            allowFileAccess = true
+            allowContentAccess = true
+            setSupportZoom(false)
+            builtInZoomControls = false
+        }
+
+        // 仅调试包开启 WebView 远程调试，正式包关闭
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
+            val debuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+            WebView.setWebContentsDebuggingEnabled(debuggable)
+        }
+
+        web.addJavascriptInterface(Bridge(), "LabCoreBridge")
+        web.webViewClient = WebViewClient()
+        web.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                view: WebView?,
+                callback: ValueCallback<Array<Uri>>?,
+                params: FileChooserParams?
+            ): Boolean {
+                filePathCallback?.onReceiveValue(null)
+                filePathCallback = callback ?: return false
+                val intent = params?.createIntent() ?: Intent(Intent.ACTION_GET_CONTENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "*/*"
+                }
+                return try {
+                    startActivityForResult(intent, REQ_FILE)
+                    true
+                } catch (e: Exception) {
+                    filePathCallback = null
+                    Toast.makeText(this@MainActivity, "无法打开文件选择器", Toast.LENGTH_SHORT).show()
+                    false
+                }
+            }
+        }
+
+        // 全面屏（Android 15 强制 edge-to-edge）安全区，避免状态栏压住页面顶部
+        web.setOnApplyWindowInsetsListener { view, insets ->
+            view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+            insets
+        }
+
+        setContentView(web)
+
+        if (savedInstanceState == null) {
+            web.loadUrl("file:///android_asset/index.html")
+        } else {
+            web.restoreState(savedInstanceState)
+        }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        web.saveState(outState)
+    }
+
+    override fun onDestroy() {
+        web.removeJavascriptInterface("LabCoreBridge")
+        web.destroy()
+        super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        if (web.canGoBack()) {
+            web.goBack()
+            return
+        }
+        val now = System.currentTimeMillis()
+        if (now - lastBackAt < 2000L) {
+            super.onBackPressed()
+            return
+        }
+        lastBackAt = now
+        Toast.makeText(this, "再按一次返回键退出", Toast.LENGTH_SHORT).show()
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+
+        if (requestCode == REQ_SAVE) {
+            val uri = data?.data
+            if (resultCode == RESULT_OK && uri != null) {
+                try {
+                    contentResolver.openOutputStream(uri)?.use {
+                        it.write(pendingText.toByteArray(Charsets.UTF_8))
+                        it.flush()
+                    }
+                    Toast.makeText(this, "已保存：$pendingName", Toast.LENGTH_SHORT).show()
+                } catch (e: Exception) {
+                    Toast.makeText(this, "保存失败：${e.message}", Toast.LENGTH_LONG).show()
+                }
+            } else {
+                Toast.makeText(this, "已取消保存", Toast.LENGTH_SHORT).show()
+            }
+            return
+        }
+
+        if (requestCode == REQ_FILE) {
+            val callback = filePathCallback
+            filePathCallback = null
+            callback?.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(resultCode, data))
+        }
+    }
+
+    private fun startSave(name: String, mime: String, text: String) {
+        pendingName = name
+        pendingText = text
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = mime
+            putExtra(Intent.EXTRA_TITLE, name)
+        }
+        try {
+            startActivityForResult(intent, REQ_SAVE)
+        } catch (e: Exception) {
+            Toast.makeText(this, "无法打开保存窗口：${e.message}", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    /** 给网页调用的桥：把 CSV / JSON 文本落到系统「另存为」 */
+    inner class Bridge {
+        @JavascriptInterface
+        fun saveFile(name: String?, mime: String?, text: String?) {
+            runOnUiThread { startSave(name ?: "LabCore.txt", mime ?: "text/plain", text ?: "") }
+        }
+
+        @JavascriptInterface
+        fun toast(message: String?) {
+            runOnUiThread { Toast.makeText(this@MainActivity, message ?: "", Toast.LENGTH_SHORT).show() }
+        }
+    }
+
+    companion object {
+        private const val REQ_SAVE = 1001
+        private const val REQ_FILE = 1002
+    }
 }
