@@ -28,6 +28,11 @@
   };
 
   function safeParse(s) { try { return JSON.parse(s || 'null'); } catch (e) { return null; } }
+  function clearAuth() {
+    state.token = ''; state.user = null; state.since = 0;
+    localStorage.removeItem(TK); localStorage.removeItem(UK); localStorage.removeItem(SK);
+  }
+
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
@@ -59,9 +64,16 @@
       body: opts.body ? JSON.stringify(opts.body) : undefined
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
-        if (!r.ok) throw new Error(data.error || ('请求失败 ' + r.status));
+        if (r.status === 401) {
+          clearAuth();
+          throw new Error('登录已过期，请重新登录');
+        }
+        if (!r.ok) throw new Error(data.error || ('服务器返回 ' + r.status));
         return data;
       });
+    }, function () {
+      // fetch 本身失败：多数是地址写错、没开 HTTPS 或被系统拦了明文
+      throw new Error('连不上服务器，请确认地址是 https:// 且手机能访问');
     });
   }
 
@@ -145,7 +157,8 @@
     var payload = pushPayload();
     return api('/api/sync', { method: 'POST', body: payload.body })
       .then(function (res) {
-        state.since = Number(res.now) || Date.now();
+        // 回退两分钟做游标：手机时钟比服务器慢时也不会漏记录，重复的会被幂等跳过
+        state.since = (Number(res.now) || Date.now()) - 120000;
         localStorage.setItem(SK, String(state.since));
         var pulled = mergeMine(res.records || []);
         if (pulled) {
@@ -411,8 +424,7 @@
       login: function () { doAuth('/api/login'); },
       register: function () { doAuth('/api/register'); },
       logout: function () {
-        state.token = ''; state.user = null; state.since = 0;
-        localStorage.removeItem(TK); localStorage.removeItem(UK); localStorage.removeItem(SK);
+        clearAuth();
         toast('已退出云端');
         renderRefresh();
       },
@@ -429,7 +441,7 @@
         var v = el ? String(el.value || '').trim() : '';
         if (!/^https?:\/\/[^\s]+$/i.test(v)) { toast('地址要写成 http(s)://开头'); return; }
         localStorage.setItem(AK, v.replace(/\/+$/, ''));
-        toast('已保存，正在连接…');
+        toast(/^http:\/\//i.test(v) ? '已保存；注意 http 地址可能被安卓拦，建议用 https' : '已保存，正在连接…');
         setTimeout(function () { location.reload(); }, 600);
       },
       setVis: function (v) {
