@@ -836,6 +836,8 @@
       '<div class="field"><label>结果小数位</label><input id="libE_dp" inputmode="numeric" value="' + (f.dp === null || f.dp === undefined ? '' : f.dp) + '" placeholder="留空跟随全局"></div>' +
       '<div class="field"><label>公式表达式</label><input id="libE_expr" value="' + escapeHtml(f.expr || '') + '"></div></div>' +
       '<div class="field" style="margin-top:12px"><label>变量定义（每行一个：变量符号,参数名称,默认值）</label>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' +
+      (typeof window.varChipsHtml === 'function' ? window.varChipsHtml() : '') + '</div>' +
       '<textarea id="libE_vars" rows="7">' + escapeHtml(varsText) + '</textarea></div>' +
       '<div class="hint">改完保存，团队库立刻生效。同事端在这条上点「有更新」就能拿到新版本。</div>' +
       '<div class="toolbar" style="margin-top:14px;justify-content:space-between">' +

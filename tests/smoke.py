@@ -158,6 +158,22 @@ def main() -> int:
         page.evaluate("go('library')")
         page.wait_for_timeout(300)
         check(page.locator(".formula button", has_text="修改").count() >= 1, "公式卡片有「修改」入口")
+        # 常用变量：新增公式默认带好，点按钮补，已有的不重复
+        page.evaluate("openFormula()")
+        page.wait_for_timeout(400)
+        txt = page.locator("textarea[name=vars]").input_value()
+        check("m,样品质量" in txt and "v,滴定数" in txt and "v0,空白" in txt
+              and "c,浓度" in txt and "M,摩尔质量" in txt, "新增公式默认带 5 个常用变量")
+        n0 = len([x for x in txt.split("\n") if x.strip()])
+        page.locator('[data-varadd="滴定数"]').click()
+        page.wait_for_timeout(200)
+        n1 = len([x for x in page.locator("textarea[name=vars]").input_value().split("\n") if x.strip()])
+        check(n1 == n0, "已存在的变量不会重复添加")
+        page.evaluate("() => { const t=document.querySelector('textarea[name=vars]'); t.value=t.value.split('\\n').filter(x=>x.indexOf('M,')!==0).join('\\n'); }")
+        page.locator('[data-varadd="摩尔质量"]').click()
+        page.wait_for_timeout(200)
+        check("M,摩尔质量" in page.locator("textarea[name=vars]").input_value(), "点按钮能把缺的变量补回来")
+        page.evaluate("closeModal()")
 
         # 多组：先填三份质量，再逐个填滴定数，自动出结果
         page.evaluate("localStorage.removeItem('lc_multi'); go('multi')")
