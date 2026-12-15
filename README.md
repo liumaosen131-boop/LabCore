@@ -2,15 +2,18 @@
 
 化验室离线计算工具（公式管理 / 正算 / 反算 / 批量录入 / 记录导出），前端是一份离线 HTML，外面套了一层原生 WebView 壳。
 
-- 版本：1.1.0（versionCode 2）
-- 体积：debug 894 KB，release（R8 压缩）103 KB
-- 依赖：无第三方库，纯 Android Framework + Kotlin 标准库
-- 权限：无（不联网、不读存储，导出走系统「另存为」）
+- 版本：1.2.0（versionCode 3）
+- 体积：debug 约 900 KB，release（R8 压缩）约 110 KB
+- 依赖：无第三方库，纯 Android Framework + Kotlin 标准库；同步服务端零 npm 依赖
+- 权限：无（不读存储，导出走系统「另存为」；云同步按需访问单一地址）
 
 ## 目录结构
 
 ```
 app/src/main/assets/index.html      整个应用界面与计算逻辑
+app/src/main/assets/config.js       云端地址默认值（留空=纯离线）
+app/src/main/assets/cloud.js        云同步、团队记录页、设置页云卡片
+server/server.js                    团队同步服务（Node 18+，无依赖，存 JSON）
 app/src/main/assets/manifest.webmanifest   PWA 清单（网页版可安装）
 app/src/main/assets/sw.js           网页版离线缓存
 app/src/main/java/.../MainActivity.kt     WebView 壳、保存/选文件桥接、返回键、全面屏适配
@@ -49,14 +52,42 @@ keytool -genkeypair -v -keystore release.jks -alias labcore \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
+## 团队云同步（可选）
+
+默认是纯离线版：不填服务器地址，App 只在本机存数据，界面上也不出现任何云端入口。想要「同事之间能看到彼此的计算结果」，启用分两步。
+
+**第一步，起服务**（公司内网或一台有公网 IP 的机器都行，只要 20 人内网访问，1 核 1G 足够）：
+
+```bash
+cd server
+DATA_FILE=/var/lib/labcore/data.json PORT=8787 INVITE_CODE=选一个邀请码 node server.js
+```
+
+- `DATA_FILE`：数据文件位置，务必放在会被备份的目录，整个团队的数据就这一个 JSON。
+- `INVITE_CODE`：设了就要求注册时填对邀请码，不设则任何人可注册（内网可留空）。
+- 正式用请套一层 HTTPS 反代（Nginx/Caddy），Android 9 以后默认禁止明文 HTTP，用 `http://` 会连不上。
+- 首个注册的账号自动是 admin（目前没有管理界面，只是字段标记）。
+
+接口只有 5 个：`/api/health`、`/api/register`、`/api/login`、`/api/sync`、`/api/team`，全部 JSON，详见 `server/server.js` 顶部注释。
+
+**第二步，填地址**：打开 App →「设置」→「团队服务器」→ 填 `https://你的域名` → 保存并连接。地址存在本机，不用重新打包；同一批 APK 谁部署都能用。
+
+登录后：
+
+- 新记录默认「团队可见」，可在设置里改成「仅自己」；私密记录只同步到你自己的设备，同事看不到。
+- 「团队记录」页（桌面在左侧「管理」组，手机在「记录」页右上角）列出全组可见的记录，支持按项目名/录入人筛选。
+- 同步是手动的（点「立即同步」）＋ 登录后自动跑一次。计算本身永不等待网络，断网照常用。
+- 冲突按 `updated_at` 后写胜；删除是软删除，会带墓碑同步到别人手机上。
+
 ## 测试
 
 ```bash
 pip install playwright && python -m playwright install chromium
-python3 tests/smoke.py
+python3 tests/smoke.py     # 界面冒烟：布局 / 报错 / 计算 / 导出
+python3 tests/cloud.py     # 云同步：自动起临时服务，两个账号验证可见性与删除
 ```
 
-冒烟测试覆盖：360px / 390px 两个宽度下 6 个页面无横向溢出、无 JS 报错、正向计算出结果、备份与记录能导出、批量录入可用。push 后 CI 会自动跑一遍。
+`tests/smoke.py` 覆盖 360px / 390px 两个宽度下 6 个页面无横向溢出、无 JS 报错、正向计算出结果、备份与记录能导出、批量录入可用。`tests/cloud.py` 覆盖注册登录、记录同步、团队可见、私密隔离、删除同步。push 后 CI 会自动跑这两个。
 
 ## 签名文件
 
