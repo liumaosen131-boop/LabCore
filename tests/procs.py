@@ -86,12 +86,16 @@ def main() -> int:
         pg.wait_for_timeout(300)
         check(pg.locator(".pcard").count() == 3, "返回后回到列表")
 
-        # 未拍全的那条有提示
+        # 方法 7.10 二氧化钛：已补全
         pg.click('.pcard:has-text("方法 7.10")')
         pg.wait_for_timeout(300)
         d3 = pg.inner_text("#app")
-        check("待补" in d3 or "还没拍" in d3, "方法 7.10 标了「待补充」")
-        check(pg.locator(".pstep").count() == 5, "方法 7.10 录入了 4 步 + 待补充说明")
+        check("待补" not in d3 and "还没拍" not in d3, "方法 7.10 不再是「待补充」")
+        check(pg.locator(".pstep").count() == 7, "方法 7.10 完整 7 个步骤")
+        check(pg.locator(".pstep .why").count() == 7, "方法 7.10 每一步都带「为什么这么做」")
+        check("硫氰酸铵" in d3 and "硫酸高铁铵" in d3 and "滴定至" in d3, "方法 7.10 带全滴定步骤")
+        check("Ti³⁺" in d3 and "Fe³⁺" in d3 and "液封" in d3, "方法 7.10 带还原与终点原理")
+        check("w(TiO₂)" in d3 and "79.866" in d3 and "V₀" in d3, "方法 7.10 带二氧化钛计算公式与空白校正")
 
         # 首页有入口
         pg.evaluate("go('home')")
