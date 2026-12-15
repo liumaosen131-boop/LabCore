@@ -210,7 +210,8 @@
       }
       var incoming = {
         id: s.id, name: s.name, result: s.result, unit: s.unit, time: s.time,
-        expr: s.expr, visibility: s.visibility, updated_at: s.updated_at,
+        expr: s.expr, fid: s.fid || '', params: s.params || [],
+        visibility: s.visibility, updated_at: s.updated_at,
         synced_at: Date.now()
       };
       if (!cur) {
@@ -305,6 +306,13 @@
 
   /* ---------------- 状态显示 ---------------- */
 
+  function fmtTs(ts) {
+    var d = new Date(Number(ts));
+    if (isNaN(d.getTime())) return '还没同步';
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return (d.getMonth() + 1) + '-' + d.getDate() + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+
   function updateStatus(text) {
     var el = document.getElementById('lcCloudStatus');
     if (el) el.textContent = text;
@@ -336,11 +344,11 @@
       : guest ? (state.guest.name || '使用人') : '未设置使用人';
     var head = '<div class="card" style="margin-bottom:16px" id="lcCloudCard">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-      '<div><div class="statlabel">云端</div>' +
+      '<div style="flex:1 1 150px;min-width:0"><div class="statlabel">云端</div>' +
       '<div style="font-size:17px;font-weight:600;margin-top:4px">' + escapeHtml(who) + '</div>' +
-      '<div class="hint" id="lcCloudStatus">' +
+      '<div id="lcCloudStatus" style="font-size:12px;color:#7b8ea3;margin-top:3px;line-height:1.4">' +
       (logged || guest
-        ? (logged ? '上次同步 ' + (state.since ? new Date(state.since).toLocaleString() : '还没同步') : '')
+        ? (logged ? '上次同步 ' + (state.since ? fmtTs(state.since) : '还没同步') : '')
         : '填上姓名就能开始') +
       '</div></div>';
 
@@ -797,7 +805,7 @@
     var have = localNames();
     var admin = isAdmin();
     box.innerHTML = rows.map(function (f, i) {
-      var added = !!have[String(f.name || '').trim()];
+      var added = !!localMatch(f);
       var diff = added && libDiff(f);
       return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;border-bottom:1px solid #eef2f6;padding:10px 0">' +
         '<div style="min-width:180px;flex:1"><b style="font-size:14px">' + escapeHtml(f.name || '') + '</b>' +
@@ -825,14 +833,13 @@
     var card = document.createElement('div');
     card.id = 'lcLibCard';
     card.className = 'card';
-    card.style.marginBottom = '16px';
-    card.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-      '<div><div class="statlabel">团队公式库</div>' +
-      '<div style="font-size:16px;font-weight:600;margin-top:3px">选好了直接加到本机</div></div>' +
-      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+    card.style.marginBottom = '10px';
+    card.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">' +
+      '<div style="font-size:13px;font-weight:700;color:#334155">团队公式库</div>' +
+      '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
       '<button class="btn small" onclick="LC.cloud.reloadLibrary()">刷新</button>' +
-      (isAdmin() ? '<button class="btn small primary" onclick="LC.cloud.publishLibrary()">发布本机公式</button>' : '') +
-      '</div></div><div id="lcLibBody" style="margin-top:10px"><div class="hint">加载中…</div></div>';
+      (isAdmin() ? '<button class="btn small primary" onclick="LC.cloud.publishLibrary()">发布</button>' : '') +
+      '</div></div><div id="lcLibBody" style="margin-top:8px"><div class="hint">加载中…</div></div>';
     var pagehead = app.querySelector('.pagehead');
     if (pagehead && pagehead.nextSibling) app.insertBefore(card, pagehead.nextSibling);
     else app.insertBefore(card, app.firstChild);
@@ -840,9 +847,16 @@
   }
 
   // 本地这条和团队库是不是同一个版本
+  function localMatch(f) {
+    var arr = formulas || [];
+    if (f && f.id) { var byId = arr.find(function (x) { return x.id === f.id; }); if (byId) return byId; }
+    var nm = String((f && f.name) || '').trim();
+    return arr.find(function (x) { return String(x.name || '').trim() === nm; }) || null;
+  }
+
   function libDiff(f) {
     try {
-      var l = (formulas || []).find(function (x) { return String(x.name || '').trim() === String(f.name || '').trim(); });
+      var l = localMatch(f);
       if (!l) return false;
       return String(l.expr || '') !== String(f.expr || '')
         || String(l.unit || '') !== String(f.unit || '')
@@ -947,7 +961,7 @@
     if (!f) return;
     var name = String(f.name || '').trim();
     try {
-      var target = (formulas || []).find(function (x) { return String(x.name || '').trim() === name; });
+      var target = localMatch(f);
       if (!target) { addFromLibrary(i); return; }
       target.expr = f.expr || target.expr;
       target.unit = f.unit || target.unit;
@@ -965,7 +979,7 @@
   function publishLibrary() {
     if (!isAdmin()) { toast('只有管理员能发布'); return; }
     var list = [];
-    try { list = (formulas || []).map(function (f) { return { id: f.id, name: f.name, cat: f.cat, unit: f.unit, expr: f.expr, vars: f.vars }; }); } catch (e) { /* 忽略 */ }
+    try { list = (formulas || []).map(function (f) { return { id: f.id, name: f.name, cat: f.cat, unit: f.unit, expr: f.expr, vars: f.vars, dp: (f.dp === null || f.dp === undefined) ? null : f.dp }; }); } catch (e) { /* 忽略 */ }
     if (!list.length) { toast('本机没有公式'); return; }
     toast('正在发布 ' + list.length + ' 个公式…');
     api('/api/library', { method: 'POST', body: { formulas: list } })

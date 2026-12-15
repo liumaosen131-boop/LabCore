@@ -31,6 +31,7 @@ class MainActivity : Activity() {
     private var pendingText: String = ""
     private var lastBackAt: Long = 0L
     private var downloadId: Long = -1L
+    private var pendingInstallUrl: String? = null
     private var dlReceiver: BroadcastReceiver? = null
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -112,6 +113,21 @@ class MainActivity : Activity() {
         web.saveState(outState)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // 从「允许安装应用」页面回来：授权成功就直接续上下载
+        val pending = pendingInstallUrl
+        if (pending != null) {
+            // 只尝试一次，避免用户没授权时反复弹回设置页
+            pendingInstallUrl = null
+            if (!needInstallPermission()) {
+                startDownload(pending)
+            } else {
+                Toast.makeText(this, "还没允许安装应用，到设置里打开后再点更新", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     override fun onDestroy() {
         try {
             dlReceiver?.let { unregisterReceiver(it) }
@@ -126,6 +142,15 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        // 数字键盘弹着时，按返回先收键盘
+        try {
+            web.evaluateJavascript(
+                "(function(){try{var k=document.getElementById('lcKbd');" +
+                    "if(k&&k.style.display==='block'&&typeof kbdHide==='function')kbdHide(true);}catch(e){}})()",
+                null
+            )
+        } catch (e: Exception) {
+        }
         if (web.canGoBack()) {
             web.goBack()
             return
@@ -176,7 +201,9 @@ class MainActivity : Activity() {
 
     private fun startDownload(url: String) {
         if (needInstallPermission()) {
-            Toast.makeText(this, "请先允许本应用安装应用，再回来点更新", Toast.LENGTH_LONG).show()
+            // 记住这次要下载的地址，用户授权完回来自动接着下载，不用再点一次
+            pendingInstallUrl = url
+            Toast.makeText(this, "请打开「允许安装应用」，返回后自动开始下载", Toast.LENGTH_LONG).show()
             try {
                 startActivity(
                     Intent(

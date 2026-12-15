@@ -169,7 +169,7 @@ def main() -> int:
 
         page.evaluate("go('library')")
         page.wait_for_timeout(300)
-        check(page.locator(".formula button", has_text="修改").count() >= 1, "公式卡片有「修改」入口")
+        check(page.locator(".fl-item button", has_text="修改").count() >= 1, "公式卡片有「修改」入口")
         # 常用变量：新增公式默认带好，点按钮补，已有的不重复
         page.evaluate("openFormula()")
         page.wait_for_timeout(400)
@@ -191,17 +191,17 @@ def main() -> int:
         page.evaluate("localStorage.removeItem('lc_multi'); go('multi')")
         page.wait_for_timeout(400)
         kbd_type(page, ".mcom input[data-kbd='1']", "0.03617")
-        rows = page.locator(".mcard")
+        rows = page.locator(".mtab tbody tr")
         check(rows.count() == 3, f"默认 3 份样品（{rows.count()}）")
         for i, m in enumerate(["0.4096", "0.4102", "0.4091"]):
             kbd_type_loc(page, rows.nth(i).locator("input[data-kbd='1']").first, m)
         page.wait_for_timeout(250)
-        mid = page.locator(".mval").all_inner_texts()
+        mid = page.locator(".mres").all_inner_texts()
         check(all(not any(c.isdigit() for c in x) for x in mid), "只填质量时不出数（还差滴定数）")
         for i, v in enumerate(["17.20", "17.24", "17.18"]):
             kbd_type_loc(page, rows.nth(i).locator("input[data-kbd='1']").nth(1), v)
         page.wait_for_timeout(2600)
-        vals = page.locator(".mval").all_inner_texts()
+        vals = page.locator(".mres").all_inner_texts()
         check(len(vals) == 3 and all(any(c.isdigit() for c in x) for x in vals), f"三份全部出结果（{vals}）")
         stats = page.inner_text("#mStats")
         check("平均值" in stats and "极差" in stats, "底部给出平均值与极差")
@@ -210,10 +210,10 @@ def main() -> int:
         check(sum(1 for h in hist if "全铁" in h) >= 3, f"自动归档三条独立记录（{hist}）")
         page.click("text=＋ 加一份")
         page.wait_for_timeout(300)
-        check(page.locator(".mcard").count() == 4, "可加一份")
-        page.locator(".mcard").nth(3).locator(".mdel").click()
+        check(page.locator(".mtab tbody tr").count() == 4, "可加一份")
+        page.locator(".mtab tbody tr").nth(3).locator(".mdel2").click()
         page.wait_for_timeout(300)
-        check(page.locator(".mcard").count() == 3, "可删一份")
+        check(page.locator(".mtab tbody tr").count() == 3, "可删一份")
 
         # 键盘遮挡：视口变矮后聚焦靠下的输入框，应自动滚进可见区
         page.set_viewport_size({"width": 390, "height": 470})
@@ -221,7 +221,7 @@ def main() -> int:
         for _ in range(2):
             page.click("text=＋ 加一份")
             page.wait_for_timeout(200)
-        rows2 = page.locator(".mcard")
+        rows2 = page.locator(".mtab tbody tr")
         last = rows2.nth(rows2.count() - 1).locator("input").nth(2)
         last.click()
         page.wait_for_timeout(900)

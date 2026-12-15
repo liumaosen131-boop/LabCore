@@ -180,7 +180,7 @@ def main() -> int:
             _pg = b
             for _sel, _val in [("#v_C", "0.03617"), ("#v_V", "17.2"), ("#v_M", "55.85"), ("#v_m", "0.4096")]:
                 _pg.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}", [_sel, _val])
-            b.wait_for_timeout(4500)  # 2s 自动记录 + 1.2s 防抖 + 网络
+            b.wait_for_timeout(7500)  # 5s 静默记账 + 1.2s 防抖 + 网络
             txt = b.text_content("body") or ""
             check("上报" not in txt and "上传" not in txt, "同事端不出现上报字眼")
 

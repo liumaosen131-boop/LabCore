@@ -101,7 +101,7 @@ def main() -> int:
             a.wait_for_timeout(400)
             for _sel, _val in [("#v_C", "0.03617"), ("#v_V", "17.2"), ("#v_M", "55.85"), ("#v_m", "0.4096")]:
                 a.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}", [_sel, _val])
-            a.wait_for_timeout(3800)  # 输入完自动出结果 + 2s 自动记录
+            a.wait_for_timeout(7000)  # 输入完自动出结果 + 5s 静默记账
             a_count = a.evaluate("history.length")
             check(a_count >= 1, f"设备A 本机有记录（{a_count} 条）")
 
@@ -128,7 +128,7 @@ def main() -> int:
             a.evaluate("go('settings')")
             a.wait_for_timeout(600)
             a.click('button:has-text("立即同步")')
-            a.wait_for_timeout(2200)
+            a.wait_for_timeout(8000)
             a.evaluate("go('history')")
             a.wait_for_timeout(600)
             a_body = a.text_content("#app") or ""
