@@ -495,17 +495,14 @@
   }
 
   // 计算完成后立刻给新记录盖上 id / 可见范围，这样同步不必刷新页面
-  ['doCalc', 'solveReverse'].forEach(function (fn) {
+  ['doCalc', 'solveReverse', 'recordCalc'].forEach(function (fn) {
     var orig = window[fn];
     if (typeof orig !== 'function') return;
     window[fn] = function () {
-      var out;
-      try {
-        out = orig.apply(this, arguments);
-      } catch (e) {
-        throw e;
-      }
-      var list = readList(LS_HISTORY);
+      var out = orig.apply(this, arguments);
+      var list = null;
+      try { if (typeof history !== 'undefined' && Array.isArray(history)) list = history; } catch (e) { /* 忽略 */ }
+      if (!list) list = readList(LS_HISTORY);
       var first = list[0];
       if (first && !first.id) {
         first.id = uuid();

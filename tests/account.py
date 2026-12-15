@@ -108,10 +108,9 @@ def main() -> int:
             a.wait_for_timeout(400)
             res = a.locator("#calcResult").bounding_box()
             last = a.locator("#v_m").bounding_box()
-            btn = a.locator('.calc-card .toolbar button').first.bounding_box()
             check(res and res["y"] + res["height"] <= 844, f"结果区在第一屏（y={res and round(res['y']+res['height'])}）")
             check(last and last["y"] + last["height"] <= 844, f"最后一个参数不用滑动（y={last and round(last['y']+last['height'])}）")
-            check(btn and btn["y"] + btn["height"] <= 844, "计算按钮在第一屏")
+            check(a.locator('button[onclick*="doCalc"]').count() == 0, "计算页不用点按钮")
 
             # 先加一个只有管理员才有的自定义公式，再发布到团队库
             a.evaluate(
@@ -153,8 +152,11 @@ def main() -> int:
             # 同事算一次，自动归档
             b.evaluate("go('calc')")
             b.wait_for_timeout(500)
-            b.click('.calc-card .toolbar button')
-            b.wait_for_timeout(3200)
+            b.fill("#v_C", "0.03617")
+            b.fill("#v_V", "17.2")
+            b.fill("#v_M", "55.85")
+            b.fill("#v_m", "0.4096")
+            b.wait_for_timeout(4500)  # 2s 自动记录 + 1.2s 防抖 + 网络
             txt = b.text_content("body") or ""
             check("上报" not in txt and "上传" not in txt, "同事端不出现上报字眼")
 

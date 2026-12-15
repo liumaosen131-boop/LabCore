@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "app" / "src" / "main" / "assets" / "index.html")
 URL = pathlib.Path(PAGE).resolve().as_uri()
 
-PAGES = ["home", "calc", "library", "batch", "history", "settings"]
+PAGES = ["home", "calc", "library", "molar", "history", "settings"]
 WIDTHS = [360, 390]
 CHROME = "/usr/local/bin/chromium"
 
@@ -87,10 +87,25 @@ def main() -> int:
         page.fill("#v_V", "17.2")
         page.fill("#v_M", "55.85")
         page.fill("#v_m", "0.4096")
-        page.click('button[onclick*="doCalc"]')
-        page.wait_for_timeout(300)
+        page.wait_for_timeout(400)  # 不点按钮，等自动出结果
         result = page.inner_text("#calcResult")
-        check("结果" in result and any(ch.isdigit() for ch in result), "正向计算返回数值结果")
+        check(any(ch.isdigit() for ch in result), "输入完不用点计算，自动出结果")
+        check(page.locator('button[onclick*="doCalc"]').count() == 0, "计算页已无「计算」按钮")
+
+        page.evaluate("go('molar')")
+        page.wait_for_timeout(300)
+        page.fill("#molarIn", "Fe2O3")
+        page.wait_for_timeout(200)
+        mm = page.inner_text("#molarOut")
+        check("159.6" in mm, f"Fe2O3 摩尔质量（{mm.splitlines()[-1][:40] if mm else '空'}）")
+        page.fill("#molarIn", "CuSO4·5H2O")
+        page.wait_for_timeout(200)
+        mm2 = page.inner_text("#molarOut")
+        check("249.6" in mm2, "结晶水 CuSO4·5H2O 可解析")
+
+        page.evaluate("go('library')")
+        page.wait_for_timeout(300)
+        check(page.locator(".formula button", has_text="修改").count() >= 1, "公式卡片有「修改」入口")
 
         page.evaluate("go('settings')")
         page.wait_for_timeout(200)
@@ -104,16 +119,7 @@ def main() -> int:
             page.click("text=导出记录")
         check(dl2.value.suggested_filename.endswith(".csv"), "记录导出为 CSV")
 
-        page.evaluate("go('batch')")
-        page.wait_for_timeout(300)
-        page.click("text=＋ 添加样品行")
-        page.wait_for_timeout(200)
-        rows = page.evaluate("() => document.querySelectorAll('.tablewrap tbody tr').length")
-        check(rows >= 1, f"批量添加样品行（{rows} 行）")
-        page.click("text=计算全部")
-        page.wait_for_timeout(300)
-        filled = page.evaluate("() => document.querySelectorAll('.tablewrap tbody tr td:last-child').length")
-        check(filled >= 1, "批量计算有输出列")
+        check(page.locator('[data-page="batch"]').count() == 0, "批量计算入口已移除")
 
         ctx.close()
         browser.close()
