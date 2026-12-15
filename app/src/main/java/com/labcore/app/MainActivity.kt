@@ -39,6 +39,16 @@ class MainActivity : Activity() {
             cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
             allowFileAccess = true
             allowContentAccess = true
+
+            // 页面本身是从 assets 里用 file:// 加载的，Android WebView 默认不允许
+            // file:// 页面发起跨域请求（fetch 会被直接拦掉，表现为“连不上服务器”）。
+            // 云同步要访问 https 的服务器，必须显式放开这两个开关。
+            // App 不加载任何外部网页，只有本地这个是可信内容，风险可控。
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = true
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = true
+
             setSupportZoom(false)
             builtInZoomControls = false
         }
