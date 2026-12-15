@@ -2,7 +2,7 @@
 
 化验室离线计算工具（公式管理 / 正算 / 反算 / 批量录入 / 记录导出），前端是一份离线 HTML，外面套了一层原生 WebView 壳。
 
-- 版本：1.2.3（versionCode 6）
+- 版本：1.2.4（versionCode 7）
 - 体积：debug 约 900 KB，release（R8 压缩）约 110 KB
 - 依赖：无第三方库，纯 Android Framework + Kotlin 标准库；同步服务端零 npm 依赖
 - 权限：无（不读存储，导出走系统「另存为」；云同步按需访问单一地址）
@@ -55,6 +55,11 @@ keytool -genkeypair -v -keystore release.jks -alias labcore \
 ```
 
 ## 团队云同步（可选）
+
+> **线上已部署**：腾讯云 SCF（广州），地址 `https://1302377633-k5a65stue1.ap-guangzhou.tencentscf.com`，
+> 已内置在 App 的 `assets/config.js` 里，装好即可用；团队口令 `LAB2026`（函数环境变量 `TEAM_CODE`）。
+> 数据存在该账号 COS 桶 `labcore-1302377633` 的对象 `labcore/data.json`。
+
 
 默认是纯离线版：不填服务器地址，App 只在本机存数据，界面上也不出现任何云端入口。想要「同事之间能看到彼此的计算结果」，先选一种部署方式，再在 App 里填地址。
 
