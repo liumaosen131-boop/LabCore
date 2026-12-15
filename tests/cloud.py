@@ -80,6 +80,12 @@ def main() -> int:
                                           is_mobile=True, has_touch=True)
                 pg = ctx.new_page()
                 pg.add_init_script(f"localStorage.setItem('lc_api','{base}')")
+                # 更新弹窗会挡住按钮，这里屏蔽掉
+                pg.route("**/api/version*", lambda route: route.fulfill(
+                    status=200,
+                    headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                    body='{"versionCode":0,"versionName":"","notes":""}',
+                ))
                 pg.goto(url)
                 pg.wait_for_timeout(600)
                 return ctx, pg
