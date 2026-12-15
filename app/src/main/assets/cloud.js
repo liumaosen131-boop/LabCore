@@ -693,8 +693,8 @@
   function gateHtml() {
     return '<div style="max-width:420px;margin:0 auto;padding:28px 18px">' +
       '<div style="display:flex;align-items:center;gap:12px;margin:8px 0 22px">' +
-      '<div style="width:44px;height:44px;border-radius:13px;background:#2878c8;color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px">L</div>' +
-      '<div><div style="font-size:19px;font-weight:700">LabCore 化验计算</div>' +
+      '<div style="width:44px;height:44px;border-radius:13px;background:#133d34;color:#fcf5ea;display:grid;place-items:center;font-weight:800;font-size:20px">森</div>' +
+      '<div><div style="font-size:19px;font-weight:700">森的计算器</div>' +
       '<div style="font-size:12px;color:#718096">一人一个账号，记录自动归档</div></div></div>' +
       '<div class="card" style="padding:18px">' +
       '<div class="field"><label>昵称（显示在你的记录上）</label><input id="lcgName" placeholder="例如 刘茂森" autocomplete="nickname"></div>' +

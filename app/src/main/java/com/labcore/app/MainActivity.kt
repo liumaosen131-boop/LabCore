@@ -27,7 +27,7 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
-    private var pendingName: String = "LabCore.txt"
+    private var pendingName: String = "sen-calculator.txt"
     private var pendingText: String = ""
     private var lastBackAt: Long = 0L
     private var downloadId: Long = -1L
@@ -222,10 +222,10 @@ class MainActivity : Activity() {
                 try { dm.remove(downloadId) } catch (e: Exception) {}
             }
             val req = DownloadManager.Request(Uri.parse(url))
-                .setTitle("LabCore 更新")
+                .setTitle("森的计算器 更新")
                 .setDescription("正在下载新版本")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "LabCore-update.apk")
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "SenCalculator-update.apk")
                 .setMimeType("application/vnd.android.package-archive")
             downloadId = dm.enqueue(req)
             Toast.makeText(this, "开始下载，完成后会自动弹出安装", Toast.LENGTH_SHORT).show()
@@ -293,7 +293,7 @@ class MainActivity : Activity() {
     inner class Bridge {
         @JavascriptInterface
         fun saveFile(name: String?, mime: String?, text: String?) {
-            runOnUiThread { startSave(name ?: "LabCore.txt", mime ?: "text/plain", text ?: "") }
+            runOnUiThread { startSave(name ?: "sen-calculator.txt", mime ?: "text/plain", text ?: "") }
         }
 
         @JavascriptInterface
