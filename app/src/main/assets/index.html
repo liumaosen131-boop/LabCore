@@ -54,6 +54,8 @@ body{overscroll-behavior-y:contain}
 .mfields .field input{font-size:15px;padding:7px 9px}
 .mfields .field label{font-size:11px}
 .mhint{font-size:12px;color:var(--muted);margin-top:8px}
+.kb-open .mobilebar{display:none!important}
+body.kb-open .content{padding-bottom:20px}
 .mdel{border:none;background:transparent;color:#a8b3c2;font-size:20px;line-height:1;padding:0 2px 2px;margin-left:2px}
 .mhint2{font-size:11px;color:var(--muted);margin-top:5px}
 .mhint2:empty{display:none}
@@ -775,11 +777,11 @@ function mCompute(f,row){
 
 function mRenderRow(f,row,idx){
   var p=mSplit(f),r=mCompute(f,row);
-  var valHtml='—';
+  var valHtml='';
   if(r.val!==undefined)valHtml=mFmt(r.val);
   else if(r.err)valHtml='公式有误';
   var inputs=p.per.map(function(v){
-    return '<div class="field"><label>'+esc(v[1])+'</label><input type="number" step="any" inputmode="decimal" id="mv_'+row.id+'_'+v[0]+'" value="'+esc(row.vals[v[0]]||'')+'" placeholder="'+esc(v[2]||'0')+'" oninput="mSet(\''+row.id+'\',\''+v[0]+'\',this.value)"></div>';
+    return '<div class="field"><label>'+esc(v[1])+'</label><input type="number" step="any" inputmode="decimal" id="mv_'+row.id+'_'+v[0]+'" value="'+esc(row.vals[v[0]]||'')+'" placeholder="" oninput="mSet(\''+row.id+'\',\''+v[0]+'\',this.value)"></div>';
   }).join('');
   var perMiss=r.wait?r.wait.filter(function(x){return p.per.some(function(v){return v[1]===x})}):[];
   return '<div class="mcard"><div class="mhead"><input value="'+esc(row.label)+'" oninput="mLabel(\''+row.id+'\',this.value)" aria-label="样品名"><span class="mval'+(r.val===undefined?' dim':'')+'" id="mvout_'+row.id+'">'+valHtml+'</span><button class="mdel" onclick="mDelRow(\''+row.id+'\')" aria-label="删除这份">×</button></div>'+
@@ -835,7 +837,7 @@ function mStatsHtml(){
 function mRefreshRow(id){
   var f=mF(),row=multi.rows.find(function(x){return x.id===id});if(!f||!row)return;
   var r=mCompute(f,row),el=document.getElementById('mvout_'+id);
-  if(el){el.textContent=r.val!==undefined?mFmt(r.val):(r.err?'公式有误':'—');el.classList.toggle('dim',r.val===undefined);}
+  if(el){el.textContent=r.val!==undefined?mFmt(r.val):(r.err?'公式有误':'');el.classList.toggle('dim',r.val===undefined);}
   var hd=document.getElementById('mhint_'+id);
   if(hd){var pm=r.wait?r.wait.filter(function(x){return mSplit(f).per.some(function(v){return v[1]===x})}):[];hd.textContent=pm.length?'还差 '+pm.join('、'):'';}
   var st=document.getElementById('mStats');if(st)st.innerHTML=mStatsHtml();
@@ -889,6 +891,50 @@ function mRecord(f,row,val,vals){
     try{if(window.LC&&LC.cloud&&LC.cloud.touch)LC.cloud.touch();}catch(e){}
   },1500);
 }
+
+/* ---------------- 软键盘遮挡处理：聚焦输入框时滚到看得见的位置 ---------------- */
+(function(){
+  function visBottom(){
+    var vv=window.visualViewport;
+    return vv?(vv.offsetTop+vv.height):window.innerHeight;
+  }
+  function visTop(){
+    var vv=window.visualViewport;
+    return vv?vv.offsetTop:0;
+  }
+  function ensure(el){
+    if(!el||!el.getBoundingClientRect)return;
+    try{el.scrollIntoView({block:'center'});}catch(e){try{el.scrollIntoView();}catch(e2){}}
+    var r=el.getBoundingClientRect();
+    var padTop=76,padBottom=96;
+    if(r.top<visTop()+padTop){
+      window.scrollBy(0,r.top-(visTop()+padTop));
+    }else if(r.bottom>visBottom()-padBottom){
+      window.scrollBy(0,r.bottom-(visBottom()-padBottom));
+    }
+  }
+  var last=null;
+  document.addEventListener('focusin',function(e){
+    var el=e.target;
+    if(!el||!el.tagName||!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))return;
+    last=el;
+    document.body.classList.add('kb-open');
+    setTimeout(function(){ensure(el);},260);
+    setTimeout(function(){ensure(el);},600);
+  },true);
+  document.addEventListener('focusout',function(){
+    setTimeout(function(){
+      var a=document.activeElement;
+      if(!a||!/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName||''))document.body.classList.remove('kb-open');
+    },180);
+  },true);
+  if(window.visualViewport){
+    window.visualViewport.addEventListener('resize',function(){
+      var a=document.activeElement;
+      if(a&&last===a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName||''))setTimeout(function(){ensure(a);},140);
+    });
+  }
+})();
 
 function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='multi')a.innerHTML=multiPage();if(page==='history')a.innerHTML=historyPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);}
 function home(){let cats=[...new Set(formulas.map(f=>f.cat))];return head('化验室工作台','常用检测计算集中管理，公式只保留一个标准入口。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="grid stats"><div class="card"><div class="statlabel">公式总数</div><div class="statval">${formulas.length}</div><div class="statfoot">已去重的公式项目</div></div><div class="card"><div class="statlabel">累计计算</div><div class="statval">${history.length}</div><div class="statfoot">本机历史记录</div></div><div class="card"><div class="statlabel">自定义公式</div><div class="statval">${formulas.filter(f=>f.custom).length}</div><div class="statfoot">可随时编辑管理</div></div><div class="card"><div class="statlabel">运行状态</div><div class="statval" style="font-size:20px;color:var(--green)">离线可用</div><div class="statfoot">数据保存在当前设备</div></div></div><div class="grid quick"><div class="card quickcard" onclick="go('calc')"><div class="quickicon">∑</div><div><b>开始计算</b><small>选择项目，输入参数并正算或反算</small></div></div><div class="card quickcard" onclick="go('molar')"><div class="quickicon">⚖</div><div><b>摩尔质量查询</b><small>查元素原子量、化合物分子量</small></div></div><div class="card quickcard" onclick="openFormula()"><div class="quickicon">＋</div><div><b>创建公式</b><small>按自己的检测方法新增公式</small></div></div></div><div class="sectiontitle"><h2>最近使用的公式</h2><button class="btn small" onclick="go('library')">查看全部 →</button></div><div class="grid formula-grid">${formulas.slice(0,6).map(formulaCard).join('')}</div><div class="sectiontitle"><h2>最近计算记录</h2><button class="btn small" onclick="go('history')">全部记录 →</button></div>${history.length?`<div class="card tablewrap"><table><thead><tr><th>项目</th><th>结果</th><th>单位</th><th>时间</th></tr></thead><tbody>${history.slice(0,5).map(h=>`<tr><td>${esc(h.name)}</td><td><b>${esc(h.result)}</b></td><td>${esc(h.unit)}</td><td>${esc(h.time)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="card empty">还没有计算记录</div>`}`}

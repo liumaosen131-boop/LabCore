@@ -153,7 +153,7 @@ def main() -> int:
             rows.nth(i).locator("input").nth(1).fill(m)
         page.wait_for_timeout(250)
         mid = page.locator(".mval").all_inner_texts()
-        check(all(x == "—" for x in mid), "只填质量时不出数（还差滴定数）")
+        check(all(not any(c.isdigit() for c in x) for x in mid), "只填质量时不出数（还差滴定数）")
         for i, v in enumerate(["17.20", "17.24", "17.18"]):
             rows.nth(i).locator("input").nth(2).fill(v)
         page.wait_for_timeout(2600)
@@ -170,6 +170,24 @@ def main() -> int:
         page.locator(".mcard").nth(3).locator(".mdel").click()
         page.wait_for_timeout(300)
         check(page.locator(".mcard").count() == 3, "可删一份")
+
+        # 键盘遮挡：视口变矮后聚焦靠下的输入框，应自动滚进可见区
+        page.set_viewport_size({"width": 390, "height": 470})
+        page.wait_for_timeout(250)
+        for _ in range(2):
+            page.click("text=＋ 加一份")
+            page.wait_for_timeout(200)
+        rows2 = page.locator(".mcard")
+        last = rows2.nth(rows2.count() - 1).locator("input").nth(2)
+        last.click()
+        page.wait_for_timeout(900)
+        bb = last.bounding_box()
+        check(bool(bb) and bb["y"] >= 0 and bb["y"] + bb["height"] <= 470,
+              f"键盘弹出时输入框自动进入可见区（y={bb and round(bb['y'])}）")
+        check(page.evaluate("getComputedStyle(document.querySelector('.mobilebar')).display") == "none",
+              "输入时底栏自动收起")
+        page.set_viewport_size({"width": 390, "height": 844})
+        page.wait_for_timeout(250)
 
         page.evaluate("go('settings')")
         page.wait_for_timeout(200)
