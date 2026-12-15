@@ -552,6 +552,17 @@
         renderRefresh();
       },
       sync: function () { syncNow({}); },
+      touch: function () {
+        var list = null;
+        try { if (typeof history !== 'undefined' && Array.isArray(history)) list = history; } catch (e) { /* 忽略 */ }
+        if (!list) list = readList(LS_HISTORY);
+        var first = list[0];
+        if (!first) return;
+        if (!first.id) { first.id = uuid(); first.visibility = 'team'; }
+        first.updated_at = Date.now();
+        writeList(LS_HISTORY, list);
+        autoPush();
+      },
       gateSubmit: function () { gateSubmit(); },
       gateSwitch: function () {
         gateMode = gateMode === 'register' ? 'login' : 'register';

@@ -143,6 +143,34 @@ def main() -> int:
         page.wait_for_timeout(300)
         check(page.locator(".formula button", has_text="修改").count() >= 1, "公式卡片有「修改」入口")
 
+        # 多组：先填三份质量，再逐个填滴定数，自动出结果
+        page.evaluate("localStorage.removeItem('lc_multi'); go('multi')")
+        page.wait_for_timeout(400)
+        page.locator(".card").first.locator("input[type=number]").first.fill("0.03617")
+        rows = page.locator(".mcard")
+        check(rows.count() == 3, f"默认 3 份样品（{rows.count()}）")
+        for i, m in enumerate(["0.4096", "0.4102", "0.4091"]):
+            rows.nth(i).locator("input").nth(1).fill(m)
+        page.wait_for_timeout(250)
+        mid = page.locator(".mval").all_inner_texts()
+        check(all(x == "—" for x in mid), "只填质量时不出数（还差滴定数）")
+        for i, v in enumerate(["17.20", "17.24", "17.18"]):
+            rows.nth(i).locator("input").nth(2).fill(v)
+        page.wait_for_timeout(2600)
+        vals = page.locator(".mval").all_inner_texts()
+        check(len(vals) == 3 and all(any(c.isdigit() for c in x) for x in vals), f"三份全部出结果（{vals}）")
+        stats = page.inner_text("#mStats")
+        check("平均值" in stats and "极差" in stats, "底部给出平均值与极差")
+        page.wait_for_selector("#mStats", timeout=3000)
+        hist = page.evaluate("history.slice(0,3).map(h=>h.name)")
+        check(sum(1 for h in hist if "全铁" in h) >= 3, f"自动归档三条独立记录（{hist}）")
+        page.click("text=＋ 加一份")
+        page.wait_for_timeout(300)
+        check(page.locator(".mcard").count() == 4, "可加一份")
+        page.locator(".mcard").nth(3).locator(".mdel").click()
+        page.wait_for_timeout(300)
+        check(page.locator(".mcard").count() == 3, "可删一份")
+
         page.evaluate("go('settings')")
         page.wait_for_timeout(200)
         with page.expect_download(timeout=5000) as dl:
