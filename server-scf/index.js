@@ -29,7 +29,7 @@ const TOKEN_TTL = Number(process.env.TOKEN_TTL_DAYS || 30) * 864e5;
 // 本地调试用：设了就把数据读写到本地文件，不碰 COS（生产别设）
 const LOCAL_FILE = process.env.LC_FILE_STORE || '';
 
-const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], tokens: {} });
+const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], tokens: {}, messages: [] });
 
 /* ---------------- COS 存储 ---------------- */
 
@@ -342,6 +342,53 @@ function handleLibraryDelete(db, body, user) {
   return [200, { ok: true, removed: before - db.library.length }, before !== db.library.length];
 }
 
+/* ---------- 公共大厅 ---------- */
+
+const CHAT_KEEP = 300;
+const CHAT_RETURN = 200;
+
+function chatVisible(db) {
+  return (db.messages || []).filter((m) => !m.deleted).slice(-CHAT_RETURN);
+}
+
+// 同一个人 5 秒内重复提交同样的内容，当作误触，不再入库
+function handleChatSend(db, body, user) {
+  const text = String(body.text || '').replace(/\s+$/g, '').slice(0, 500);
+  if (!text.trim()) return [400, { error: '内容不能为空' }];
+  if (!Array.isArray(db.messages)) db.messages = [];
+  const now = Date.now();
+  for (let i = db.messages.length - 1; i >= 0 && i > db.messages.length - 20; i--) {
+    const m = db.messages[i];
+    if (m.user_id === user.id && m.text === text && now - Number(m.at || 0) < 5000) {
+      return [200, { ok: true, dup: true, messages: chatVisible(db), now }];
+    }
+  }
+  db.messages.push({
+    id: 'm_' + now.toString(36) + crypto.randomBytes(3).toString('hex'),
+    user_id: user.id,
+    name: user.name,
+    role: user.role || 'member',
+    text,
+    at: now,
+  });
+  if (db.messages.length > CHAT_KEEP) db.messages = db.messages.slice(-CHAT_KEEP);
+  return [200, { ok: true, messages: chatVisible(db), now }];
+}
+
+function handleChatGet(db) {
+  return [200, { messages: chatVisible(db), now: Date.now() }];
+}
+
+function handleChatDelete(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能删除消息' }];
+  const id = String(body.id || '');
+  const m = (db.messages || []).find((x) => x.id === id);
+  if (!m) return [404, { error: '消息不存在' }];
+  m.deleted = 1;
+  m.text = '';
+  return [200, { ok: true, messages: chatVisible(db) }];
+}
+
 function handleTeam(db, query, user) {
   const limit = Math.min(Number(query.limit || query['limit'] || 500) || 500, 2000);
   const devById = {};
@@ -499,6 +546,23 @@ exports.main_handler = async (event, context) => {
     if (method === 'POST' && path === '/api/library/delete') {
       const [code, payload, touched] = handleLibraryDelete(db, body, user);
       if (touched) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/chat') {
+      const [code, payload] = handleChatGet(db);
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/chat') {
+      const [code, payload] = handleChatSend(db, body, user);
+      if (code < 300 && !payload.dup) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/chat/delete') {
+      const [code, payload] = handleChatDelete(db, body, user);
+      if (code < 300) await saveDb(cos, db, etag);
       return reply(code, payload);
     }
 

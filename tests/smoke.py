@@ -13,7 +13,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 PAGE = sys.argv[1] if len(sys.argv) > 1 else str(ROOT / "app" / "src" / "main" / "assets" / "index.html")
 URL = pathlib.Path(PAGE).resolve().as_uri()
 
-PAGES = ["home", "calc", "library", "molar", "history", "settings"]
+PAGES = ["home", "calc", "library", "molar", "history", "chat", "settings"]
 WIDTHS = [360, 390]
 CHROME = "/usr/local/bin/chromium"
 

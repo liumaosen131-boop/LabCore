@@ -26,7 +26,7 @@ const INVITE_CODE = process.env.INVITE_CODE || '';
 const TEAM_CODE = process.env.TEAM_CODE || ''; // 同事端「填名字就能上报」用的团队口令
 const TOKEN_TTL = Number(process.env.TOKEN_TTL_DAYS || 30) * 864e5;
 
-let db = { users: [], records: [], formulas: [], library: [], tokens: {} };
+let db = { users: [], records: [], formulas: [], library: [], tokens: {}, messages: [] };
 let writeQueue = Promise.resolve();
 
 async function load() {
@@ -348,6 +348,46 @@ async function handleLibraryDelete(req, res, user) {
   return send(res, 200, { ok: true, removed: before - db.library.length });
 }
 
+/* ---------- 公共大厅 ---------- */
+
+const CHAT_KEEP = 300;
+const CHAT_RETURN = 200;
+
+function chatVisible() {
+  return (db.messages || []).filter((m) => !m.deleted).slice(-CHAT_RETURN);
+}
+
+async function handleChatSend(req, res, user) {
+  const body = await readBody(req);
+  const text = String(body.text || '').replace(/\s+$/g, '').slice(0, 500);
+  if (!text.trim()) return send(res, 400, { error: '内容不能为空' });
+  if (!Array.isArray(db.messages)) db.messages = [];
+  const now = Date.now();
+  for (let i = db.messages.length - 1; i >= 0 && i > db.messages.length - 20; i--) {
+    const m = db.messages[i];
+    if (m.user_id === user.id && m.text === text && now - Number(m.at || 0) < 5000) {
+      return send(res, 200, { ok: true, dup: true, messages: chatVisible(), now });
+    }
+  }
+  db.messages.push({
+    id: 'm_' + now.toString(36) + crypto.randomBytes(3).toString('hex'),
+    user_id: user.id, name: user.name, role: user.role || 'member', text, at: now,
+  });
+  if (db.messages.length > CHAT_KEEP) db.messages = db.messages.slice(-CHAT_KEEP);
+  await persist();
+  return send(res, 200, { ok: true, messages: chatVisible(), now });
+}
+
+async function handleChatDelete(req, res, user) {
+  if (user.role !== 'admin') return send(res, 403, { error: '只有管理员能删除消息' });
+  const body = await readBody(req);
+  const m = (db.messages || []).find((x) => x.id === String(body.id || ''));
+  if (!m) return send(res, 404, { error: '消息不存在' });
+  m.deleted = 1; m.text = '';
+  await persist();
+  return send(res, 200, { ok: true, messages: chatVisible() });
+}
+
 async function handleTeam(req, res, user) {
   const url = new URL(req.url, 'http://x');
   const limit = Math.min(Number(url.searchParams.get('limit') || 500), 2000);
@@ -395,6 +435,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && pathname === '/api/library') return await handleLibraryPush(req, res, user);
     if (req.method === 'POST' && pathname === '/api/library/update') return await handleLibraryUpdate(req, res, user);
     if (req.method === 'POST' && pathname === '/api/library/delete') return await handleLibraryDelete(req, res, user);
+    if (req.method === 'GET' && pathname === '/api/chat') return send(res, 200, { messages: chatVisible(), now: Date.now() });
+    if (req.method === 'POST' && pathname === '/api/chat') return await handleChatSend(req, res, user);
+    if (req.method === 'POST' && pathname === '/api/chat/delete') return await handleChatDelete(req, res, user);
     if (req.method === 'GET' && pathname === '/api/me') return send(res, 200, { user: publicUser(user) });
 
     return send(res, 404, { error: '接口不存在' });
