@@ -56,10 +56,12 @@
   }
   function repaint() {
     try { if (typeof render === 'function') render(); } catch (e) { /* 忽略 */ }
-    // 主程序重绘会把注入的云卡片冲掉，设置页要补回来
+    // 主程序重绘会把注入的云卡片冲掉，设置页、公式库页要补回来
     try {
       var stamp = document.querySelector('[data-page="settings"].active');
       if (stamp) injectSettings(true);
+      injectLibrary(false);
+      ensureGate();
     } catch (e) { /* 忽略 */ }
   }
   function writeList(key, arr) { localStorage.setItem(key, JSON.stringify(arr)); }
@@ -306,9 +308,11 @@
         '<button class="btn primary" onclick="LC.cloud.sync()">立即同步</button>' +
         '<button class="btn" onclick="LC.cloud.logout()">退出登录</button>' +
         '</div></div>' +
-        '<div class="hint" style="margin-top:10px">你是管理员：能看到全组的记录，自己的记录也能跨设备同步。</div>' +
-        '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
-        '<button class="btn" onclick="go(\'team\')">查看团队记录</button></div>';
+        (isAdmin()
+          ? '<div class="hint" style="margin-top:10px">你是管理员：能看到全组的记录，自己的记录也能跨设备同步。</div>' +
+            '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+            '<button class="btn" onclick="go(\'team\')">查看团队记录</button></div>'
+          : '<div class="hint" style="margin-top:10px">你的计算会自动记录到这个账号下，换手机登录同一个账号就能看到。</div>');
     } else if (guest) {
       head += '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn" onclick="LC.cloud.logout()">更换使用人</button>' +
@@ -444,11 +448,14 @@
     origGo(p);
     if (p === 'settings') injectSettings();
     if (p === 'history') addHistoryLink();
+    if (p === 'library') injectLibrary(true);
   };
 
   // 导航里加「团队」入口：桌面放侧栏「管理」组，移动端从记录页进入
+  function isAdmin() { return !!(state.user && state.user.role === 'admin'); }
+
   function addNav() {
-    if (!apiBase() || !state.token) return;
+    if (!apiBase() || !state.token || !isAdmin()) return;
     var navs = document.querySelectorAll('.nav');
     var admin = navs[navs.length - 1];
     if (admin && !document.querySelector('.nav [data-page="team"]')) {
@@ -477,9 +484,9 @@
   // 同事端无感自动归档：算完悄悄发一次，1.2 秒内的连续计算合并成一次请求
   var pushTimer = null;
   function autoPush() {
-    if (state.token) return; // 管理员按自己的节奏同步
-    if (!state.guest.name || !state.guest.code) return;
     if (!apiBase()) return;
+    if (!state.token && !(state.guest.name && state.guest.code)) return;
+    if (state.busy) { setTimeout(autoPush, 1500); return; }
     if (pushTimer) clearTimeout(pushTimer);
     pushTimer = setTimeout(function () {
       pushTimer = null;
@@ -548,6 +555,14 @@
         renderRefresh();
       },
       sync: function () { syncNow({}); },
+      gateSubmit: function () { gateSubmit(); },
+      gateSwitch: function () {
+        gateMode = gateMode === 'register' ? 'login' : 'register';
+        renderGate();
+      },
+      reloadLibrary: function () { loadLibrary(true); },
+      addFromLibrary: function (i) { addFromLibrary(i); },
+      publishLibrary: function () { publishLibrary(); },
       startGuest: function () {
         var n = (document.getElementById('lcGuestName') || {}).value || '';
         var code = (document.getElementById('lcGuestCode') || {}).value || '';
@@ -587,6 +602,197 @@
     }
   };
 
+  /* ---------------- 首次进入必须注册 ---------------- */
+
+  var gateMode = 'register';
+
+  function gateHtml() {
+    return '<div style="max-width:420px;margin:0 auto;padding:28px 18px">' +
+      '<div style="display:flex;align-items:center;gap:12px;margin:8px 0 22px">' +
+      '<div style="width:44px;height:44px;border-radius:13px;background:#2878c8;color:#fff;display:grid;place-items:center;font-weight:800;font-size:20px">L</div>' +
+      '<div><div style="font-size:19px;font-weight:700">LabCore 化验计算</div>' +
+      '<div style="font-size:12px;color:#718096">一人一个账号，记录自动归档</div></div></div>' +
+      '<div class="card" style="padding:18px">' +
+      '<div class="field"><label>昵称（显示在你的记录上）</label><input id="lcgName" placeholder="例如 刘茂森" autocomplete="nickname"></div>' +
+      '<div class="field" style="margin-top:12px"><label>账号</label><input id="lcgUser" placeholder="字母或数字，3 位以上" autocomplete="username" autocapitalize="off"></div>' +
+      '<div class="field" style="margin-top:12px"><label>密码</label><input id="lcgPass" type="password" placeholder="随便设，6 位以上" autocomplete="new-password"></div>' +
+      '<div id="lcgMsg" style="color:#c34e4e;font-size:12px;margin-top:10px;min-height:16px"></div>' +
+      '<button class="btn primary" style="width:100%;margin-top:8px" onclick="LC.cloud.gateSubmit()">' +
+      (gateMode === 'register' ? '注册并开始使用' : '登录') + '</button>' +
+      '<div style="text-align:center;margin-top:14px">' +
+      '<a href="javascript:;" style="font-size:12px;color:#2878c8" onclick="LC.cloud.gateSwitch()">' +
+      (gateMode === 'register' ? '已经有账号，去登录' : '没有账号，去注册') + '</a></div>' +
+      '<div class="hint" style="margin-top:14px">注册一次就行，以后打开自动进入，不用再输。换手机用同一个账号登录即可。</div>' +
+      '</div></div>';
+  }
+
+  function renderGate() {
+    var old = document.getElementById('lcGate');
+    if (old) old.remove();
+    var d = document.createElement('div');
+    d.id = 'lcGate';
+    d.style.cssText = 'position:fixed;inset:0;background:#f3f6fa;z-index:9999;overflow:auto;-webkit-overflow-scrolling:touch';
+    d.innerHTML = gateHtml();
+    document.body.appendChild(d);
+  }
+
+  function ensureGate() {
+    if (!apiBase()) return;
+    if (state.token) {
+      var old = document.getElementById('lcGate');
+      if (old) old.remove();
+      return;
+    }
+    if (!document.getElementById('lcGate')) renderGate();
+  }
+
+  function gateSubmit() {
+    var n = (document.getElementById('lcgName') || {}).value || '';
+    var u = (document.getElementById('lcgUser') || {}).value || '';
+    var p = (document.getElementById('lcgPass') || {}).value || '';
+    var msg = document.getElementById('lcgMsg');
+    var fail = function (t) { if (msg) msg.textContent = t; };
+    if (gateMode === 'register' && !n.trim()) return fail('填一下昵称');
+    if (!u.trim()) return fail('填一下账号');
+    if (!p || p.length < 6) return fail('密码至少 6 位');
+
+    fail('');
+    var path = gateMode === 'register' ? '/api/register' : '/api/login';
+    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim() } })
+      .then(function (res) {
+        state.token = res.token;
+        state.user = res.user;
+        state.since = 0;
+        localStorage.setItem(TK, res.token);
+        localStorage.setItem(UK, JSON.stringify(res.user));
+        localStorage.removeItem(SK);
+        var g = document.getElementById('lcGate');
+        if (g) g.remove();
+        addNav();
+        repaint();
+        toast('欢迎，' + (res.user.name || res.user.username));
+        syncNow({ silent: true });
+        loadLibrary(true);
+      })
+      .catch(function (e) {
+        fail(e.message || '连不上服务器');
+      });
+  }
+
+  /* ---------------- 团队共享公式库 ---------------- */
+
+  var libState = { rows: null, err: '', busy: false };
+
+  function localNames() {
+    var names = {};
+    try { (formulas || []).forEach(function (f) { names[String(f.name || '').trim()] = 1; }); } catch (e) { /* 忽略 */ }
+    return names;
+  }
+
+  function loadLibrary(force) {
+    if (!state.token) return;
+    if (libState.rows && !force) { renderLibrary(); return; }
+    libState.busy = true;
+    renderLibrary();
+    api('/api/library').then(function (res) {
+      libState.rows = res.formulas || [];
+      libState.err = '';
+      libState.busy = false;
+      renderLibrary();
+    }).catch(function (e) {
+      libState.err = e.message || '加载失败';
+      libState.busy = false;
+      renderLibrary();
+    });
+  }
+
+  function renderLibrary() {
+    var box = document.getElementById('lcLibBody');
+    if (!box) return;
+    if (!state.token) { box.innerHTML = '<div class="hint">登录后可以查看团队公式库。</div>'; return; }
+    if (libState.busy && !libState.rows) { box.innerHTML = '<div class="hint">加载中…</div>'; return; }
+    if (libState.err) { box.innerHTML = '<div class="hint">' + escapeHtml(libState.err) + '</div>'; return; }
+    var rows = libState.rows || [];
+    if (!rows.length) {
+      box.innerHTML = '<div class="hint">团队库还是空的。' + (isAdmin() ? '你可以把本机公式发布上去。' : '等管理员发布后再来看。') + '</div>';
+      return;
+    }
+    var have = localNames();
+    box.innerHTML = rows.map(function (f, i) {
+      var added = !!have[String(f.name || '').trim()];
+      return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;border-bottom:1px solid #eef2f6;padding:10px 0">' +
+        '<div style="min-width:180px;flex:1"><b style="font-size:14px">' + escapeHtml(f.name || '') + '</b>' +
+        '<span class="tag" style="margin-left:6px">' + escapeHtml(f.cat || '') + '</span>' +
+        '<div class="expr" style="font-size:11px;min-height:0;margin-top:2px">' + escapeHtml(f.expr || '') + ' ' + escapeHtml(f.unit || '') + '</div></div>' +
+        '<button class="btn small' + (added ? '' : ' primary') + '" ' + (added ? 'disabled' : '') +
+        ' onclick="LC.cloud.addFromLibrary(' + i + ')">' + (added ? '已添加' : '添加到我的') + '</button>' +
+        '</div>';
+    }).join('');
+  }
+
+  function injectLibrary(force) {
+    var app = document.getElementById('app');
+    var cur = '';
+    try { cur = page; } catch (e) { cur = ''; }
+    var onLib = cur === 'library';
+    var host = document.getElementById('lcLibCard');
+    if (!onLib || !app) { if (host) host.remove(); return; }
+    if (host && !force) return;
+    if (host) host.remove();
+    var card = document.createElement('div');
+    card.id = 'lcLibCard';
+    card.className = 'card';
+    card.style.marginBottom = '16px';
+    card.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+      '<div><div class="statlabel">团队公式库</div>' +
+      '<div style="font-size:16px;font-weight:600;margin-top:3px">选好了直接加到本机</div></div>' +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button class="btn small" onclick="LC.cloud.reloadLibrary()">刷新</button>' +
+      (isAdmin() ? '<button class="btn small primary" onclick="LC.cloud.publishLibrary()">发布本机公式</button>' : '') +
+      '</div></div><div id="lcLibBody" style="margin-top:10px"><div class="hint">加载中…</div></div>';
+    var pagehead = app.querySelector('.pagehead');
+    if (pagehead && pagehead.nextSibling) app.insertBefore(card, pagehead.nextSibling);
+    else app.insertBefore(card, app.firstChild);
+    loadLibrary(false);
+  }
+
+  function addFromLibrary(i) {
+    var f = (libState.rows || [])[i];
+    if (!f) return;
+    var name = String(f.name || '').trim();
+    if (localNames()[name]) { toast('本机已有同名公式'); return; }
+    try {
+      formulas.push({
+        id: f.id || ('lib_' + Date.now()),
+        name: name,
+        cat: f.cat || '团队库',
+        unit: f.unit || '%',
+        expr: f.expr,
+        vars: Array.isArray(f.vars) ? f.vars : [],
+        custom: true,
+        source: '团队库' + (f.updater ? ' · ' + f.updater : '')
+      });
+      if (typeof save === 'function') save();
+      repaint();
+      toast('已添加到本机公式库');
+      renderLibrary();
+    } catch (e) { toast('添加失败：' + e.message); }
+  }
+
+  function publishLibrary() {
+    if (!isAdmin()) { toast('只有管理员能发布'); return; }
+    var list = [];
+    try { list = (formulas || []).map(function (f) { return { id: f.id, name: f.name, cat: f.cat, unit: f.unit, expr: f.expr, vars: f.vars }; }); } catch (e) { /* 忽略 */ }
+    if (!list.length) { toast('本机没有公式'); return; }
+    toast('正在发布 ' + list.length + ' 个公式…');
+    api('/api/library', { method: 'POST', body: { formulas: list } })
+      .then(function (res) {
+        toast('已发布 ' + (res.count || list.length) + ' 个公式');
+        loadLibrary(true);
+      })
+      .catch(function (e) { toast('发布失败：' + e.message); });
+  }
+
   function renderRefresh() {
     injectSettings(true);
   }
@@ -611,13 +817,17 @@
       .catch(function (e) { toast(e.message); });
   }
 
-  document.addEventListener('DOMContentLoaded', function () {
+  function boot() {
     addNav();
-    // 首次进入若是设置页，补卡片
+    ensureGate();
+    injectLibrary(false);
     setTimeout(function () {
       if (document.querySelector('[data-page="settings"].active')) injectSettings();
+      ensureGate();
     }, 300);
-  });
+  }
+
+  document.addEventListener('DOMContentLoaded', boot);
   // WebView 里 DOMContentLoaded 可能已经过去
-  if (document.readyState !== 'loading') { addNav(); }
+  if (document.readyState !== 'loading') { boot(); }
 })();

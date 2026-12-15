@@ -47,6 +47,11 @@ def main() -> int:
             page = ctx.new_page()
             errors: list[str] = []
             page.on("pageerror", lambda e: errors.append(str(e)))
+            # 已注册用户：跳过首次注册门，聚焦布局与计算
+            page.add_init_script(
+                "localStorage.setItem('lc_token','test-token');"
+                "localStorage.setItem('lc_user',JSON.stringify({id:'u1',name:'测试员',role:'admin'}));"
+            )
             page.goto(URL)
             page.wait_for_timeout(400)
 
@@ -69,6 +74,10 @@ def main() -> int:
             accept_downloads=True,
         )
         page = ctx.new_page()
+        page.add_init_script(
+            "localStorage.setItem('lc_token','test-token');"
+            "localStorage.setItem('lc_user',JSON.stringify({id:'u1',name:'测试员',role:'admin'}));"
+        )
         page.goto(URL)
         page.wait_for_timeout(400)
 

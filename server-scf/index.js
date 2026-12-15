@@ -29,7 +29,7 @@ const TOKEN_TTL = Number(process.env.TOKEN_TTL_DAYS || 30) * 864e5;
 // 本地调试用：设了就把数据读写到本地文件，不碰 COS（生产别设）
 const LOCAL_FILE = process.env.LC_FILE_STORE || '';
 
-const emptyDb = () => ({ users: [], records: [], formulas: [], tokens: {} });
+const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], tokens: {} });
 
 /* ---------------- COS 存储 ---------------- */
 
@@ -253,10 +253,43 @@ function handleReport(db, body) {
   return [200, { now: Date.now(), serverTime: new Date().toISOString(), records: mine, who: name }, touched];
 }
 
+/* ---------------- 团队共享公式库 ---------------- */
+
+function pickFormula(f) {
+  const vars = Array.isArray(f && f.vars)
+    ? f.vars.slice(0, 20).map((v) => [String((v && v[0]) || '').slice(0, 16), String((v && v[1]) || '').slice(0, 24), String((v && v[2]) ?? '').slice(0, 24)])
+    : [];
+  return {
+    id: String((f && f.id) || '').slice(0, 64),
+    name: String((f && f.name) || '').slice(0, 40),
+    expr: String((f && f.expr) || '').slice(0, 200),
+    unit: String((f && f.unit) || '').slice(0, 16),
+    cat: String((f && f.cat) || '通用').slice(0, 20),
+    vars,
+    updater: String((f && f.updater) || '').slice(0, 24),
+    updated_at: Number((f && f.updated_at) || Date.now()),
+  };
+}
+
+function handleLibrary(db, body, user) {
+  if (!Array.isArray(db.library)) db.library = [];
+  const list = db.library.filter((f) => f && f.name && f.expr);
+  return [200, { formulas: list, count: list.length }];
+}
+
+function handleLibraryPush(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能维护团队公式库' }];
+  if (!Array.isArray(db.library)) db.library = [];
+  const incoming = Array.isArray(body && body.formulas) ? body.formulas.slice(0, 300) : [];
+  const now = Date.now();
+  db.library = incoming.map((f) => ({ ...pickFormula({ ...f, updater: user.name }), updated_at: now }));
+  return [200, { ok: true, count: db.library.length }, true];
+}
+
 function handleTeam(db, query, user) {
   const limit = Math.min(Number(query.limit || query['limit'] || 200) || 200, 1000);
   const rows = db.records
-    .filter((r) => !r.deleted && (r.user_id === user.id || r.visibility === 'team'))
+    .filter((r) => !r.deleted && (r.user_id === user.id || (user.role === 'admin' && r.visibility === 'team')))
     .sort((a, b) => b.updated_at - a.updated_at)
     .slice(0, limit);
   return [200, { records: rows }];
@@ -337,6 +370,17 @@ exports.main_handler = async (event, context) => {
 
     if (method === 'GET' && path === '/api/team') {
       const [code, payload] = handleTeam(db, query, user);
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/library') {
+      const [code, payload] = handleLibrary(db, body, user);
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/library') {
+      const [code, payload, touched] = handleLibraryPush(db, body, user);
+      if (touched) await saveDb(cos, db, etag);
       return reply(code, payload);
     }
 

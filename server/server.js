@@ -26,7 +26,7 @@ const INVITE_CODE = process.env.INVITE_CODE || '';
 const TEAM_CODE = process.env.TEAM_CODE || ''; // 同事端「填名字就能上报」用的团队口令
 const TOKEN_TTL = Number(process.env.TOKEN_TTL_DAYS || 30) * 864e5;
 
-let db = { users: [], records: [], formulas: [], tokens: {} };
+let db = { users: [], records: [], formulas: [], library: [], tokens: {} };
 let writeQueue = Promise.resolve();
 
 async function load() {
@@ -260,11 +260,37 @@ async function handleReport(req, res) {
   return send(res, 200, { now: Date.now(), serverTime: new Date().toISOString(), records: mine, who: name });
 }
 
+async function handleLibrary(req, res, user) {
+  if (!Array.isArray(db.library)) db.library = [];
+  return send(res, 200, { formulas: db.library.filter((f) => f && f.name && f.expr), count: db.library.length });
+}
+
+async function handleLibraryPush(req, res, user) {
+  if (user.role !== 'admin') return send(res, 403, { error: '只有管理员能维护团队公式库' });
+  const body = await readBody(req);
+  if (!Array.isArray(db.library)) db.library = [];
+  const pick = (f) => ({
+    id: String((f && f.id) || '').slice(0, 64),
+    name: String((f && f.name) || '').slice(0, 40),
+    expr: String((f && f.expr) || '').slice(0, 200),
+    unit: String((f && f.unit) || '').slice(0, 16),
+    cat: String((f && f.cat) || '通用').slice(0, 20),
+    vars: Array.isArray(f && f.vars)
+      ? f.vars.slice(0, 20).map((v) => [String((v && v[0]) || '').slice(0, 16), String((v && v[1]) || '').slice(0, 24), String((v && v[2]) ?? '').slice(0, 24)])
+      : [],
+    updater: user.name,
+    updated_at: Date.now(),
+  });
+  db.library = (Array.isArray(body.formulas) ? body.formulas : []).slice(0, 300).map(pick);
+  persist();
+  return send(res, 200, { ok: true, count: db.library.length });
+}
+
 async function handleTeam(req, res, user) {
   const url = new URL(req.url, 'http://x');
   const limit = Math.min(Number(url.searchParams.get('limit') || 200), 1000);
   const rows = db.records
-    .filter((r) => !r.deleted && (r.user_id === user.id || r.visibility === 'team'))
+    .filter((r) => !r.deleted && (r.user_id === user.id || (user.role === 'admin' && r.visibility === 'team')))
     .sort((a, b) => b.updated_at - a.updated_at)
     .slice(0, limit);
   return send(res, 200, { records: rows });
@@ -289,6 +315,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && pathname === '/api/sync') return await handleSync(req, res, user);
     if (req.method === 'GET' && pathname === '/api/team') return await handleTeam(req, res, user);
+    if (req.method === 'GET' && pathname === '/api/library') return await handleLibrary(req, res, user);
+    if (req.method === 'POST' && pathname === '/api/library') return await handleLibraryPush(req, res, user);
     if (req.method === 'GET' && pathname === '/api/me') return send(res, 200, { user: publicUser(user) });
 
     return send(res, 404, { error: '接口不存在' });
