@@ -76,26 +76,43 @@ body.kbd-open{padding-bottom:288px}
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">新增公式</h2><button class="close" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
 <script>
 const seed=[
-{id:'fe-total',name:'全铁',cat:'常规检测',unit:'%',expr:'C*V*M*0.001/m*100',vars:[['C','浓度','0.03617'],['V','滴定体积','17.2'],['M','摩尔质量','55.85'],['m','样品质量','0.4096']],source:'全铁工作表'},
-{id:'tio2',name:'二氧化钛',cat:'常规检测',unit:'%',expr:'C*V*M*0.001/m*100',vars:[['C','浓度','0.04021'],['V','滴定体积','11.5'],['M','摩尔质量','79.9'],['m','样品质量','0.7618']],source:'二氧化钛工作表'},
-{id:'feo',name:'氧化亚铁',cat:'滴定分析',unit:'%',expr:'V*C*0.001*71.85/m*100',vars:[['V','滴定体积','30'],['C','滴定系数','0.01386'],['m','样品质量','0.1']],source:'M表，合并同名重复项'},
-{id:'chloride',name:'氯离子',cat:'滴定分析',unit:'%',expr:'V*35.453*0.001*C*D/E/m*100',vars:[['V','滴定体积','4.9'],['C','浓度系数','0.09892'],['D','定容体积','100'],['E','吸取体积','10'],['m','样品质量','2']],source:'M表，合并同名重复项'},
-{id:'slag-tio2',name:'高钛渣二氧化钛（手工）',cat:'高钛渣',unit:'%',expr:'79.9*V*C*0.001/m*100',vars:[['V','滴定体积','21.55'],['C','滴定系数','0.06088'],['m','样品质量','0.2']],source:'M表'},
-{id:'slag-fe',name:'高钛渣全铁（手工）',cat:'高钛渣',unit:'%',expr:'55.85*V*C*0.001/m*100',vars:[['V','滴定体积','2.5'],['C','滴定系数','0.03615'],['m','样品质量','0.1']],source:'M表'},
-{id:'calcium',name:'钙',cat:'常规检测',unit:'%',expr:'40*C*V*0.001/m*100*F/G',vars:[['V','滴定体积','5.6'],['m','样品质量','0.1'],['C','滴定系数','0.05027'],['F','校正系数','0.05027'],['G','空白/标准系数','0.05027']],source:'M表'},
+{id:'fe-total',name:'全铁',cat:'常规检测',unit:'%',expr:'C*V*M*0.001/m*100',vars:[['C','浓度','0.03617'],['V','滴定体积','17.2'],['M','摩尔质量','55.85'],['m','样品质量','0.4096']],source:'全铁表'},
+{id:'tio2',name:'二氧化钛',cat:'常规检测',unit:'%',expr:'C*V*M*0.001/m*100',vars:[['C','浓度','0.04021'],['V','滴定体积','11.5'],['M','摩尔质量','79.9'],['m','样品质量','0.7618']],source:'二氧化钛表'},
+{id:'feo',name:'氧化亚铁',cat:'滴定分析',unit:'%',expr:'(V-V0)*C*0.001*71.85/m*100',vars:[['V','滴定体积','9.2'],['V0','空白','0.1'],['C','滴定系数','0.03563'],['m','样品质量','0.1']],source:'M表 氧化亚铁'},
+{id:'fecl2',name:'氯化亚铁',cat:'滴定分析',unit:'%',expr:'V*126.75*0.001*C/m*100',vars:[['V','滴定体积','18'],['C','滴定系数','0.03529'],['m','样品质量','1.5165']],source:'M表 氯化亚铁'},
+{id:'chloride',name:'氯离子',cat:'滴定分析',unit:'%',expr:'V*35.453*0.001*C*D/E/m*100',vars:[['V','滴定体积','4.9'],['C','浓度系数','0.09892'],['D','定容体积','100'],['E','吸取体积','10'],['m','样品质量','2']],source:'M表 氯离子'},
+{id:'slag-tio2',name:'高钛渣二氧化钛（手工）',cat:'高钛渣',unit:'%',expr:'79.9*(V-V0)*C*0.001/m*100',vars:[['V','滴定体积','21'],['V0','空白','0.2'],['C','滴定系数','0.06004'],['m','样品质量','0.2']],source:'M表 高钛渣'},
+{id:'slag-fe',name:'高钛渣全铁（手工）',cat:'高钛渣',unit:'%',expr:'55.85*V*C*0.001/m*100',vars:[['V','滴定体积','33.6'],['C','滴定系数','0.03563'],['m','样品质量','0.2']],source:'M表 高钛渣'},
+{id:'ti-ratio',name:'碳钛比（钛）',cat:'高钛渣',unit:'%',expr:'(M2-M1)*100/m',vars:[['M1','滴定前','17.8616'],['M2','滴定后','17.9177'],['m','称样量','0.3']],source:'M表 碳钛比'},
+{id:'c-ratio',name:'碳钛比（碳）',cat:'高钛渣',unit:'%',expr:'100-(M2-M1)*100/m',vars:[['M1','滴定前','17.8616'],['M2','滴定后','17.9177'],['m','称样量','0.3']],source:'M表 碳钛比'},
+{id:'calcium',name:'钙',cat:'常规检测',unit:'%',expr:'40*C*V*0.001/m*100*D/E',vars:[['V','滴定体积','6.1'],['m','样品质量','0.1'],['C','滴定系数','0.05033'],['D','定容体积','100'],['E','吸取体积','50']],source:'M表 钙'},
 {id:'na2o',name:'氧化钠',cat:'常规检测',unit:'%',expr:'(V1*C1+V2*C2-V3*C3)*30.99*0.001/m*100',vars:[['V1','盐酸滴定数','20'],['V2','氯化锌滴定数','29.15'],['V3','氢氧化钠滴定数','18.5'],['m','样品质量','0.2439'],['C1','盐酸系数','0.49591'],['C2','氯化锌系数','0.0259'],['C3','氢氧化钠系数','0.48888']],source:'M表'},
-{id:'al2o3',name:'氧化铝',cat:'常规检测',unit:'%',expr:'(V1*C1-V2*C2)*50.98*0.001/m*100',vars:[['V1','EDTA滴定数','30'],['V2','氯化锌滴定数','5.55'],['m','样品质量','2.0014'],['C1','EDTA系数','0.05027'],['C2','氯化锌系数','0.02496']],source:'M表'},
-{id:'naoh',name:'氢氧化钠',cat:'常规检测',unit:'%',expr:'V*C*40*0.001/m*100',vars:[['V','滴定数','17.4'],['C','氢氧化钠系数','0.49624'],['m','样品质量','1.7487']],source:'M表'},
-{id:'h2so4',name:'硫酸',cat:'常规检测',unit:'%',expr:'V*C*98.08/2/1000/m*100',vars:[['V','滴定数','29.5'],['C','硫酸系数','0.49234'],['m','样品质量','0.7149']],source:'M表'},
-{id:'naocl',name:'次氯酸钠',cat:'常规检测',unit:'%',expr:'V*C*0.001*35.453/m*100',vars:[['V','滴定数','0.1'],['C','系数','0.09858'],['m','样品质量','2.413']],source:'M表'},
-{id:'hcl',name:'盐酸',cat:'常规检测',unit:'%',expr:'V*C*0.001*36.461/m*100',vars:[['V','滴定数','8.5'],['C','浓度系数','0.51347'],['m','样品质量','0.6233']],source:'M表'},
+{id:'al2o3',name:'氧化铝',cat:'常规检测',unit:'%',expr:'(V1*C1-V2*C2)*50.98*0.001/m*100',vars:[['V1','EDTA滴定数','30'],['V2','氯化锌滴定数','29.15'],['m','样品质量','0.2439'],['C1','EDTA系数','0.05033'],['C2','氯化锌系数','0.0259']],source:'M表'},
+{id:'naoh',name:'氢氧化钠',cat:'常规检测',unit:'%',expr:'V*C*40*0.001/m*100',vars:[['V','滴定数','16.7'],['C','氢氧化钠系数','0.49591'],['m','样品质量','1.4561']],source:'M表'},
+{id:'h2so4',name:'硫酸',cat:'常规检测',unit:'%',expr:'V*C*98.08/2/1000/m*100',vars:[['V','滴定数','28.65'],['C','硫酸系数','0.51534'],['m','样品质量','0.7315']],source:'M表'},
+{id:'naocl',name:'次氯酸钠',cat:'常规检测',unit:'%',expr:'V*C*0.001*35.453/m*100',vars:[['V','滴定数','0.1'],['C','系数','0.09892'],['m','样品质量','1.7591']],source:'M表'},
+{id:'hcl',name:'盐酸',cat:'常规检测',unit:'%',expr:'V*C*0.001*36.461/m*100',vars:[['V','滴定数','18.95'],['C','浓度系数','0.48888'],['m','样品质量','1.0466']],source:'M表'},
 {id:'silicate-na2o',name:'硅酸钠氧化钠',cat:'硅酸钠',unit:'%',expr:'V*C*250/50*30.99/m*100*0.001',vars:[['V','滴定体积','6.7'],['C','浓度系数','0.21021'],['m','样品质量','5.0189']],source:'M表'},
 {id:'silicate-sio2',name:'硅酸钠二氧化硅',cat:'硅酸钠',unit:'%',expr:'((V1*C1-V2*C2)-(B1*C1-B2*C2))*15.02*250/50*0.001/m*100',vars:[['V1','盐酸滴定数','22'],['C1','盐酸浓度','0.49591'],['V2','氢氧化钠滴定数','3.25'],['C2','氢氧化钠浓度','0.51537'],['B1','空白盐酸','3'],['B2','空白氢氧化钠','2.8'],['m','样品质量','5.0189']],source:'M表'}
 ];
+const SEED_V=2;
 let formulas=JSON.parse(localStorage.getItem('lc_formulas')||'null')||seed;
 const normFormulaName=s=>String(s??'').normalize('NFKC').replace(/[\s\u3000]+/g,'').toLowerCase();
 const dedupeFormulas=list=>{const seen=new Set();return list.filter(f=>{const k=normFormulaName(f.name);if(!k||seen.has(k))return false;seen.add(k);return true})};
-formulas=dedupeFormulas(formulas);localStorage.setItem('lc_formulas',JSON.stringify(formulas));
+formulas=dedupeFormulas(formulas);
+(function(){try{
+  var last=Number(localStorage.getItem('lc_seedv')||0);
+  if(last<SEED_V){
+    seed.forEach(function(sd){
+      var idx=-1;for(var k=0;k<formulas.length;k++){if(formulas[k].id===sd.id){idx=k;break}}
+      if(idx>=0){if(!formulas[idx].custom){formulas[idx]=JSON.parse(JSON.stringify(sd));}}
+      else if(!formulas.some(function(f){return normFormulaName(f.name)===normFormulaName(sd.name)})){formulas.push(JSON.parse(JSON.stringify(sd)));}
+    });
+    localStorage.setItem('lc_seedv',String(SEED_V));
+  }
+}catch(e){}})();
+localStorage.setItem('lc_formulas',JSON.stringify(formulas));
+
 let history=JSON.parse(localStorage.getItem('lc_history')||'[]');let current='fe-total',page='home',category='全部';
 const save=()=>{try{localStorage.setItem('lc_formulas',JSON.stringify(formulas));localStorage.setItem('lc_history',JSON.stringify(history))}catch(e){console.warn('本地存储写入失败',e)}};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>Number.isFinite(n)?Number(n.toPrecision(10)).toString():'—';
 const SET=(function(){try{var o=JSON.parse(localStorage.getItem('lc_set')||'{}');return o&&typeof o==='object'?o:{};}catch(e){return {};}})();
