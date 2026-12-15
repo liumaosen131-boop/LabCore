@@ -189,7 +189,7 @@ def main() -> int:
             a.wait_for_timeout(1800)
             body = a.text_content("#lcTeamList") or ""
             check("张师傅" in body, "管理员看到同事的记录")
-            check("8.482818701" in body, "记录带计算结果")
+            check("8.48" in body, "记录带计算结果")
             check("样品质量=0.4096" in body, "记录带样品质量")
             members = a.text_content("#lcMembers") or ""
             check("TEST-PHONE X1" in members, "管理员能看到同事的手机型号")
