@@ -267,6 +267,7 @@
         '<div class="field"><label>账号</label><input id="lcUser" autocomplete="username" placeholder="例如 liu"></div>' +
         '<div class="field"><label>密码</label><input id="lcPass" type="password" autocomplete="current-password" placeholder="至少 6 位"></div>' +
         '<div class="field"><label>姓名（注册时填，登录可留空）</label><input id="lcName" placeholder="例如 刘茂森"></div>' +
+        '<div class="field"><label>邀请码（管理员给的，登录不用填）</label><input id="lcInvite" placeholder="没有邀请码就留空"></div>' +
         '</div>' +
         '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
         '<button class="btn primary" onclick="LC.cloud.login()">登录</button>' +
@@ -490,8 +491,9 @@
     var u = (document.getElementById('lcUser') || {}).value || '';
     var p = (document.getElementById('lcPass') || {}).value || '';
     var n = (document.getElementById('lcName') || {}).value || '';
+    var inv = (document.getElementById('lcInvite') || {}).value || '';
     if (!u.trim() || !p) { toast('请填写账号和密码'); return; }
-    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim() } })
+    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim(), invite: inv.trim() } })
       .then(function (res) {
         state.token = res.token; state.user = res.user; state.since = 0;
         localStorage.setItem(TK, res.token);

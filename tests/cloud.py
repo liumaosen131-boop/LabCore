@@ -116,6 +116,8 @@ def run_against(base, tmp, page_file, url, proc):
                 pg.fill("#lcUser", username)
                 pg.fill("#lcPass", "abc123")
                 pg.fill("#lcName", name)
+                if pg.locator("#lcInvite").count():
+                    pg.fill("#lcInvite", os.environ.get("LC_INVITE", ""))
                 pg.click('button:has-text("注册新账号")')
                 pg.wait_for_timeout(1800)
                 return pg, errs

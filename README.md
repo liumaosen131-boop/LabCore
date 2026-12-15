@@ -2,7 +2,7 @@
 
 化验室离线计算工具（公式管理 / 正算 / 反算 / 批量录入 / 记录导出），前端是一份离线 HTML，外面套了一层原生 WebView 壳。
 
-- 版本：1.2.1（versionCode 4）
+- 版本：1.2.2（versionCode 5）
 - 体积：debug 约 900 KB，release（R8 压缩）约 110 KB
 - 依赖：无第三方库，纯 Android Framework + Kotlin 标准库；同步服务端零 npm 依赖
 - 权限：无（不读存储，导出走系统「另存为」；云同步按需访问单一地址）

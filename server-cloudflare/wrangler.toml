@@ -7,7 +7,7 @@ compatibility_date = "2025-09-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "labcore"
-database_id = "请替换成 wrangler d1 create 返回的 id"
+database_id = "8f61f3e0-98ef-4567-b746-82ce2a50f5fc"
 
 [observability]
 enabled = true
