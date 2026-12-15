@@ -61,6 +61,15 @@ function cosClient(context) {
   return new COS({ SecretId: tmpId, SecretKey: tmpKey, SecurityToken: token });
 }
 
+function cosGet(cos, key) {
+  return new Promise((resolve, reject) => {
+    cos.getObject({ Bucket: BUCKET, Region: REGION, Key: key }, (err, data) => {
+      if (err) return reject(err);
+      resolve(data.Body);
+    });
+  });
+}
+
 function loadDb(cos) {
   return new Promise((resolve, reject) => {
     cos.getObject({ Bucket: BUCKET, Region: REGION, Key: KEY }, (err, data) => {
@@ -329,6 +338,38 @@ exports.main_handler = async (event, context) => {
   const cos = cosClient(context);
 
   // 健康检查不读数据，冷启动探测更快
+  // 版本检查：给 App 内更新用，返回最新版本号、说明和安装包地址
+  if (path === '/api/version' && method === 'GET') {
+    try {
+      const raw = await cosGet(cos, process.env.APK_VERSION_KEY || 'labcore/version.json');
+      const v = JSON.parse(raw.toString('utf8'));
+      return reply(200, v);
+    } catch (e) {
+      return reply(200, { versionCode: 0, versionName: '', notes: '', error: '还没有发布版本信息' });
+    }
+  }
+
+  // 安装包直链兜底：COS 没开公共读时走这里
+  if (path === '/api/apk' && method === 'GET') {
+    try {
+      const buf = await cosGet(cos, process.env.APK_KEY || 'labcore/LabCore.apk');
+      return {
+        statusCode: 200,
+        headers: {
+          'Content-Type': 'application/vnd.android.package-archive',
+          'Content-Length': String(buf.length),
+          'Content-Disposition': 'attachment; filename="LabCore.apk"',
+          'Cache-Control': 'no-cache',
+          'Access-Control-Allow-Origin': '*',
+        },
+        body: buf.toString('base64'),
+        isBase64Encoded: true,
+      };
+    } catch (e) {
+      return reply(404, { error: '安装包还没上传' });
+    }
+  }
+
   if (path === '/api/health' && method === 'GET') {
     try {
       const { db } = await loadDb(cos);

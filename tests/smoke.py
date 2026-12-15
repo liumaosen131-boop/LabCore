@@ -205,6 +205,23 @@ def main() -> int:
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(250)
 
+        # 小数位设置全局生效
+        page.evaluate("setDp('2')")
+        page.evaluate("go('calc')")
+        page.wait_for_timeout(500)
+        txt = page.locator("#calcResult strong").first.inner_text().strip()
+        check(len(txt.split(".")[-1]) == 2, f"设置 2 位小数后结果按 2 位显示（{txt}）")
+        page.evaluate("setDp('')")
+        page.evaluate("go('calc')")
+        page.wait_for_timeout(400)
+
+        # 输入明显异常时给提醒
+        kbd_type(page, "#v_V", "172")
+        page.wait_for_timeout(400)
+        check("50 mL" in page.locator("#calcResult").inner_text(), "滴定体积明显超量时给出提醒")
+        kbd_type(page, "#v_V", "17.2")
+        page.wait_for_timeout(300)
+
         page.evaluate("go('settings')")
         page.wait_for_timeout(200)
         with page.expect_download(timeout=5000) as dl:

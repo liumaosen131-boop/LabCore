@@ -2,13 +2,19 @@ package com.labcore.app
 
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.view.View
+import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -24,6 +30,8 @@ class MainActivity : Activity() {
     private var pendingName: String = "LabCore.txt"
     private var pendingText: String = ""
     private var lastBackAt: Long = 0L
+    private var downloadId: Long = -1L
+    private var dlReceiver: BroadcastReceiver? = null
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,6 +113,11 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        try {
+            dlReceiver?.let { unregisterReceiver(it) }
+        } catch (e: Exception) {
+        }
+        dlReceiver = null
         web.removeJavascriptInterface("LabCoreBridge")
         web.destroy()
         super.onDestroy()
@@ -154,6 +167,86 @@ class MainActivity : Activity() {
         }
     }
 
+    /** Android 8 起安装外部来源应用要用户单独授权 */
+    private fun needInstallPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            !packageManager.canRequestPackageInstalls()
+        } else false
+    }
+
+    private fun startDownload(url: String) {
+        if (needInstallPermission()) {
+            Toast.makeText(this, "请先允许本应用安装应用，再回来点更新", Toast.LENGTH_LONG).show()
+            try {
+                startActivity(
+                    Intent(
+                        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:$packageName")
+                    )
+                )
+            } catch (e: Exception) {
+                Toast.makeText(this, "请到系统设置里允许安装应用", Toast.LENGTH_LONG).show()
+            }
+            return
+        }
+        try {
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            if (downloadId > 0) {
+                try { dm.remove(downloadId) } catch (e: Exception) {}
+            }
+            val req = DownloadManager.Request(Uri.parse(url))
+                .setTitle("LabCore 更新")
+                .setDescription("正在下载新版本")
+                .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "LabCore-update.apk")
+                .setMimeType("application/vnd.android.package-archive")
+            downloadId = dm.enqueue(req)
+            Toast.makeText(this, "开始下载，完成后会自动弹出安装", Toast.LENGTH_SHORT).show()
+            registerDownloadReceiver()
+        } catch (e: Exception) {
+            Toast.makeText(this, "下载失败：" + e.message, Toast.LENGTH_LONG).show()
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e2: Exception) {}
+        }
+    }
+
+    private fun registerDownloadReceiver() {
+        if (dlReceiver != null) return
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+                val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+                if (id != downloadId) return
+                installDownloaded(id)
+            }
+        }
+        dlReceiver = r
+        val filter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(r, filter, Context.RECEIVER_EXPORTED)
+        } else {
+            @Suppress("UnspecifiedRegisterReceiverFlag")
+            registerReceiver(r, filter)
+        }
+    }
+
+    private fun installDownloaded(id: Long) {
+        try {
+            val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val uri = dm.getUriForDownloadedFile(id)
+            if (uri == null) {
+                Toast.makeText(this, "下载的文件找不到，请在设置里重新点更新", Toast.LENGTH_LONG).show()
+                return
+            }
+            val i = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            startActivity(i)
+        } catch (e: Exception) {
+            Toast.makeText(this, "安装失败：" + e.message, Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun startSave(name: String, mime: String, text: String) {
         pendingName = name
         pendingText = text
@@ -179,6 +272,19 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun toast(message: String?) {
             runOnUiThread { Toast.makeText(this@MainActivity, message ?: "", Toast.LENGTH_SHORT).show() }
+        }
+
+        @JavascriptInterface
+        fun versionCode(): Int = BuildConfig.VERSION_CODE
+
+        @JavascriptInterface
+        fun versionName(): String = BuildConfig.VERSION_NAME
+
+        /** App 内更新：交给系统下载器，下完自动弹安装 */
+        @JavascriptInterface
+        fun installApk(url: String?) {
+            if (url.isNullOrBlank()) return
+            runOnUiThread { startDownload(url) }
         }
     }
 
