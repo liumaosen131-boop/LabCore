@@ -562,6 +562,7 @@
       },
       reloadLibrary: function () { loadLibrary(true); },
       addFromLibrary: function (i) { addFromLibrary(i); },
+      updateFromLibrary: function (i) { updateFromLibrary(i); },
       publishLibrary: function () { publishLibrary(); },
       startGuest: function () {
         var n = (document.getElementById('lcGuestName') || {}).value || '';
@@ -724,8 +725,9 @@
         '<div style="min-width:180px;flex:1"><b style="font-size:14px">' + escapeHtml(f.name || '') + '</b>' +
         '<span class="tag" style="margin-left:6px">' + escapeHtml(f.cat || '') + '</span>' +
         '<div class="expr" style="font-size:11px;min-height:0;margin-top:2px">' + escapeHtml(f.expr || '') + ' ' + escapeHtml(f.unit || '') + '</div></div>' +
-        '<button class="btn small' + (added ? '' : ' primary') + '" ' + (added ? 'disabled' : '') +
-        ' onclick="LC.cloud.addFromLibrary(' + i + ')">' + (added ? '已添加' : '添加到我的') + '</button>' +
+        '<button class="btn small ' + (added ? '' : 'primary') + '"' +
+        ' onclick="LC.cloud.' + (added ? 'updateFromLibrary(' : 'addFromLibrary(') + i + ')">' +
+        (added ? '更新' : '添加到我的') + '</button>' +
         '</div>';
     }).join('');
   }
@@ -777,6 +779,25 @@
       toast('已添加到本机公式库');
       renderLibrary();
     } catch (e) { toast('添加失败：' + e.message); }
+  }
+
+  function updateFromLibrary(i) {
+    var f = (libState.rows || [])[i];
+    if (!f) return;
+    var name = String(f.name || '').trim();
+    try {
+      var target = (formulas || []).find(function (x) { return String(x.name || '').trim() === name; });
+      if (!target) { addFromLibrary(i); return; }
+      target.expr = f.expr || target.expr;
+      target.unit = f.unit || target.unit;
+      target.cat = f.cat || target.cat;
+      if (Array.isArray(f.vars) && f.vars.length) target.vars = f.vars;
+      target.source = '团队库' + (f.updater ? ' · ' + f.updater : '');
+      target.updated_at = Date.now();
+      if (typeof save === 'function') save();
+      repaint();
+      toast('已更新为团队库版本');
+    } catch (e) { toast('更新失败：' + e.message); }
   }
 
   function publishLibrary() {
