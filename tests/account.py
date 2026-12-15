@@ -88,6 +88,7 @@ def main() -> int:
             ca = browser.new_context(viewport={"width": 390, "height": 844},
                                      is_mobile=True, has_touch=True)
             a = ca.new_page()
+            a.route("**/api/version*", lambda route: route.fulfill(status=200, headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}, body='{"versionCode":0,"versionName":"","notes":""}'))
             a.add_init_script(f"localStorage.setItem('lc_api','{base}')")
             errs_a: list[str] = []
             a.on("pageerror", lambda e: errs_a.append(str(e)))
@@ -145,6 +146,7 @@ def main() -> int:
             cb = browser.new_context(viewport={"width": 390, "height": 844},
                                      is_mobile=True, has_touch=True)
             b = cb.new_page()
+            b.route("**/api/version*", lambda route: route.fulfill(status=200, headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"}, body='{"versionCode":0,"versionName":"","notes":""}'))
             b.add_init_script(f"localStorage.setItem('lc_api','{base}')")
             errs_b: list[str] = []
             b.on("pageerror", lambda e: errs_b.append(str(e)))
