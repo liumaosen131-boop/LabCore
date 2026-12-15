@@ -47,7 +47,12 @@ const server = http.createServer((req, res) => {
       const out = await handlerMod.main_handler(event, {});
       const headers = { ...(out.headers || {}) };
       res.writeHead(out.statusCode || 200, headers);
-      res.end(out.body || '');
+      // 安装包这类二进制结果用 base64 传输，这里还原成字节再发，否则会被当成 utf8 文本
+      if (out.isBase64Encoded) {
+        res.end(Buffer.from(out.body || '', 'base64'));
+      } else {
+        res.end(out.body || '');
+      }
     } catch (e) {
       console.error('handler error', e);
       res.writeHead(500, { 'Content-Type': 'application/json; charset=utf-8' });

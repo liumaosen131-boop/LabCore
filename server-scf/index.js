@@ -349,7 +349,7 @@ exports.main_handler = async (event, context) => {
     }
   }
 
-  // 安装包直链兜底：COS 没开公共读时走这里
+  // 安装包下载：从 COS 取字节流回传（COS 默认域名禁止分发 APK，只能这里中转）
   if (path === '/api/apk' && method === 'GET') {
     try {
       const buf = await cosGet(cos, process.env.APK_KEY || 'labcore/LabCore.apk');
