@@ -149,6 +149,20 @@ function noteFail(username) {
   loginFails.set(username, rec);
 }
 
+// 记下成员最后一次用的手机，管理员后台能看到
+function touchDevice(user, device) {
+  if (!user) return false;
+  const d = String(device || '').slice(0, 80);
+  const now = Date.now();
+  user.last_seen = now;
+  // 拿不到真实机型时不要用「网页版」之类的占位值冲掉已经记下的正确型号
+  if (!d || d.indexOf('网页版') === 0) return false;
+  if (user.device === d) return false;
+  user.device = d;
+  user.device_at = now;
+  return true;
+}
+
 function handleRegister(db, body) {
   const username = String(body.username || '').trim().toLowerCase();
   const password = String(body.password || '');
@@ -164,6 +178,9 @@ function handleRegister(db, body) {
     id: crypto.randomUUID(), username, name, salt, hash,
     role: db.users.length === 0 ? 'admin' : 'member',
     createdAt: new Date().toISOString(),
+    device: String(body.device || '').slice(0, 80),
+    device_at: Date.now(),
+    last_seen: Date.now(),
   };
   db.users.push(user);
   const token = issueToken(db, user.id);
@@ -180,6 +197,7 @@ function handleLogin(db, body) {
     return [401, { error: '账号或密码不正确' }];
   }
   loginFails.delete(username);
+  touchDevice(user, body.device);
   return [200, { token: issueToken(db, user.id), user: publicUser(user) }];
 }
 
@@ -217,7 +235,7 @@ function handleSync(db, body, user) {
   const pushRecords = Array.isArray(body.records) ? body.records.slice(0, 2000) : [];
   const pushFormulas = Array.isArray(body.formulas) ? body.formulas.slice(0, 500) : [];
 
-  let touched = false;
+  let touched = touchDevice(user, body.device);
   for (const r of pushRecords) if (upsertInto(db.records, r, user)) touched = true;
   for (const f of pushFormulas) if (upsertInto(db.formulas, f, user)) touched = true;
 
@@ -326,11 +344,29 @@ function handleLibraryDelete(db, body, user) {
 
 function handleTeam(db, query, user) {
   const limit = Math.min(Number(query.limit || query['limit'] || 500) || 500, 2000);
+  const devById = {};
+  db.users.forEach((u) => { devById[u.id] = u.device || ''; });
   const rows = db.records
     .filter((r) => !r.deleted && (r.user_id === user.id || (user.role === 'admin' && r.visibility === 'team')))
     .sort((a, b) => b.updated_at - a.updated_at)
-    .slice(0, limit);
-  return [200, { records: rows }];
+    .slice(0, limit)
+    .map((r) => ({ ...r, device: devById[r.user_id] || '' }));
+
+  let members = [];
+  if (user.role === 'admin') {
+    const count = {};
+    db.records.forEach((r) => { if (!r.deleted) count[r.user_id] = (count[r.user_id] || 0) + 1; });
+    members = db.users.map((u) => ({
+      id: u.id,
+      name: u.name || u.username,
+      role: u.role || 'member',
+      device: u.device || '',
+      device_at: u.device_at || 0,
+      last_seen: u.last_seen || 0,
+      records: count[u.id] || 0,
+    })).sort((a, b) => (b.last_seen || 0) - (a.last_seen || 0));
+  }
+  return [200, { records: rows, members }];
 }
 
 /* ---------------- 入口 ---------------- */

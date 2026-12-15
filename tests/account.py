@@ -97,6 +97,7 @@ def main() -> int:
             a.reload()
             a.wait_for_timeout(600)
             check(a.locator("#lcGate").count() == 1, "没注册就进不去，刷新仍在注册页")
+            a.evaluate("window.deviceLabel = () => 'TEST-ADMIN A1 · Android 13'")
             register(a, "刘茂森", "boss", "abc123456")
             check(a.locator("#lcGate").count() == 0, "注册后进入主界面")
             a.reload()
@@ -149,6 +150,7 @@ def main() -> int:
             b.on("pageerror", lambda e: errs_b.append(str(e)))
             b.goto(url)
             b.wait_for_timeout(700)
+            b.evaluate("window.deviceLabel = () => 'TEST-PHONE X1 · Android 12'")
             register(b, "张师傅", "zhang", "abc123456")
             check(b.locator("#lcGate").count() == 0, "同事注册后进入主界面")
             check(b.locator('.nav [data-page="team"]').count() == 0, "普通成员看不到团队记录入口")
@@ -182,6 +184,9 @@ def main() -> int:
             check("张师傅" in body, "管理员看到同事的记录")
             check("8.482818701" in body, "记录带计算结果")
             check("样品质量=0.4096" in body, "记录带样品质量")
+            members = a.text_content("#lcMembers") or ""
+            check("TEST-PHONE X1" in members, "管理员能看到同事的手机型号")
+            check("TEST-ADMIN A1" in members, "成员清单里也有管理员自己")
 
             check(not errs_a and not errs_b, "两端均无 JS 报错")
             browser.close()

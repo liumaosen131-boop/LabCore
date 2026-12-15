@@ -277,6 +277,15 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun versionCode(): Int = BuildConfig.VERSION_CODE
 
+        /** 给管理员后台看的机型信息：厂商 + 型号 + 系统 + App 版本 */
+        @JavascriptInterface
+        fun deviceInfo(): String {
+            val brand = (Build.MANUFACTURER ?: "").trim()
+            val model = (Build.MODEL ?: "").trim()
+            val name = if (model.startsWith(brand, true)) model else "$brand $model"
+            return "$name · Android ${Build.VERSION.RELEASE} · v${BuildConfig.VERSION_NAME}"
+        }
+
         @JavascriptInterface
         fun versionName(): String = BuildConfig.VERSION_NAME
 

@@ -29,6 +29,11 @@
     busy: false
   };
 
+  // 机型串，管理员后台可见；拿不到就给空
+  function deviceTag() {
+    try { return window.deviceLabel ? String(window.deviceLabel()) : ''; } catch (e) { return ''; }
+  }
+
   function safeParse(s) { try { return JSON.parse(s || 'null'); } catch (e) { return null; } }
   function clearAuth() {
     state.token = ''; state.user = null; state.since = 0;
@@ -262,9 +267,10 @@
     updateStatus('同步中…');
 
     var payload = pushPayload();
+    payload.body.device = deviceTag();
     var asGuest = !state.token && state.guest.name && state.guest.code;
     var req = asGuest
-      ? apiRetry('/api/report', { method: 'POST', body: { code: state.guest.code, name: state.guest.name, since: state.since, records: payload.body.records } })
+      ? apiRetry('/api/report', { method: 'POST', body: { code: state.guest.code, name: state.guest.name, since: state.since, records: payload.body.records, device: deviceTag() } })
       : apiRetry('/api/sync', { method: 'POST', body: payload.body });
     return req
       .then(function (res) {
@@ -399,6 +405,7 @@
     return '<div class="pagehead"><div><h1>团队记录</h1>' +
       '<p>同一团队里标记为可见的计算结果，方便复核与对账。</p></div>' +
       '<button class="btn" onclick="LC.cloud.loadTeam()">刷新</button></div>' +
+      '<div id="lcMembers"></div>' +
       '<div class="card" style="margin-bottom:16px">' +
       '<div class="formrow" style="display:grid;gap:10px;grid-template-columns:1fr">' +
       '<div class="field"><label>筛选（项目名 / 录入人）</label>' +
@@ -436,8 +443,28 @@
         return '<tr><td>' + escapeHtml(r.name || '') + '</td><td><b>' + escapeHtml(String(r.result || '')) +
           '</b></td><td>' + escapeHtml(r.unit || '') + '</td><td>' + escapeHtml(ps || '—') +
           '</td><td>' + escapeHtml(r.user_name || '') +
+          (r.device ? '<div style="font-size:10px;color:#94a3b8;margin-top:2px">' + escapeHtml(r.device) + '</div>' : '') +
           '</td><td>' + escapeHtml(r.time || new Date(r.updated_at || Date.now()).toLocaleString()) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
+  }
+
+  function renderMembers(list) {
+    var box = document.getElementById('lcMembers');
+    if (!box) return;
+    if (!list || !list.length) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="card" style="margin-bottom:16px">' +
+      '<div class="statlabel">成员（' + list.length + '）</div>' +
+      list.map(function (m) {
+        var last = m.last_seen ? new Date(m.last_seen).toLocaleString() : '还没用过';
+        return '<div style="display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding:10px 0;border-bottom:1px solid #eef2f6">' +
+          '<div style="min-width:0;flex:1"><b style="font-size:14px">' + escapeHtml(m.name || '') + '</b>' +
+          (m.role === 'admin' ? '<span class="tag" style="margin-left:6px">管理员</span>' : '') +
+          '<div style="font-size:11px;color:#94a3b8;margin-top:2px">' +
+          escapeHtml(m.device || '机型未上报（让他打开一次软件）') + '</div></div>' +
+          '<div style="text-align:right;font-size:11px;color:#64748b;line-height:1.6;white-space:nowrap">' +
+          '<b style="font-size:13px;color:#2878c8">' + (m.records || 0) + '</b> 条<br>' + escapeHtml(last) + '</div>' +
+          '</div>';
+      }).join('') + '</div>';
   }
 
   function loadTeam() {
@@ -450,6 +477,7 @@
     if (box) box.innerHTML = '<div class="card"><div class="hint">加载中…</div></div>';
     api('/api/team?limit=1000').then(function (res) {
       teamRows = res.records || [];
+      renderMembers(res.members || []);
       renderTeamList();
       var st = document.getElementById('lcTeamStatus');
       if (st) st.textContent = '共 ' + teamRows.length + ' 条（含你自己的）';
@@ -706,7 +734,7 @@
 
     fail('');
     var path = gateMode === 'register' ? '/api/register' : '/api/login';
-    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim() } })
+    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim(), device: deviceTag() } })
       .then(function (res) {
         state.token = res.token;
         state.user = res.user;
@@ -958,7 +986,7 @@
     var n = (document.getElementById('lcName') || {}).value || '';
     var inv = (document.getElementById('lcInvite') || {}).value || '';
     if (!u.trim() || !p) { toast('请填写账号和密码'); return; }
-    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim(), invite: inv.trim() } })
+    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim(), invite: inv.trim(), device: deviceTag() } })
       .then(function (res) {
         state.token = res.token; state.user = res.user; state.since = 0;
         localStorage.setItem(TK, res.token);
