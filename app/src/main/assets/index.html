@@ -110,28 +110,190 @@ function molarInfo(str){
   return {mass,items};
 }
 
+/* 中文名称库：化验室常用试剂、氧化物、矿物 */
+var MOLAR_NAMES=[
+{n:['铁','纯铁','金属铁'],f:'Fe'},
+{n:['三氧化二铁','氧化铁','铁红'],f:'Fe2O3'},
+{n:['四氧化三铁','磁铁矿'],f:'Fe3O4'},
+{n:['氧化亚铁','一氧化铁'],f:'FeO'},
+{n:['二氧化钛','钛白粉','钛白'],f:'TiO2'},
+{n:['二氧化硅','石英','硅石'],f:'SiO2'},
+{n:['三氧化二铝','氧化铝','刚玉'],f:'Al2O3'},
+{n:['氧化钙','生石灰'],f:'CaO'},
+{n:['氢氧化钙','熟石灰','消石灰'],f:'Ca(OH)2'},
+{n:['碳酸钙','石灰石','方解石'],f:'CaCO3'},
+{n:['氧化镁','苦土'],f:'MgO'},
+{n:['氢氧化镁'],f:'Mg(OH)2'},
+{n:['碳酸镁'],f:'MgCO3'},
+{n:['氧化钠'],f:'Na2O'},
+{n:['氧化钾'],f:'K2O'},
+{n:['氧化锰','一氧化锰'],f:'MnO'},
+{n:['二氧化锰'],f:'MnO2'},
+{n:['三氧化二锰'],f:'Mn2O3'},
+{n:['五氧化二磷','磷酸酐'],f:'P2O5'},
+{n:['三氧化硫','硫酸酐'],f:'SO3'},
+{n:['二氧化硫'],f:'SO2'},
+{n:['五氧化二钒','钒酸酐'],f:'V2O5'},
+{n:['三氧化二铬','氧化铬绿'],f:'Cr2O3'},
+{n:['三氧化钨','氧化钨'],f:'WO3'},
+{n:['氧化锌','锌白'],f:'ZnO'},
+{n:['氧化铜'],f:'CuO'},
+{n:['氧化亚铜'],f:'Cu2O'},
+{n:['氧化镍'],f:'NiO'},
+{n:['氧化钴'],f:'CoO'},
+{n:['二氧化锆','氧化锆'],f:'ZrO2'},
+{n:['氧化钡'],f:'BaO'},
+{n:['硫酸钡','重晶石'],f:'BaSO4'},
+{n:['硫酸','浓硫酸'],f:'H2SO4'},
+{n:['盐酸','氯化氢'],f:'HCl'},
+{n:['硝酸','浓硝酸'],f:'HNO3'},
+{n:['磷酸','正磷酸'],f:'H3PO4'},
+{n:['氢氟酸','氟化氢'],f:'HF'},
+{n:['高氯酸'],f:'HClO4'},
+{n:['乙酸','醋酸','冰乙酸','冰醋酸'],f:'CH3COOH'},
+{n:['氢氧化钠','烧碱','火碱','苛性钠'],f:'NaOH'},
+{n:['氢氧化钾','苛性钾'],f:'KOH'},
+{n:['氨水','氢氧化铵'],f:'NH3·H2O'},
+{n:['氨','液氨'],f:'NH3'},
+{n:['碳酸钠','纯碱','苏打'],f:'Na2CO3'},
+{n:['碳酸氢钠','小苏打'],f:'NaHCO3'},
+{n:['碳酸钾'],f:'K2CO3'},
+{n:['氯化钠','食盐'],f:'NaCl'},
+{n:['氯化钾'],f:'KCl'},
+{n:['氯化钙'],f:'CaCl2'},
+{n:['氯化镁'],f:'MgCl2'},
+{n:['氯化铵'],f:'NH4Cl'},
+{n:['氯化钡'],f:'BaCl2'},
+{n:['硝酸钠'],f:'NaNO3'},
+{n:['硝酸银'],f:'AgNO3'},
+{n:['硝酸钾'],f:'KNO3'},
+{n:['硝酸钙'],f:'Ca(NO3)2'},
+{n:['高锰酸钾'],f:'KMnO4'},
+{n:['重铬酸钾'],f:'K2Cr2O7'},
+{n:['重铬酸钠'],f:'Na2Cr2O7'},
+{n:['铬酸钾'],f:'K2CrO4'},
+{n:['碘化钾'],f:'KI'},
+{n:['溴化钾'],f:'KBr'},
+{n:['氟化钠'],f:'NaF'},
+{n:['氟化钙','萤石'],f:'CaF2'},
+{n:['硫代硫酸钠','大苏打','海波'],f:'Na2S2O3·5H2O'},
+{n:['硫酸铜','胆矾','蓝矾'],f:'CuSO4·5H2O'},
+{n:['无水硫酸铜'],f:'CuSO4'},
+{n:['硫酸亚铁','绿矾'],f:'FeSO4·7H2O'},
+{n:['硫酸铁'],f:'Fe2(SO4)3'},
+{n:['硫酸铝'],f:'Al2(SO4)3'},
+{n:['硫酸锌'],f:'ZnSO4·7H2O'},
+{n:['硫酸镁'],f:'MgSO4'},
+{n:['硫酸铵'],f:'(NH4)2SO4'},
+{n:['硫酸钠','元明粉'],f:'Na2SO4'},
+{n:['过氧化氢','双氧水'],f:'H2O2'},
+{n:['草酸','乙二酸'],f:'H2C2O4·2H2O'},
+{n:['乙二胺四乙酸','EDTA'],f:'C10H16N2O8'},
+{n:['乙二胺四乙酸二钠','EDTA二钠'],f:'C10H14N2Na2O8·2H2O'},
+{n:['邻苯二甲酸氢钾','苯二甲酸氢钾'],f:'C8H5KO4'},
+{n:['水','纯水','蒸馏水'],f:'H2O'},
+{n:['硅酸钠','水玻璃'],f:'Na2SiO3'},
+{n:['硅酸钙'],f:'CaSiO3'},
+{n:['铝酸钠'],f:'NaAlO2'},
+{n:['钛酸钡'],f:'BaTiO3'},
+{n:['碳酸锂'],f:'Li2CO3'},
+{n:['氢氧化锂'],f:'LiOH'},
+{n:['氯化锂'],f:'LiCl'},
+{n:['氧化铁皮'],f:'Fe3O4'},
+{n:['氧气','氧'],f:'O2'},
+{n:['氢气','氢'],f:'H2'},
+{n:['氮气','氮'],f:'N2'},
+{n:['二氧化碳','碳酸气'],f:'CO2'},
+{n:['一氧化碳'],f:'CO'},
+{n:['甲烷'],f:'CH4'},
+{n:['乙醇','酒精'],f:'C2H6O'},
+{n:['甲醇','木醇'],f:'CH3OH'},
+{n:['丙酮'],f:'C3H6O'},
+{n:['蔗糖'],f:'C12H22O11'},
+{n:['葡萄糖'],f:'C6H12O6'},
+{n:['尿素'],f:'CH4N2O'},
+{n:['苯'],f:'C6H6'},
+{n:['甲苯'],f:'C7H8'},
+{n:['甘油','丙三醇'],f:'C3H8O3'},
+{n:['碳酸氢铵'],f:'NH4HCO3'},
+{n:['磷酸二氢钾'],f:'KH2PO4'},
+{n:['磷酸氢二钾'],f:'K2HPO4'},
+{n:['钼酸铵'],f:'(NH4)6Mo7O24·4H2O'},
+{n:['酒石酸钾钠'],f:'C4H4KNaO6·4H2O'},
+{n:['氯化亚锡','二氯化锡'],f:'SnCl2·2H2O'},
+{n:['三氯化铁','氯化铁'],f:'FeCl3'},
+{n:['硫氰酸钾','硫氰化钾'],f:'KSCN'},
+{n:['抗坏血酸','维生素C'],f:'C6H8O6'},
+{n:['邻菲罗啉','邻二氮菲'],f:'C12H8N2·H2O'}
+];
+
+function molarNorm(q){
+  var k=String(q||'').replace(/\s/g,'');
+  k=k.replace(/(溶液|固体|粉末|试剂|分析纯|化学纯|工业级|结晶|晶体|粉|标液|标准溶液)$/,'');
+  return k;
+}
+
+function molarFind(q){
+  var key=molarNorm(q);
+  if(!key)return null;
+  var i,j,it;
+  for(i=0;i<MOLAR_NAMES.length;i++){
+    it=MOLAR_NAMES[i];
+    if(it.n.indexOf(key)>=0)return {name:it.n[0],formula:it.f};
+  }
+  var hits=[];
+  for(i=0;i<MOLAR_NAMES.length;i++){
+    it=MOLAR_NAMES[i];
+    for(j=0;j<it.n.length;j++){
+      if(it.n[j].indexOf(key)>=0||key.indexOf(it.n[j])>=0){
+        hits.push({name:it.n[0],f:it.f,head:it.n[j].indexOf(key)===0?0:1,len:it.n[0].length});
+        break;
+      }
+    }
+  }
+  hits.sort(function(a,b){return a.head-b.head||a.len-b.len;});
+  return hits.length?{hits:hits}:null;
+}
+
+function molarPick(name){var el=document.getElementById('molarIn');if(el){el.value=name;molarLive();}}
+
 function molarLive(){
-  const box=document.getElementById('molarOut');
+  var box=document.getElementById('molarOut');
   if(!box)return;
-  const v=(document.getElementById('molarIn')||{}).value||'';
+  var inp=document.getElementById('molarIn');
+  var v=String((inp&&inp.value)||'').trim();
+  if(!v){box.innerHTML='<div class="empty-res">输入化学式或中文名称，如 TiO2、二氧化钛</div>';return;}
+  var formula=v,label='';
+  if(/[\u4e00-\u9fa5]/.test(v)){
+    var hit=molarFind(v);
+    if(!hit){box.innerHTML='<div class="empty-res">没找到「'+esc(v)+'」，换个说法（如 二氧化钛、烧碱），或直接输化学式</div>';return;}
+    if(hit.hits){
+      box.innerHTML='<div class="empty-res" style="text-align:left">「'+esc(v)+'」匹配到 '+hit.hits.length+' 个，点一个：</div>'+
+      '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px">'+
+      hit.hits.slice(0,12).map(function(h){return '<button class="btn small" onclick="molarPick(\''+h.name+'\')">'+esc(h.name)+'</button>';}).join('')+'</div>';
+      return;
+    }
+    formula=hit.formula;label=hit.name;
+  }
   try{
-    const r=molarInfo(v);
-    const parts=Object.entries(r.items).map(([el,n])=>`${el}${n>1?'×'+n:''} ${fmt(AW[el])}`).join(' ＋ ');
-    box.innerHTML='<div class="result"><small>摩尔质量 · g/mol</small><strong>'+Number(r.mass.toPrecision(6))+'</strong><small style="display:block;margin-top:6px">'+esc(parts)+'</small></div>';
+    var r=molarInfo(formula);
+    var parts=Object.keys(r.items).map(function(el){var n=r.items[el];return el+(n>1?'×'+n:'')+' '+fmt(AW[el]);}).join(' ＋ ');
+    var title=(label?esc(label)+' · ':'')+esc(formula);
+    box.innerHTML='<div class="result"><small>'+title+' · g/mol</small><strong>'+Number(r.mass.toPrecision(6))+'</strong><small style="display:block;margin-top:6px">'+esc(parts)+'</small></div>';
   }catch(e){
     box.innerHTML='<div class="empty-res">'+esc(e.message)+'</div>';
   }
 }
 
 function molarPage(){
-  const quick=[['Fe','铁'],['TiO2','二氧化钛'],['FeO','氧化亚铁'],['SiO2','二氧化硅'],['Al2O3','氧化铝'],['CaO','氧化钙'],['MgO','氧化镁'],['Na2CO3','碳酸钠'],['H2SO4','硫酸'],['HCl','盐酸'],['NaOH','氢氧化钠'],['KMnO4','高锰酸钾']];
-  return head('摩尔质量查询','输入化学式自动累加原子量，支持括号和结晶水。','')+
-  '<div class="card calc-card"><div class="field"><label>化学式</label>'+
-  '<input id="molarIn" value="Fe2O3" autocomplete="off" spellcheck="false" autocapitalize="characters" placeholder="如 Fe2O3、Ca(OH)2、CuSO4·5H2O" oninput="molarLive()"></div>'+
+  var quick=['铁','二氧化钛','氧化亚铁','二氧化硅','氧化铝','氧化钙','氧化镁','碳酸钠','硫酸','盐酸','氢氧化钠','高锰酸钾'];
+  return head('摩尔质量查询','输入中文名或化学式，自动累加原子量。支持括号、结晶水。','')+
+  '<div class="card calc-card"><div class="field"><label>名称 / 化学式</label>'+
+  '<input id="molarIn" value="Fe2O3" autocomplete="off" spellcheck="false" placeholder="如 二氧化钛、烧碱、Fe2O3、CuSO4·5H2O" oninput="molarLive()"></div>'+
   '<div id="molarOut" class="calcres"></div>'+
   '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+
-  quick.map(q=>'<button class="btn small" onclick="document.getElementById(\'molarIn\').value=\''+q[0]+'\';molarLive()">'+esc(q[1])+'</button>').join('')+
-  '</div><div class="sidebar-note" style="margin-top:12px"><p class="muted" style="font-size:12px;margin:0">原子量取 IUPAC 常用值，计算结果用于滴定计算时，请与你们的分析规程核对。</p></div></div>';
+  quick.map(function(q){return '<button class="btn small" onclick="molarPick(\''+q+'\')">'+esc(q)+'</button>';}).join('')+
+  '</div><div class="sidebar-note" style="margin-top:12px"><p class="muted" style="font-size:12px;margin:0">中文名支持烧碱、纯碱、熟石灰、胆矾、钛白粉这类叫法。原子量取 IUPAC 常用值，算完请与你们规程核对。</p></div></div>';
 }
 
 function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='history')a.innerHTML=historyPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);}
