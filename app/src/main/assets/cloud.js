@@ -606,6 +606,9 @@
       },
       reloadLibrary: function () { loadLibrary(true); },
       addFromLibrary: function (i) { addFromLibrary(i); },
+      libEdit: function (i) { libEdit(i); },
+      libSave: function (i) { libSave(i); },
+      libDelete: function (i) { libDelete(i); },
       updateFromLibrary: function (i) { updateFromLibrary(i); },
       publishLibrary: function () { publishLibrary(); },
       startGuest: function () {
@@ -764,16 +767,21 @@
       return;
     }
     var have = localNames();
+    var admin = isAdmin();
     box.innerHTML = rows.map(function (f, i) {
       var added = !!have[String(f.name || '').trim()];
+      var diff = added && libDiff(f);
       return '<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;border-bottom:1px solid #eef2f6;padding:10px 0">' +
         '<div style="min-width:180px;flex:1"><b style="font-size:14px">' + escapeHtml(f.name || '') + '</b>' +
         '<span class="tag" style="margin-left:6px">' + escapeHtml(f.cat || '') + '</span>' +
+        (f.updater ? '<span style="font-size:11px;color:#94a3b8;margin-left:6px">' + escapeHtml(f.updater) + '</span>' : '') +
         '<div class="expr" style="font-size:11px;min-height:0;margin-top:2px">' + escapeHtml(f.expr || '') + ' ' + escapeHtml(f.unit || '') + '</div></div>' +
-        '<button class="btn small ' + (added ? '' : 'primary') + '"' +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap">' +
+        (admin ? '<button class="btn small" onclick="LC.cloud.libEdit(' + i + ')">修改</button>' : '') +
+        '<button class="btn small ' + (added && !diff ? '' : 'primary') + '"' +
         ' onclick="LC.cloud.' + (added ? 'updateFromLibrary(' : 'addFromLibrary(') + i + ')">' +
-        (added ? '更新' : '添加到我的') + '</button>' +
-        '</div>';
+        (added ? (diff ? '有更新' : '已最新') : '添加到我的') + '</button>' +
+        '</div></div>';
     }).join('');
   }
 
@@ -803,6 +811,83 @@
     loadLibrary(false);
   }
 
+  // 本地这条和团队库是不是同一个版本
+  function libDiff(f) {
+    try {
+      var l = (formulas || []).find(function (x) { return String(x.name || '').trim() === String(f.name || '').trim(); });
+      if (!l) return false;
+      return String(l.expr || '') !== String(f.expr || '')
+        || String(l.unit || '') !== String(f.unit || '')
+        || String(l.cat || '') !== String(f.cat || '')
+        || JSON.stringify(l.vars || []) !== JSON.stringify(f.vars || []);
+    } catch (e) { return false; }
+  }
+
+  function libEdit(i) {
+    var f = (libState.rows || [])[i];
+    if (!f) return;
+    if (!isAdmin()) { toast('只有管理员能修改团队库'); return; }
+    var varsText = (f.vars || []).map(function (v) { return [v[0], v[1], v[2] || ''].join(','); }).join('\n');
+    var body = '<div class="field"><label>公式名称</label><input id="libE_name" value="' + escapeHtml(f.name || '') + '"></div>' +
+      '<div class="formrow" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+      '<div class="field"><label>分类</label><input id="libE_cat" value="' + escapeHtml(f.cat || '') + '"></div>' +
+      '<div class="field"><label>结果单位</label><input id="libE_unit" value="' + escapeHtml(f.unit || '') + '"></div></div>' +
+      '<div class="formrow" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
+      '<div class="field"><label>结果小数位</label><input id="libE_dp" inputmode="numeric" value="' + (f.dp === null || f.dp === undefined ? '' : f.dp) + '" placeholder="留空跟随全局"></div>' +
+      '<div class="field"><label>公式表达式</label><input id="libE_expr" value="' + escapeHtml(f.expr || '') + '"></div></div>' +
+      '<div class="field" style="margin-top:12px"><label>变量定义（每行一个：变量符号,参数名称,默认值）</label>' +
+      '<textarea id="libE_vars" rows="7">' + escapeHtml(varsText) + '</textarea></div>' +
+      '<div class="hint">改完保存，团队库立刻生效。同事端在这条上点「有更新」就能拿到新版本。</div>' +
+      '<div class="toolbar" style="margin-top:14px;justify-content:space-between">' +
+      '<button class="btn danger" onclick="LC.cloud.libDelete(' + i + ')">从团队库删除</button>' +
+      '<button class="btn primary" onclick="LC.cloud.libSave(' + i + ')">保存修改</button></div>';
+    window.openModal('修改团队公式', body);
+  }
+
+  function libSave(i) {
+    var f = (libState.rows || [])[i];
+    if (!f) return;
+    var val = function (id) { var el = document.getElementById(id); return el ? String(el.value || '').trim() : ''; };
+    var name = val('libE_name'), expr = val('libE_expr'), unit = val('libE_unit'), cat = val('libE_cat');
+    var dpRaw = val('libE_dp');
+    var varsRaw = (document.getElementById('libE_vars') || {}).value || '';
+    if (!name) { toast('公式名称不能空'); return; }
+    if (!expr) { toast('表达式不能空'); return; }
+    var vars = varsRaw.split(/\n/).map(function (x) { return x.split(',').map(function (y) { return y.trim(); }); })
+      .filter(function (x) { return x.length >= 2 && /^[A-Za-z][A-Za-z0-9]*$/.test(x[0]); })
+      .map(function (x) { return [x[0], x[1], x[2] || '']; });
+    if (!vars.length) { toast('至少定义一个变量'); return; }
+    var used = (expr.match(/[A-Za-z][A-Za-z0-9]*/g) || []);
+    var undef = used.filter(function (n) { return !vars.some(function (v) { return v[0] === n; }); });
+    if (undef.length) { toast('表达式里有未定义变量：' + undef.join('、')); return; }
+    var payload = {
+      formula: {
+        id: f.id || '', name: name, cat: cat || '通用', unit: unit, expr: expr,
+        dp: /^[0-6]$/.test(dpRaw) ? Number(dpRaw) : null, vars: vars
+      }
+    };
+    apiRetry('/api/library/update', { method: 'POST', body: payload }, 1)
+      .then(function () {
+        try { window.closeModal(); } catch (e) { /* 忽略 */ }
+        toast('团队库已保存');
+        loadLibrary(true);
+      })
+      .catch(function (e) { toast('保存失败：' + e.message); });
+  }
+
+  function libDelete(i) {
+    var f = (libState.rows || [])[i];
+    if (!f) return;
+    if (!window.confirm('确定把「' + (f.name || '') + '」从团队库删除？')) return;
+    apiRetry('/api/library/delete', { method: 'POST', body: { id: f.id } }, 1)
+      .then(function () {
+        try { window.closeModal(); } catch (e) { /* 忽略 */ }
+        toast('已从团队库删除');
+        loadLibrary(true);
+      })
+      .catch(function (e) { toast('删除失败：' + e.message); });
+  }
+
   function addFromLibrary(i) {
     var f = (libState.rows || [])[i];
     if (!f) return;
@@ -814,6 +899,7 @@
         name: name,
         cat: f.cat || '团队库',
         unit: f.unit || '%',
+        dp: (f.dp === null || f.dp === undefined) ? null : f.dp,
         expr: f.expr,
         vars: Array.isArray(f.vars) ? f.vars : [],
         custom: true,
@@ -836,6 +922,7 @@
       target.expr = f.expr || target.expr;
       target.unit = f.unit || target.unit;
       target.cat = f.cat || target.cat;
+      target.dp = (f.dp === null || f.dp === undefined) ? target.dp : f.dp;
       if (Array.isArray(f.vars) && f.vars.length) target.vars = f.vars;
       target.source = '团队库' + (f.updater ? ' · ' + f.updater : '');
       target.updated_at = Date.now();

@@ -126,6 +126,19 @@ def main() -> int:
             a.wait_for_timeout(1500)
             lib_rows = a.locator("#lcLibBody button").count()
             check(lib_rows > 0, f"管理员发布后团队库有公式（{lib_rows} 个）")
+            # 管理员要能直接在团队库里改，不用绕回本机公式
+            a.locator('#lcLibBody button:has-text("修改")').first.click()
+            a.wait_for_timeout(700)
+            check(a.locator("#libE_expr").count() == 1, "管理员点「修改」能打开编辑框")
+            old_expr = a.evaluate("() => document.getElementById('libE_expr').value")
+            a.fill("#libE_expr", old_expr + "*1")
+            a.fill("#libE_unit", "g/L")
+            a.click('button:has-text("保存修改")')
+            a.wait_for_timeout(1800)
+            lib_txt = a.locator("#lcLibBody").inner_text()
+            check("g/L" in lib_txt and "*1" in lib_txt, "团队库里的公式已按修改保存")
+            check(a.locator('#lcLibBody button:has-text("有更新")').count() >= 1,
+                  "本地副本与团队库不一致时显示「有更新」")
 
             # ---- 同事：注册成第二个账号（member）
             cb = browser.new_context(viewport={"width": 390, "height": 844},

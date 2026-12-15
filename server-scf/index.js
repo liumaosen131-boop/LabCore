@@ -275,6 +275,7 @@ function pickFormula(f) {
     unit: String((f && f.unit) || '').slice(0, 16),
     cat: String((f && f.cat) || '通用').slice(0, 20),
     vars,
+    dp: f && f.dp !== null && f.dp !== undefined && f.dp !== '' ? Math.max(0, Math.min(6, Number(f.dp) || 0)) : null,
     updater: String((f && f.updater) || '').slice(0, 24),
     updated_at: Number((f && f.updated_at) || Date.now()),
   };
@@ -291,8 +292,36 @@ function handleLibraryPush(db, body, user) {
   if (!Array.isArray(db.library)) db.library = [];
   const incoming = Array.isArray(body && body.formulas) ? body.formulas.slice(0, 300) : [];
   const now = Date.now();
-  db.library = incoming.map((f) => ({ ...pickFormula({ ...f, updater: user.name }), updated_at: now }));
+  incoming.forEach((f) => {
+    const next = { ...pickFormula({ ...f, updater: user.name }), updated_at: now };
+    const idx = db.library.findIndex((x) => (next.id && x.id === next.id) || x.name === next.name);
+    if (idx >= 0) db.library[idx] = { ...db.library[idx], ...next };
+    else db.library.push(next);
+  });
   return [200, { ok: true, count: db.library.length }, true];
+}
+
+// 管理员在团队库里直接改一条（或新增一条）
+function handleLibraryUpdate(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能修改团队公式库' }];
+  if (!Array.isArray(db.library)) db.library = [];
+  const f = (body && body.formula) || {};
+  const next = { ...pickFormula({ ...f, updater: user.name }), updated_at: Date.now() };
+  if (!next.name || !next.expr) return [400, { error: '公式名称和表达式不能为空' }];
+  if (!next.id) next.id = 'lib_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  const idx = db.library.findIndex((x) => x.id === next.id);
+  if (idx >= 0) db.library[idx] = { ...db.library[idx], ...next };
+  else db.library.push(next);
+  return [200, { ok: true, formula: next }, true];
+}
+
+function handleLibraryDelete(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能修改团队公式库' }];
+  if (!Array.isArray(db.library)) db.library = [];
+  const id = String((body && body.id) || '');
+  const before = db.library.length;
+  db.library = db.library.filter((x) => x.id !== id);
+  return [200, { ok: true, removed: before - db.library.length }, before !== db.library.length];
 }
 
 function handleTeam(db, query, user) {
@@ -421,6 +450,18 @@ exports.main_handler = async (event, context) => {
 
     if (method === 'POST' && path === '/api/library') {
       const [code, payload, touched] = handleLibraryPush(db, body, user);
+      if (touched) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/library/update') {
+      const [code, payload, touched] = handleLibraryUpdate(db, body, user);
+      if (touched) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/library/delete') {
+      const [code, payload, touched] = handleLibraryDelete(db, body, user);
       if (touched) await saveDb(cos, db, etag);
       return reply(code, payload);
     }

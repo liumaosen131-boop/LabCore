@@ -278,12 +278,56 @@ async function handleLibraryPush(req, res, user) {
     vars: Array.isArray(f && f.vars)
       ? f.vars.slice(0, 20).map((v) => [String((v && v[0]) || '').slice(0, 16), String((v && v[1]) || '').slice(0, 24), String((v && v[2]) ?? '').slice(0, 24)])
       : [],
+    dp: f && f.dp !== null && f.dp !== undefined && f.dp !== '' ? Math.max(0, Math.min(6, Number(f.dp) || 0)) : null,
     updater: user.name,
     updated_at: Date.now(),
   });
-  db.library = (Array.isArray(body.formulas) ? body.formulas : []).slice(0, 300).map(pick);
+  // 按 id / 名称合并，别把别人先发布的冲掉
+  (Array.isArray(body.formulas) ? body.formulas : []).slice(0, 300).map(pick).forEach((next) => {
+    const idx = db.library.findIndex((x) => (next.id && x.id === next.id) || x.name === next.name);
+    if (idx >= 0) db.library[idx] = { ...db.library[idx], ...next };
+    else db.library.push(next);
+  });
   persist();
   return send(res, 200, { ok: true, count: db.library.length });
+}
+
+async function handleLibraryUpdate(req, res, user) {
+  if (user.role !== 'admin') return send(res, 403, { error: '只有管理员能修改团队公式库' });
+  const body = await readBody(req);
+  if (!Array.isArray(db.library)) db.library = [];
+  const f = (body && body.formula) || {};
+  const next = {
+    id: String(f.id || '').slice(0, 64),
+    name: String(f.name || '').slice(0, 40),
+    expr: String(f.expr || '').slice(0, 200),
+    unit: String(f.unit || '').slice(0, 16),
+    cat: String(f.cat || '通用').slice(0, 20),
+    vars: Array.isArray(f.vars)
+      ? f.vars.slice(0, 20).map((v) => [String((v && v[0]) || '').slice(0, 16), String((v && v[1]) || '').slice(0, 24), String((v && v[2]) ?? '').slice(0, 24)])
+      : [],
+    dp: f && f.dp !== null && f.dp !== undefined && f.dp !== '' ? Math.max(0, Math.min(6, Number(f.dp) || 0)) : null,
+    updater: user.name,
+    updated_at: Date.now(),
+  };
+  if (!next.name || !next.expr) return send(res, 400, { error: '公式名称和表达式不能为空' });
+  if (!next.id) next.id = 'lib_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+  const idx = db.library.findIndex((x) => x.id === next.id);
+  if (idx >= 0) db.library[idx] = { ...db.library[idx], ...next };
+  else db.library.push(next);
+  persist();
+  return send(res, 200, { ok: true, formula: next });
+}
+
+async function handleLibraryDelete(req, res, user) {
+  if (user.role !== 'admin') return send(res, 403, { error: '只有管理员能修改团队公式库' });
+  const body = await readBody(req);
+  if (!Array.isArray(db.library)) db.library = [];
+  const id = String((body && body.id) || '');
+  const before = db.library.length;
+  db.library = db.library.filter((x) => x.id !== id);
+  persist();
+  return send(res, 200, { ok: true, removed: before - db.library.length });
 }
 
 async function handleTeam(req, res, user) {
@@ -317,6 +361,8 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && pathname === '/api/team') return await handleTeam(req, res, user);
     if (req.method === 'GET' && pathname === '/api/library') return await handleLibrary(req, res, user);
     if (req.method === 'POST' && pathname === '/api/library') return await handleLibraryPush(req, res, user);
+    if (req.method === 'POST' && pathname === '/api/library/update') return await handleLibraryUpdate(req, res, user);
+    if (req.method === 'POST' && pathname === '/api/library/delete') return await handleLibraryDelete(req, res, user);
     if (req.method === 'GET' && pathname === '/api/me') return send(res, 200, { user: publicUser(user) });
 
     return send(res, 404, { error: '接口不存在' });
