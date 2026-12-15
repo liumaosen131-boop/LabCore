@@ -92,19 +92,17 @@ def main() -> int:
             check(a.locator("#lcGuestName").count() == 1, "同事端只要名字和口令两个输入框")
             a.fill("#lcGuestName", "张师傅")
             a.fill("#lcGuestCode", CODE)
-            a.click('button:has-text("填好了，开始上报")')
+            a.click('button:has-text("开始使用")')
             a.wait_for_timeout(1600)
-            check("上报模式" in (a.text_content("#lcCloudCard") or ""), "进入上报模式")
+            card = a.text_content("#lcCloudCard") or ""
+            check("张师傅" in card and "更换使用人" in card, "进入使用人状态")
+            check("上报" not in card and "上传" not in card, "同事端不出现上报字眼")
 
+            # 只算一次，什么都不点，靠自动归档
             a.evaluate("go('calc')")
             a.wait_for_timeout(250)
             a.click('button[onclick*="doCalc"]')
-            a.wait_for_timeout(300)
-            a.evaluate("go('settings')")
-            a.wait_for_timeout(250)
-            a.click('button:has-text("上报我的记录")')
-            a.wait_for_timeout(1800)
-            check("已上报" in (a.text_content("#lcCloudStatus") or ""), "记录上报成功")
+            a.wait_for_timeout(3000)
             check(a.locator('.nav [data-page="team"]').count() == 0, "同事端看不到团队记录入口")
 
             # 管理员：账号登录后能看全部
@@ -130,8 +128,10 @@ def main() -> int:
             rows = m.locator("#lcTeamList tbody tr").count()
             body = m.text_content("#lcTeamList tbody") or ""
             check(rows >= 1, f"管理员能看到上报的记录（{rows} 条）")
-            check("张师傅" in body, "记录带上报人姓名")
+            check("张师傅" in body, "记录带上使用人姓名")
             check("8.482818701" in body, "记录带计算结果")
+            check("样品质量=0.4096" in body, "记录带录入参数（质量）")
+            check("滴定体积=17.2" in body, "记录带录入参数（滴定体积）")
 
             check(not errs_a and not errs_m, "两端均无 JS 报错")
             browser.close()

@@ -186,6 +186,9 @@ function upsertInto(list, item, owner) {
     user_name: owner.name,
     updated_at: Number(item.updated_at) || Date.now(),
     deleted: item.deleted ? 1 : 0,
+    params: Array.isArray(item.params)
+      ? item.params.slice(0, 12).map((x) => [String((x && x[0]) || '').slice(0, 24), String((x && x[1]) ?? '').slice(0, 24)])
+      : [],
     // 免注册上报的一律团队可见，管理员才能看到
     visibility: owner.guest ? 'team' : (item.visibility === 'private' ? 'private' : 'team'),
     // server_at 用服务端时间做增量游标，不受手机时钟影响

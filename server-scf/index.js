@@ -186,6 +186,10 @@ function upsertInto(list, item, owner) {
     updated_at: Number(item.updated_at) || Date.now(),
     server_at: Date.now(),
     deleted: item.deleted ? 1 : 0,
+    // 录入参数（质量、滴定体积等），只留前 12 组，各自截断，避免被塞大字段
+    params: Array.isArray(item.params)
+      ? item.params.slice(0, 12).map((p) => [String((p && p[0]) || '').slice(0, 24), String((p && p[1]) ?? '').slice(0, 24)])
+      : [],
     // 免注册上报一律团队可见，只有管理员能看到
     visibility: owner.guest ? 'team' : (item.visibility === 'private' ? 'private' : 'team'),
   };

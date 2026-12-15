@@ -126,7 +126,8 @@
     var records = pending.map(function (r) {
       return {
         id: r.id, name: r.name, result: r.result, unit: r.unit, time: r.time,
-        expr: r.expr || '', visibility: r.visibility || 'team',
+        expr: r.expr || '', fid: r.fid || '', params: r.params || [],
+        visibility: r.visibility || 'team',
         updated_at: r.updated_at, deleted: 0
       };
     }).concat(tombstones());
@@ -203,7 +204,8 @@
       }
       var incoming = {
         id: s.id, name: s.name, result: s.result, unit: s.unit, time: s.time,
-        expr: s.expr, visibility: 'team', updated_at: s.updated_at, synced_at: Date.now()
+        expr: s.expr, fid: s.fid, params: s.params, visibility: 'team',
+        updated_at: s.updated_at, synced_at: Date.now()
       };
       if (!cur) { mine.push(incoming); byId[s.id] = incoming; dirty = true; }
       else if ((Number(s.updated_at) || 0) > (Number(cur.updated_at) || 0)) { Object.assign(cur, incoming); dirty = true; }
@@ -235,8 +237,8 @@
         if (asGuest) {
           mergeGuest(res.records || []);
           markSynced(payload.pending);
-          updateStatus('已上报 ' + new Date().toLocaleTimeString());
-          if (!opts.silent) toast('已上报 ' + payload.pending.length + ' 条记录');
+          if (!opts.quiet) updateStatus('已记录 ' + new Date().toLocaleTimeString());
+          if (!opts.silent && !opts.quiet) toast('已记录 ' + payload.pending.length + ' 条');
           return true;
         }
         var pulled = mergeMine(res.records || []);
@@ -250,6 +252,7 @@
         return true;
       })
       .catch(function (e) {
+        if (opts.quiet) { updateStatus(''); return false; }
         updateStatus('同步失败：' + e.message);
         toast('同步失败：' + e.message);
         return false;
@@ -287,15 +290,15 @@
 
     // 已连接：管理员账号 或 名字上报
     var who = logged ? (state.user ? state.user.name : '已登录')
-      : guest ? (state.guest.name + '（上报模式）') : '未连接';
+      : guest ? (state.guest.name || '使用人') : '未设置使用人';
     var head = '<div class="card" style="margin-bottom:16px" id="lcCloudCard">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
       '<div><div class="statlabel">云端</div>' +
       '<div style="font-size:17px;font-weight:600;margin-top:4px">' + escapeHtml(who) + '</div>' +
       '<div class="hint" id="lcCloudStatus">' +
       (logged || guest
-        ? '上次同步 ' + (state.since ? new Date(state.since).toLocaleString() : '还没同步')
-        : '填个名字就能把记录上报给管理员') +
+        ? (logged ? '上次同步 ' + (state.since ? new Date(state.since).toLocaleString() : '还没同步') : '')
+        : '填上姓名就能开始') +
       '</div></div>';
 
     if (logged) {
@@ -308,19 +311,18 @@
         '<button class="btn" onclick="go(\'team\')">查看团队记录</button></div>';
     } else if (guest) {
       head += '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
-        '<button class="btn primary" onclick="LC.cloud.sync()">上报我的记录</button>' +
-        '<button class="btn" onclick="LC.cloud.logout()">换个名字</button>' +
+        '<button class="btn" onclick="LC.cloud.logout()">更换使用人</button>' +
         '</div></div>' +
-        '<div class="hint" style="margin-top:10px">算完点一下「上报我的记录」，管理员就能看到。' +
-        '只有管理员能看全组，你看不到别人的。</div>';
+        '<div class="hint" style="margin-top:10px">本机计算会记在「' + escapeHtml(state.guest.name) +
+        '」名下，换人用这台手机就点上面的按钮。</div>';
     } else {
       head += '</div>' +
-        '<div class="hint" style="margin-top:12px">同事：填个名字就能上报，不用注册账号。</div>' +
+        '<div class="hint" style="margin-top:12px">填上你自己的姓名，这台手机上算出的结果就会记在这个名字下面，以后方便对账。</div>' +
         '<div class="formrow" style="display:grid;gap:10px">' +
-        '<div class="field"><label>我的名字（团队记录里显示这个）</label><input id="lcGuestName" placeholder="例如 刘茂森"></div>' +
-        '<div class="field"><label>团队口令（管理员给的）</label><input id="lcGuestCode" placeholder="找管理员要"></div>' +
+        '<div class="field"><label>使用人姓名</label><input id="lcGuestName" placeholder="例如 刘茂森"></div>' +
+        '<div class="field"><label>团队口令</label><input id="lcGuestCode" placeholder="向负责人索取"></div>' +
         '</div>' +
-        '<button class="btn primary" style="margin-top:12px" onclick="LC.cloud.startGuest()">填好了，开始上报</button>' +
+        '<button class="btn primary" style="margin-top:12px" onclick="LC.cloud.startGuest()">开始使用</button>' +
         '<details style="margin-top:16px"><summary style="cursor:pointer;font-size:12px;color:#718096">我是管理员 / 有账号，用账号登录</summary>' +
         '<div class="formrow" style="margin-top:12px;display:grid;gap:10px">' +
         '<div class="field"><label>账号</label><input id="lcUser" autocomplete="username" placeholder="例如 liu"></div>' +
@@ -378,17 +380,23 @@
     var rows = teamRows.filter(function (r) {
       if (teamFilter.onlyMine && state.user && r.user_id !== state.user.id) return false;
       if (!q) return true;
-      return (r.name || '').toLowerCase().indexOf(q) >= 0 || (r.user_name || '').toLowerCase().indexOf(q) >= 0;
+      var pv = (r.params || []).map(function (x) { return (x[0] || '') + (x[1] || ''); }).join(' ');
+      return (r.name || '').toLowerCase().indexOf(q) >= 0 || (r.user_name || '').toLowerCase().indexOf(q) >= 0
+        || pv.toLowerCase().indexOf(q) >= 0;
     });
     if (!rows.length) {
-      box.innerHTML = '<div class="card"><div class="hint">暂时没有记录。别人计算后，只要把记录的可见范围设为「团队可见」，这里就能看到。</div></div>';
+      box.innerHTML = '<div class="card"><div class="hint">暂时还没有记录。同事在手机上算过一次之后，这里就会出现。</div></div>';
       return;
     }
     box.innerHTML = '<div class="card tablewrap"><table><thead><tr>' +
-      '<th>检测项目</th><th>结果</th><th>单位</th><th>录入人</th><th>时间</th></tr></thead><tbody>' +
+      '<th>检测项目</th><th>结果</th><th>单位</th><th>录入参数</th><th>录入人</th><th>时间</th></tr></thead><tbody>' +
       rows.map(function (r) {
+        var ps = (r.params || []).map(function (x) {
+          return (x[0] || '') + '=' + (x[1] === '' || x[1] == null ? '—' : x[1]);
+        }).join('，');
         return '<tr><td>' + escapeHtml(r.name || '') + '</td><td><b>' + escapeHtml(String(r.result || '')) +
-          '</b></td><td>' + escapeHtml(r.unit || '') + '</td><td>' + escapeHtml(r.user_name || '') +
+          '</b></td><td>' + escapeHtml(r.unit || '') + '</td><td>' + escapeHtml(ps || '—') +
+          '</td><td>' + escapeHtml(r.user_name || '') +
           '</td><td>' + escapeHtml(r.time || new Date(r.updated_at || Date.now()).toLocaleString()) + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
@@ -466,22 +474,42 @@
 
   /* ---------------- 与主程序的钩子 ---------------- */
 
+  // 同事端无感自动归档：算完悄悄发一次，1.2 秒内的连续计算合并成一次请求
+  var pushTimer = null;
+  function autoPush() {
+    if (state.token) return; // 管理员按自己的节奏同步
+    if (!state.guest.name || !state.guest.code) return;
+    if (!apiBase()) return;
+    if (pushTimer) clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () {
+      pushTimer = null;
+      syncNow({ silent: true, quiet: true });
+    }, 1200);
+  }
+
   // 计算完成后立刻给新记录盖上 id / 可见范围，这样同步不必刷新页面
-  var origDoCalc = window.doCalc;
-  if (typeof origDoCalc === 'function') {
-    window.doCalc = function () {
-      var out = origDoCalc.apply(this, arguments);
+  ['doCalc', 'solveReverse'].forEach(function (fn) {
+    var orig = window[fn];
+    if (typeof orig !== 'function') return;
+    window[fn] = function () {
+      var out;
+      try {
+        out = orig.apply(this, arguments);
+      } catch (e) {
+        throw e;
+      }
       var list = readList(LS_HISTORY);
       var first = list[0];
       if (first && !first.id) {
         first.id = uuid();
         first.updated_at = Date.now();
-        first.visibility = localStorage.getItem(VK) === 'private' ? 'private' : 'team';
+        first.visibility = 'team';
         writeList(LS_HISTORY, list);
+        autoPush();
       }
       return out;
     };
-  }
+  });
 
   // 主程序的「清空记录」是直接清数组，这里补一步：先把删除标记推上去，别端才能一起删
   var origClearHistory = window.clearHistory;
@@ -523,15 +551,15 @@
       startGuest: function () {
         var n = (document.getElementById('lcGuestName') || {}).value || '';
         var code = (document.getElementById('lcGuestCode') || {}).value || '';
-        if (!n.trim()) { toast('先填名字'); return; }
-        if (!code.trim()) { toast('团队口令找管理员要'); return; }
+        if (!n.trim()) { toast('先填姓名'); return; }
+        if (!code.trim()) { toast('请填团队口令'); return; }
         state.guest = { name: n.trim().slice(0, 24), code: code.trim() };
         localStorage.setItem(NK, state.guest.name);
         localStorage.setItem(CK, state.guest.code);
         state.since = 0;
         localStorage.removeItem(SK);
         injectSettings(true);
-        toast('已连接，点「上报我的记录」试试');
+        toast('已保存');
         syncNow({ silent: true });
       },
       setServer: function (offline) {
