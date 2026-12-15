@@ -67,6 +67,12 @@ def main() -> int:
                 "localStorage.setItem('lc_token','test-token');"
                 "localStorage.setItem('lc_user',JSON.stringify({id:'u1',name:'测试员',role:'admin'}));"
             )
+            # 别让「发现新版本」弹窗打断布局测试
+            page.route("**/api/version*", lambda route: route.fulfill(
+                status=200,
+                headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+                body='{"versionCode":0,"versionName":"","notes":""}',
+            ))
             page.goto(URL)
             page.wait_for_timeout(400)
 
@@ -93,6 +99,12 @@ def main() -> int:
             "localStorage.setItem('lc_token','test-token');"
             "localStorage.setItem('lc_user',JSON.stringify({id:'u1',name:'测试员',role:'admin'}));"
         )
+        # 别让「发现新版本」弹窗打断测试
+        page.route("**/api/version*", lambda route: route.fulfill(
+            status=200,
+            headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+            body='{"versionCode":0,"versionName":"","notes":""}',
+        ))
         page.goto(URL)
         page.wait_for_timeout(400)
 
@@ -262,6 +274,48 @@ def main() -> int:
         check(dl2.value.suggested_filename.endswith(".csv"), "记录导出为 CSV")
 
         check(page.locator('[data-page="batch"]').count() == 0, "批量计算入口已移除")
+        # 滑动屏幕不该误触键盘
+        page.evaluate("go('calc')")
+        page.wait_for_timeout(500)
+        page.evaluate("kbdHide(true)")
+        bb = page.locator("#v_m").bounding_box()
+        cx, cy = bb["x"] + bb["width"] / 2, bb["y"] + bb["height"] / 2
+        page.mouse.move(cx, cy)
+        page.mouse.down()
+        page.mouse.move(cx, cy - 140, steps=12)
+        page.mouse.up()
+        page.wait_for_timeout(400)
+        check(page.evaluate("getComputedStyle(document.getElementById('lcKbd')).display") == "none",
+              "手指在屏上滑动不会弹出键盘")
+
+        page.locator("#v_m").click()
+        page.wait_for_timeout(400)
+        check(page.evaluate("getComputedStyle(document.getElementById('lcKbd')).display") == "block",
+              "点一下才弹键盘")
+
+        # 输入要记住
+        kbd_type(page, "#v_m", "0.4096")
+        page.wait_for_timeout(800)
+        page.evaluate("go('home')")
+        page.wait_for_timeout(300)
+        page.evaluate("go('calc')")
+        page.wait_for_timeout(400)
+        check(page.input_value("#v_m") == "0.4096", "切走再回来，上次输入还在")
+
+        # 有新版本要直接弹窗
+        ctx2 = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        p2 = ctx2.new_page()
+        p2.route("**/api/version*", lambda route: route.fulfill(
+            status=200,
+            headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+            body='{"versionCode":999,"versionName":"9.9.9","notes":"测试更新内容"}',
+        ))
+        p2.goto(URL)
+        p2.wait_for_timeout(2600)
+        mtxt = p2.text_content("#modal") or ""
+        check("发现新版本" in mtxt and "9.9.9" in mtxt, "发现新版本直接弹窗")
+        check("立即下载安装" in mtxt, "弹窗里带下载按钮")
+        ctx2.close()
 
         ctx.close()
         browser.close()
