@@ -18,9 +18,11 @@
   }
 
   var TK = 'lc_token', UK = 'lc_user', SK = 'lc_since', BK = 'lc_tombstones', VK = 'lc_default_vis';
+  var NK = 'lc_guest_name', CK = 'lc_team_code';
   var LS_HISTORY = 'lc_history', LS_FORMULAS = 'lc_formulas';
 
   var state = {
+    guest: { name: localStorage.getItem(NK) || '', code: localStorage.getItem(CK) || '' },
     token: localStorage.getItem(TK) || '',
     user: safeParse(localStorage.getItem(UK)),
     since: Number(localStorage.getItem(SK) || 0),
@@ -54,6 +56,11 @@
   }
   function repaint() {
     try { if (typeof render === 'function') render(); } catch (e) { /* 忽略 */ }
+    // 主程序重绘会把注入的云卡片冲掉，设置页要补回来
+    try {
+      var stamp = document.querySelector('[data-page="settings"].active');
+      if (stamp) injectSettings(true);
+    } catch (e) { /* 忽略 */ }
   }
   function writeList(key, arr) { localStorage.setItem(key, JSON.stringify(arr)); }
   function defaultVis() { return localStorage.getItem(VK) === 'private' ? 'private' : 'team'; }
@@ -73,6 +80,7 @@
   function api(path, opts) {
     opts = opts || {};
     if (!apiBase()) return Promise.reject(new Error('未配置团队服务器地址'));
+    // 上报模式不带 token，靠团队口令
     var headers = { 'Content-Type': 'application/json' };
     if (state.token) headers.Authorization = 'Bearer ' + state.token;
     return fetch(apiBase() + path, {
@@ -181,19 +189,56 @@
     return dirty;
   }
 
+  // 上报模式：只合并自己的记录（服务端按名字归档）
+  function mergeGuest(serverRecords) {
+    var mine = localHistory();
+    var byId = {};
+    mine.forEach(function (r) { if (r.id) byId[r.id] = r; });
+    var dirty = false;
+    serverRecords.forEach(function (s) {
+      var cur = byId[s.id];
+      if (s.deleted) {
+        if (cur) { mine.splice(mine.indexOf(cur), 1); delete byId[s.id]; dirty = true; }
+        return;
+      }
+      var incoming = {
+        id: s.id, name: s.name, result: s.result, unit: s.unit, time: s.time,
+        expr: s.expr, visibility: 'team', updated_at: s.updated_at, synced_at: Date.now()
+      };
+      if (!cur) { mine.push(incoming); byId[s.id] = incoming; dirty = true; }
+      else if ((Number(s.updated_at) || 0) > (Number(cur.updated_at) || 0)) { Object.assign(cur, incoming); dirty = true; }
+    });
+    if (dirty) {
+      mine.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
+      if (mine.length > 500) mine.length = 500;
+      commit(); repaint();
+    }
+  }
+
   function syncNow(opts) {
     opts = opts || {};
     if (state.busy) return Promise.resolve(false);
-    if (!state.token) { toast('请先登录云端账号'); return Promise.resolve(false); }
+    if (!state.token && !(state.guest.name && state.guest.code)) { toast('请先填名字或登录账号'); return Promise.resolve(false); }
     state.busy = true;
     updateStatus('同步中…');
 
     var payload = pushPayload();
-    return api('/api/sync', { method: 'POST', body: payload.body })
+    var asGuest = !state.token && state.guest.name && state.guest.code;
+    var req = asGuest
+      ? api('/api/report', { method: 'POST', body: { code: state.guest.code, name: state.guest.name, since: state.since, records: payload.body.records } })
+      : api('/api/sync', { method: 'POST', body: payload.body });
+    return req
       .then(function (res) {
         // 回退两分钟做游标：手机时钟比服务器慢时也不会漏记录，重复的会被幂等跳过
         state.since = (Number(res.now) || Date.now()) - 120000;
         localStorage.setItem(SK, String(state.since));
+        if (asGuest) {
+          mergeGuest(res.records || []);
+          markSynced(payload.pending);
+          updateStatus('已上报 ' + new Date().toLocaleTimeString());
+          if (!opts.silent) toast('已上报 ' + payload.pending.length + ' 条记录');
+          return true;
+        }
         var pulled = mergeMine(res.records || []);
         markSynced(payload.pending);
         updateStatus('已同步 ' + new Date().toLocaleTimeString());
@@ -238,31 +283,45 @@
 
   function cloudCard() {
     var logged = !!state.token;
+    var guest = !logged && !!(state.guest.name && state.guest.code);
+
+    // 已连接：管理员账号 或 名字上报
+    var who = logged ? (state.user ? state.user.name : '已登录')
+      : guest ? (state.guest.name + '（上报模式）') : '未连接';
     var head = '<div class="card" style="margin-bottom:16px" id="lcCloudCard">' +
       '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">' +
-      '<div><div class="statlabel">云端同步</div>' +
-      '<div style="font-size:17px;font-weight:600;margin-top:4px">' +
-      (logged ? escapeHtml(state.user ? state.user.name : '已登录') : '未登录') + '</div>' +
+      '<div><div class="statlabel">云端</div>' +
+      '<div style="font-size:17px;font-weight:600;margin-top:4px">' + escapeHtml(who) + '</div>' +
       '<div class="hint" id="lcCloudStatus">' +
-      (logged ? ('上次同步 ' + (state.since ? new Date(state.since).toLocaleString() : '未同步')) : '登录后可在多台设备之间同步计算记录') +
+      (logged || guest
+        ? '上次同步 ' + (state.since ? new Date(state.since).toLocaleString() : '还没同步')
+        : '填个名字就能把记录上报给管理员') +
       '</div></div>';
 
     if (logged) {
       head += '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
         '<button class="btn primary" onclick="LC.cloud.sync()">立即同步</button>' +
         '<button class="btn" onclick="LC.cloud.logout()">退出登录</button>' +
-        '</div></div>';
-      head += '<div class="hint" style="margin-top:10px">同步范围：你的计算记录 + 自建公式。' +
-        '同事的记录（团队可见）在下方按钮里查看。</div>' +
-        '<div class="field" style="max-width:260px"><label>新记录的可见范围</label>' +
-        '<select onchange="LC.cloud.setVis(this.value)">' +
-        '<option value="team"' + (defaultVis() === 'team' ? ' selected' : '') + '>团队可见（同事能看到）</option>' +
-        '<option value="private"' + (defaultVis() === 'private' ? ' selected' : '') + '>仅自己（只同步到自己设备）</option>' +
-        '</select></div>' +
+        '</div></div>' +
+        '<div class="hint" style="margin-top:10px">你是管理员：能看到全组的记录，自己的记录也能跨设备同步。</div>' +
         '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
         '<button class="btn" onclick="go(\'team\')">查看团队记录</button></div>';
+    } else if (guest) {
+      head += '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+        '<button class="btn primary" onclick="LC.cloud.sync()">上报我的记录</button>' +
+        '<button class="btn" onclick="LC.cloud.logout()">换个名字</button>' +
+        '</div></div>' +
+        '<div class="hint" style="margin-top:10px">算完点一下「上报我的记录」，管理员就能看到。' +
+        '只有管理员能看全组，你看不到别人的。</div>';
     } else {
       head += '</div>' +
+        '<div class="hint" style="margin-top:12px">同事：填个名字就能上报，不用注册账号。</div>' +
+        '<div class="formrow" style="display:grid;gap:10px">' +
+        '<div class="field"><label>我的名字（团队记录里显示这个）</label><input id="lcGuestName" placeholder="例如 刘茂森"></div>' +
+        '<div class="field"><label>团队口令（管理员给的）</label><input id="lcGuestCode" placeholder="找管理员要"></div>' +
+        '</div>' +
+        '<button class="btn primary" style="margin-top:12px" onclick="LC.cloud.startGuest()">填好了，开始上报</button>' +
+        '<details style="margin-top:16px"><summary style="cursor:pointer;font-size:12px;color:#718096">我是管理员 / 有账号，用账号登录</summary>' +
         '<div class="formrow" style="margin-top:12px;display:grid;gap:10px">' +
         '<div class="field"><label>账号</label><input id="lcUser" autocomplete="username" placeholder="例如 liu"></div>' +
         '<div class="field"><label>密码</label><input id="lcPass" type="password" autocomplete="current-password" placeholder="至少 6 位"></div>' +
@@ -271,8 +330,8 @@
         '</div>' +
         '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
         '<button class="btn primary" onclick="LC.cloud.login()">登录</button>' +
-        '<button class="btn" onclick="LC.cloud.register()">注册新账号</button>' +
-        '</div>';
+        '<button class="btn" onclick="LC.cloud.register()">注册账号</button></div>' +
+        '</details>';
     }
     return head + '</div>';
   }
@@ -381,7 +440,7 @@
 
   // 导航里加「团队」入口：桌面放侧栏「管理」组，移动端从记录页进入
   function addNav() {
-    if (!apiBase()) return;
+    if (!apiBase() || !state.token) return;
     var navs = document.querySelectorAll('.nav');
     var admin = navs[navs.length - 1];
     if (admin && !document.querySelector('.nav [data-page="team"]')) {
@@ -395,7 +454,7 @@
 
   // 记录页右上角给一个「团队记录」按钮，手机上也能一步到
   function addHistoryLink() {
-    if (!apiBase()) return;
+    if (!apiBase() || !state.token) return;
     var bar = document.querySelector('.pagehead .toolbar');
     if (!bar || bar.querySelector('.lc-team-link')) return;
     var b = document.createElement('button');
@@ -454,10 +513,27 @@
       register: function () { doAuth('/api/register'); },
       logout: function () {
         clearAuth();
+        state.guest = { name: '', code: '' };
+        localStorage.removeItem(NK);
+        localStorage.removeItem(CK);
         toast('已退出云端');
         renderRefresh();
       },
       sync: function () { syncNow({}); },
+      startGuest: function () {
+        var n = (document.getElementById('lcGuestName') || {}).value || '';
+        var code = (document.getElementById('lcGuestCode') || {}).value || '';
+        if (!n.trim()) { toast('先填名字'); return; }
+        if (!code.trim()) { toast('团队口令找管理员要'); return; }
+        state.guest = { name: n.trim().slice(0, 24), code: code.trim() };
+        localStorage.setItem(NK, state.guest.name);
+        localStorage.setItem(CK, state.guest.code);
+        state.since = 0;
+        localStorage.removeItem(SK);
+        injectSettings(true);
+        toast('已连接，点「上报我的记录」试试');
+        syncNow({ silent: true });
+      },
       setServer: function (offline) {
         if (offline) {
           localStorage.removeItem(AK);
@@ -501,6 +577,7 @@
         localStorage.removeItem(SK);
         toast('欢迎，' + (res.user.name || res.user.username));
         injectSettings(true);
+        addNav(); // 登录后才出现「团队记录」入口
         syncNow({ silent: true });
       })
       .catch(function (e) { toast(e.message); });

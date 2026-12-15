@@ -23,6 +23,7 @@ const crypto = require('node:crypto');
 const PORT = Number(process.env.PORT || 8787);
 const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'data.json');
 const INVITE_CODE = process.env.INVITE_CODE || '';
+const TEAM_CODE = process.env.TEAM_CODE || ''; // 同事端「填名字就能上报」用的团队口令
 const TOKEN_TTL = Number(process.env.TOKEN_TTL_DAYS || 30) * 864e5;
 
 let db = { users: [], records: [], formulas: [], tokens: {} };
@@ -174,34 +175,39 @@ const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role:
  * 冲突规则：同 id 取 updated_at 大的一方（客户端时间，允许小幅漂移）。
  * 可见性：自己的记录全部可见；别人的只回 visibility === 'team'。
  */
+/* ---------- 记录写入（sync 与 report 共用） ---------- */
+
+function upsertInto(list, item, owner) {
+  if (!item || !item.id) return false;
+  const incoming = {
+    ...item,
+    id: String(item.id),
+    user_id: owner.id,
+    user_name: owner.name,
+    updated_at: Number(item.updated_at) || Date.now(),
+    deleted: item.deleted ? 1 : 0,
+    // 免注册上报的一律团队可见，管理员才能看到
+    visibility: owner.guest ? 'team' : (item.visibility === 'private' ? 'private' : 'team'),
+    // server_at 用服务端时间做增量游标，不受手机时钟影响
+    server_at: Date.now(),
+  };
+  const idx = list.findIndex((x) => x.id === incoming.id);
+  if (idx < 0) { list.push(incoming); return true; }
+  if (list[idx].user_id === owner.id && incoming.updated_at >= (Number(list[idx].updated_at) || 0)) {
+    list[idx] = { ...list[idx], ...incoming };
+    return true;
+  }
+  return false;
+}
+
 async function handleSync(req, res, user) {
   const body = await readBody(req, 8 * 1024 * 1024);
   const since = Number(body.since || 0);
   const pushRecords = Array.isArray(body.records) ? body.records : [];
   const pushFormulas = Array.isArray(body.formulas) ? body.formulas : [];
 
-  const upsert = (list, item, owner) => {
-    if (!item || !item.id) return;
-    const incoming = {
-      ...item,
-      id: String(item.id),
-      user_id: owner.id,
-      user_name: owner.name,
-      updated_at: Number(item.updated_at) || Date.now(),
-      deleted: item.deleted ? 1 : 0,
-      visibility: item.visibility === 'private' ? 'private' : 'team',
-    };
-    // server_at 用服务端时间做增量游标，不受手机时钟影响
-    incoming.server_at = Date.now();
-    const idx = list.findIndex((x) => x.id === incoming.id);
-    if (idx < 0) list.push(incoming);
-    else if (list[idx].user_id === owner.id && incoming.updated_at >= (Number(list[idx].updated_at) || 0)) {
-      list[idx] = { ...list[idx], ...incoming };
-    }
-  };
-
-  for (const r of pushRecords.slice(0, 5000)) upsert(db.records, r, user);
-  for (const f of pushFormulas.slice(0, 2000)) upsert(db.formulas, f, user);
+  for (const r of pushRecords.slice(0, 5000)) upsertInto(db.records, r, user);
+  for (const f of pushFormulas.slice(0, 2000)) upsertInto(db.formulas, f, user);
   await persist();
 
   const visible = (x) => x.user_id === user.id || x.visibility === 'team';
@@ -215,6 +221,40 @@ async function handleSync(req, res, user) {
     formulas: changedFormulas,
     stats: { users: db.users.length, records: db.records.length },
   });
+}
+
+
+/**
+ * 免注册上报：同事端只填「名字 + 团队口令」，算完把记录推上来。
+ * 名字相同即视为同一个人，所以换手机也能把自己以前的记录拉回去。
+ * 只能读回自己那份，看不到别人；管理员用账号登录后能看全部。
+ */
+async function handleReport(req, res) {
+  const body = await readBody(req, 8 * 1024 * 1024);
+  if (!TEAM_CODE) return send(res, 403, { error: '服务器没开上报模式，请联系管理员' });
+  if (String(body.code || '') !== TEAM_CODE) return send(res, 403, { error: '团队口令不正确' });
+
+  const name = String(body.name || '').trim().slice(0, 24);
+  if (!name) return send(res, 400, { error: '请先填名字' });
+
+  const owner = {
+    id: 'guest:' + crypto.createHash('sha256').update(name).digest('hex').slice(0, 16),
+    name,
+    guest: true,
+  };
+  const since = Number(body.since || 0);
+  const pushRecords = Array.isArray(body.records) ? body.records.slice(0, 2000) : [];
+
+  let touched = false;
+  for (const r of pushRecords) if (upsertInto(db.records, r, owner)) touched = true;
+  if (touched) await persist();
+
+  const mine = db.records
+    .filter((r) => r.user_id === owner.id && Number(r.server_at || r.updated_at) > since)
+    .sort((a, b) => b.updated_at - a.updated_at)
+    .slice(0, 500);
+
+  return send(res, 200, { now: Date.now(), serverTime: new Date().toISOString(), records: mine, who: name });
 }
 
 async function handleTeam(req, res, user) {
@@ -239,6 +279,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (req.method === 'POST' && pathname === '/api/register') return await handleRegister(req, res);
     if (req.method === 'POST' && pathname === '/api/login') return await handleLogin(req, res);
+    if (req.method === 'POST' && pathname === '/api/report') return await handleReport(req, res);
 
     const user = currentUser(req);
     if (!user) return send(res, 401, { error: '未登录或登录已过期' });

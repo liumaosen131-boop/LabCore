@@ -1,0 +1,10 @@
+{
+  "name": "labcore-sync-scf",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LabCore 团队同步服务 · 腾讯云 SCF（Web 函数）版",
+  "main": "index.js",
+  "dependencies": {
+    "cos-nodejs-sdk-v5": "^2.14.6"
+  }
+}

@@ -2,7 +2,7 @@
 
 化验室离线计算工具（公式管理 / 正算 / 反算 / 批量录入 / 记录导出），前端是一份离线 HTML，外面套了一层原生 WebView 壳。
 
-- 版本：1.2.2（versionCode 5）
+- 版本：1.2.3（versionCode 6）
 - 体积：debug 约 900 KB，release（R8 压缩）约 110 KB
 - 依赖：无第三方库，纯 Android Framework + Kotlin 标准库；同步服务端零 npm 依赖
 - 权限：无（不读存储，导出走系统「另存为」；云同步按需访问单一地址）
@@ -15,6 +15,7 @@ app/src/main/assets/config.js       云端地址默认值（留空=纯离线）
 app/src/main/assets/cloud.js        云同步、团队记录页、设置页云卡片
 server/server.js                    团队同步服务 · Node 版（18+，无依赖，存 JSON）
 server-cloudflare/                  团队同步服务 · Cloudflare Workers + D1 版（免费额度够用）
+server-scf/                         团队同步服务 · 腾讯云 SCF 版（国内直连，数据放 COS）
 app/src/main/assets/manifest.webmanifest   PWA 清单（网页版可安装）
 app/src/main/assets/sw.js           网页版离线缓存
 app/src/main/java/.../MainActivity.kt     WebView 壳、保存/选文件桥接、返回键、全面屏适配
@@ -75,22 +76,34 @@ wrangler deploy                   # 拿到 https://labcore-sync.xxx.workers.dev
 
 注意两点：默认的 `*.workers.dev` 域名在国内访问时常抽风，绑一个自己的域名（Cloudflare 控制台 → Workers → 自定义域）会稳很多；另外 Workers 免费计划每次请求只有 10ms CPU，所以口令哈希用的是 2 万次 PBKDF2 而不是更重的算法，别随手调大迭代次数。
 
-### 方式二：公司内网 / 自有服务器（Node 版）
+### 方式二：腾讯云 SCF（国内直连，同事不用挂梯子）
+
+云函数没有硬盘，数据放在对象存储 COS 的 `labcore/data.json` 里，每次请求读、改动后写回。
+函数用 Web 函数 + 函数 URL，国内可直接访问，默认域名免备案。
+
+1. 建一个 COS 存储桶（地域建议广州，权限私有），记下桶名，形如 `labcore-1250000000`
+2. 云函数 → 新建 → **Web 函数** → Node.js 18 → 上传 `server-scf` 打好的 zip
+3. 给函数绑定一个能读写 COS 的运行角色（否则代码拿不到凭证）
+4. 环境变量：`COS_BUCKET`、`COS_REGION`、`COS_KEY=labcore/data.json`、`TEAM_CODE=团队口令`
+5. 开「函数 URL」，拿到的 https 地址填进 App
+
+细节见 `server-scf/部署指南.md`。
+
+### 方式三：公司内网 / 自有服务器（Node 版）
 
 1 核 1G 足够，国内访问最快：
 
 ```bash
 cd server
-DATA_FILE=/var/lib/labcore/data.json PORT=8787 INVITE_CODE=选一个邀请码 node server.js
+DATA_FILE=/var/lib/labcore/data.json PORT=8787 TEAM_CODE=团队口令 node server.js
 ```
 
-- `DATA_FILE`：数据文件位置，务必放在会被备份的目录，整个团队的数据就这一个 JSON。
-- `INVITE_CODE`：设了就要求注册时填对邀请码，不设则任何人可注册（内网可留空）。
-- 正式用请套一层 HTTPS 反代（Nginx/Caddy），Android 9 以后默认禁止明文 HTTP，用 `http://` 会连不上。
-- 首个注册的账号自动是 admin（目前没有管理界面，只是字段标记）。
-- 别用 Render 这类免费 PaaS：免费实例 15 分钟不用就休眠、文件系统还是临时的，一重启数据全没。
+三版接口完全一致（`/api/health`、`/api/report`、`/api/register`、`/api/login`、`/api/sync`、`/api/team`），前端不用改。
 
-两版接口完全一致（`/api/health`、`/api/register`、`/api/login`、`/api/sync`、`/api/team`），前端不用改。
+### 两种身份
+
+- **同事（默认）**：设置里只填「我的名字 + 团队口令」，算完点「上报我的记录」即可。不用注册，看不到别人的数据。
+- **管理员**：展开「我是管理员」用账号登录，能看到全组记录；第一个注册的账号自动是 admin。
 
 ### 填地址（不用重新打包）
 

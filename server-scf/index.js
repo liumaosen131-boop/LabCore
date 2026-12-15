@@ -1,0 +1,345 @@
+/**
+ * LabCore 同步服务 · 腾讯云 SCF（Web 函数）版
+ *
+ * 为什么单独一版：云函数没有硬盘，进程随时被回收，所以数据不能像 Node 版那样
+ * 存本地 JSON 文件，改成放对象存储 COS 里的一个对象，每次请求读、改动后写回。
+ * 20 人低频的用量下，这个开销（COS 读写各一次，几十毫秒）完全够用。
+ *
+ * 环境变量（在函数配置里加）：
+ *   COS_BUCKET   存储桶名，形如 labcore-1300000000
+ *   COS_REGION   存储桶地域，形如 ap-guangzhou
+ *   COS_KEY      数据对象名，默认 labcore/data.json
+ *   INVITE_CODE  注册邀请码，留空不校验
+ *   TOKEN_TTL_DAYS 登录有效期，默认 30
+ *
+ * 访问凭证：优先用函数绑定的运行角色（推荐，不用在代码里放密钥），
+ * 没有角色时回退到 TENCENTCLOUD_SECRETID / TENCENTCLOUD_SECRETKEY 环境变量。
+ */
+'use strict';
+
+const crypto = require('node:crypto');
+const fs = require('node:fs');
+
+const BUCKET = process.env.COS_BUCKET || '';
+const REGION = process.env.COS_REGION || 'ap-guangzhou';
+const KEY = process.env.COS_KEY || 'labcore/data.json';
+const INVITE_CODE = process.env.INVITE_CODE || '';
+const TEAM_CODE = process.env.TEAM_CODE || ''; // 同事端「填名字就能上报」用的团队口令
+const TOKEN_TTL = Number(process.env.TOKEN_TTL_DAYS || 30) * 864e5;
+// 本地调试用：设了就把数据读写到本地文件，不碰 COS（生产别设）
+const LOCAL_FILE = process.env.LC_FILE_STORE || '';
+
+const emptyDb = () => ({ users: [], records: [], formulas: [], tokens: {} });
+
+/* ---------------- COS 存储 ---------------- */
+
+// 本地文件模式的假 COS，只为在没有云环境时跑通逻辑
+function fileStore() {
+  return {
+    getObject(params, cb) {
+      try {
+        const body = fs.readFileSync(LOCAL_FILE);
+        cb(null, { Body: body, headers: { etag: '"local"' } });
+      } catch (e) {
+        cb(Object.assign(e, { statusCode: 404 }));
+      }
+    },
+    putObject(params, cb) {
+      try { fs.writeFileSync(LOCAL_FILE, params.Body); cb(null, {}); } catch (e) { cb(e); }
+    },
+  };
+}
+
+function cosClient(context) {
+  if (LOCAL_FILE) return fileStore();
+  const COS = require('cos-nodejs-sdk-v5');
+  // 运行角色模式：SCF 会把临时密钥塞进 context 的环境变量
+  const tmpId = (context && context.credentials && context.credentials.secretId) || process.env.TENCENTCLOUD_SECRETID;
+  const tmpKey = (context && context.credentials && context.credentials.secretKey) || process.env.TENCENTCLOUD_SECRETKEY;
+  const token = (context && context.credentials && context.credentials.token) || process.env.TENCENTCLOUD_SESSIONTOKEN;
+  if (!tmpId || !tmpKey) throw new Error('缺少访问 COS 的凭证：请给函数绑定运行角色，或配置 SecretId/SecretKey');
+  return new COS({ SecretId: tmpId, SecretKey: tmpKey, SecurityToken: token });
+}
+
+function loadDb(cos) {
+  return new Promise((resolve, reject) => {
+    cos.getObject({ Bucket: BUCKET, Region: REGION, Key: KEY }, (err, data) => {
+      if (err) {
+        if (err.statusCode === 404) return resolve({ db: emptyDb(), etag: null });
+        return reject(err);
+      }
+      try {
+        const db = JSON.parse(data.Body.toString('utf8'));
+        resolve({ db: Object.assign(emptyDb(), db), etag: data.headers && data.headers.etag });
+      } catch (e) {
+        reject(new Error('数据文件损坏：' + e.message));
+      }
+    });
+  });
+}
+
+function saveDb(cos, db, etag) {
+  return new Promise((resolve, reject) => {
+    const params = {
+      Bucket: BUCKET,
+      Region: REGION,
+      Key: KEY,
+      Body: JSON.stringify(db),
+      ContentType: 'application/json',
+    };
+    // 乐观锁：带 If-Match 时，若期间被别人改过会失败，避免互相覆盖
+    if (etag) params.Headers = { 'If-Match': etag };
+    cos.putObject(params, (err) => (err ? reject(err) : resolve()));
+  });
+}
+
+/* ---------------- 口令与令牌 ---------------- */
+
+function hashPassword(password, salt) {
+  const s = salt || crypto.randomBytes(16).toString('hex');
+  return { salt: s, hash: crypto.scryptSync(password, s, 64).toString('hex') };
+}
+
+function verifyPassword(password, user) {
+  const { hash } = hashPassword(password, user.salt);
+  return crypto.timingSafeEqual(Buffer.from(hash, 'hex'), Buffer.from(user.hash, 'hex'));
+}
+
+function issueToken(db, userId) {
+  const token = crypto.randomBytes(32).toString('hex');
+  db.tokens[token] = { userId, expires: Date.now() + TOKEN_TTL };
+  // 顺手清掉过期令牌，免得文件越来越大
+  const now = Date.now();
+  for (const [k, v] of Object.entries(db.tokens)) if (v.expires < now) delete db.tokens[k];
+  return token;
+}
+
+function userFromToken(db, headers) {
+  const auth = headers.authorization || headers.Authorization || '';
+  const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+  const hit = token && db.tokens[token];
+  if (!hit || hit.expires < Date.now()) return null;
+  return db.users.find((u) => u.id === hit.userId) || null;
+}
+
+const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role });
+
+/* ---------------- 业务 ---------------- */
+
+const loginFails = new Map(); // 单实例内有效，够用；实例回收后清零
+
+function isLocked(username) {
+  const rec = loginFails.get(username);
+  return !!(rec && rec.until && rec.until > Date.now());
+}
+
+function noteFail(username) {
+  const rec = loginFails.get(username) || { count: 0, until: 0 };
+  rec.count += 1;
+  if (rec.count >= 5) { rec.until = Date.now() + 600e3; rec.count = 0; }
+  loginFails.set(username, rec);
+}
+
+function handleRegister(db, body) {
+  const username = String(body.username || '').trim().toLowerCase();
+  const password = String(body.password || '');
+  const name = String(body.name || body.username || '').trim().slice(0, 24);
+
+  if (!/^[a-z0-9_.-]{3,32}$/.test(username)) return [400, { error: '账号需 3-32 位小写字母、数字、下划线' }];
+  if (password.length < 6) return [400, { error: '密码至少 6 位' }];
+  if (INVITE_CODE && String(body.invite || '') !== INVITE_CODE) return [403, { error: '邀请码不正确' }];
+  if (db.users.some((u) => u.username === username)) return [409, { error: '账号已存在' }];
+
+  const { salt, hash } = hashPassword(password);
+  const user = {
+    id: crypto.randomUUID(), username, name, salt, hash,
+    role: db.users.length === 0 ? 'admin' : 'member',
+    createdAt: new Date().toISOString(),
+  };
+  db.users.push(user);
+  const token = issueToken(db, user.id);
+  return [201, { token, user: publicUser(user) }];
+}
+
+function handleLogin(db, body) {
+  const username = String(body.username || '').trim().toLowerCase();
+  if (isLocked(username)) return [429, { error: '失败次数过多，请 10 分钟后再试' }];
+
+  const user = db.users.find((u) => u.username === username);
+  if (!user || !verifyPassword(String(body.password || ''), user)) {
+    noteFail(username);
+    return [401, { error: '账号或密码不正确' }];
+  }
+  loginFails.delete(username);
+  return [200, { token: issueToken(db, user.id), user: publicUser(user) }];
+}
+
+/* ---------- 记录写入（sync 与 report 共用） ---------- */
+
+function upsertInto(list, item, owner) {
+  if (!item || !item.id) return null;
+  const incoming = {
+    ...item,
+    id: String(item.id),
+    user_id: owner.id,
+    user_name: owner.name,
+    updated_at: Number(item.updated_at) || Date.now(),
+    server_at: Date.now(),
+    deleted: item.deleted ? 1 : 0,
+    // 免注册上报一律团队可见，只有管理员能看到
+    visibility: owner.guest ? 'team' : (item.visibility === 'private' ? 'private' : 'team'),
+  };
+  const idx = list.findIndex((x) => x.id === incoming.id);
+  if (idx < 0) { list.push(incoming); return incoming; }
+  // 只能覆盖自己的记录
+  if (list[idx].user_id === owner.id && incoming.updated_at >= (Number(list[idx].updated_at) || 0)) {
+    list[idx] = { ...list[idx], ...incoming };
+    return incoming;
+  }
+  return null;
+}
+
+function handleSync(db, body, user) {
+  const since = Number(body.since || 0);
+  const pushRecords = Array.isArray(body.records) ? body.records.slice(0, 2000) : [];
+  const pushFormulas = Array.isArray(body.formulas) ? body.formulas.slice(0, 500) : [];
+
+  let touched = false;
+  for (const r of pushRecords) if (upsertInto(db.records, r, user)) touched = true;
+  for (const f of pushFormulas) if (upsertInto(db.formulas, f, user)) touched = true;
+
+  const visible = (x) => x.user_id === user.id || x.visibility === 'team';
+  const records = db.records.filter((r) => visible(r) && Number(r.server_at || r.updated_at) > since);
+  const formulas = db.formulas.filter((f) => visible(f) && Number(f.server_at || f.updated_at) > since);
+
+  return [200, {
+    now: Date.now(),
+    serverTime: new Date().toISOString(),
+    records,
+    formulas,
+    stats: { users: db.users.length, records: db.records.length },
+  }, touched];
+}
+
+
+/** 免注册上报：只有名字 + 团队口令，返回自己那份记录 */
+function handleReport(db, body) {
+  if (!TEAM_CODE) return [403, { error: '服务器没开上报模式' }];
+  if (String(body.code || '') !== TEAM_CODE) return [403, { error: '团队口令不正确' }];
+
+  const name = String(body.name || '').trim().slice(0, 24);
+  if (!name) return [400, { error: '请先填名字' }];
+
+  const owner = {
+    id: 'guest:' + crypto.createHash('sha256').update(name).digest('hex').slice(0, 16),
+    name,
+    guest: true,
+  };
+  const since = Number(body.since || 0);
+  const pushRecords = Array.isArray(body.records) ? body.records.slice(0, 2000) : [];
+
+  let touched = false;
+  for (const r of pushRecords) if (upsertInto(db.records, r, owner)) touched = true;
+
+  const mine = db.records
+    .filter((r) => r.user_id === owner.id && Number(r.server_at || r.updated_at) > since)
+    .sort((a, b) => b.updated_at - a.updated_at)
+    .slice(0, 500);
+
+  return [200, { now: Date.now(), serverTime: new Date().toISOString(), records: mine, who: name }, touched];
+}
+
+function handleTeam(db, query, user) {
+  const limit = Math.min(Number(query.limit || query['limit'] || 200) || 200, 1000);
+  const rows = db.records
+    .filter((r) => !r.deleted && (r.user_id === user.id || r.visibility === 'team'))
+    .sort((a, b) => b.updated_at - a.updated_at)
+    .slice(0, limit);
+  return [200, { records: rows }];
+}
+
+/* ---------------- 入口 ---------------- */
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Max-Age': '86400',
+};
+
+const reply = (code, body) => ({
+  statusCode: code,
+  headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...CORS },
+  body: JSON.stringify(body),
+  isBase64Encoded: false,
+});
+
+exports.main_handler = async (event, context) => {
+  const method = (event.httpMethod || 'GET').toUpperCase();
+  const path = event.path || '/';
+  const query = event.queryString || {};
+  const headers = event.headers || {};
+
+  if (method === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
+
+  let body = {};
+  if (event.body) {
+    const raw = event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body;
+    if (raw && raw.length > 8 * 1024 * 1024) return reply(413, { error: '请求体过大' });
+    try { body = raw ? JSON.parse(raw) : {}; } catch { return reply(400, { error: 'JSON 格式错误' }); }
+  }
+
+  const cos = cosClient(context);
+
+  // 健康检查不读数据，冷启动探测更快
+  if (path === '/api/health' && method === 'GET') {
+    try {
+      const { db } = await loadDb(cos);
+      return reply(200, { ok: true, users: db.users.length, records: db.records.length, runtime: 'scf' });
+    } catch (e) {
+      return reply(200, { ok: true, users: -1, records: -1, runtime: 'scf', note: e.message });
+    }
+  }
+
+  try {
+    const { db, etag } = await loadDb(cos);
+
+    if (method === 'POST' && path === '/api/register') {
+      const [code, payload] = handleRegister(db, body);
+      if (code < 300) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/login') {
+      const [code, payload] = handleLogin(db, body);
+      if (code < 300) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/report') {
+      const [code, payload, touched] = handleReport(db, body);
+      if (touched) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    const user = userFromToken(db, headers);
+    if (!user) return reply(401, { error: '未登录或登录已过期' });
+
+    if (method === 'POST' && path === '/api/sync') {
+      const [code, payload, touched] = handleSync(db, body, user);
+      if (touched) await saveDb(cos, db, etag);
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/team') {
+      const [code, payload] = handleTeam(db, query, user);
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/me') return reply(200, { user: publicUser(user) });
+
+    return reply(404, { error: '接口不存在' });
+  } catch (e) {
+    return reply(400, { error: e.message || '请求处理失败' });
+  }
+};

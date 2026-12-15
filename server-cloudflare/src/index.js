@@ -57,6 +57,12 @@ function same(a, b) {
 
 const publicUser = (u) => ({ id: u.id, username: u.username, name: u.name, role: u.role });
 
+// 免注册上报：同一个名字固定映射成一个内部 id，换手机也能认回自己那份
+async function guestId(name) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(name));
+  return 'guest:' + hex(buf).slice(0, 16);
+}
+
 async function readBody(req, limit = 8 * 1024 * 1024) {
   const text = await req.text();
   if (text.length > limit) throw new Error('请求体过大');
@@ -269,6 +275,55 @@ async function handleSync(req, env, user) {
   });
 }
 
+
+/**
+ * 免注册上报：同事只填「名字 + 团队口令」，算完把记录推上来。
+ * 只能读回自己那份；管理员用账号登录后能看全部。
+ */
+async function handleReport(req, env) {
+  const body = await readBody(req);
+  const code = String(env.TEAM_CODE || '');
+  if (!code) return json({ error: '服务器没开上报模式' }, 403);
+  if (String(body.code || '') !== code) return json({ error: '团队口令不正确' }, 403);
+
+  const name = String(body.name || '').trim().slice(0, 24);
+  if (!name) return json({ error: '请先填名字' }, 400);
+
+  const ownerId = await guestId(name);
+  const since = Number(body.since || 0);
+  const pushRecords = Array.isArray(body.records) ? body.records.slice(0, 2000) : [];
+
+  const stmts = [];
+  for (const r of pushRecords) {
+    if (!r || !r.id) continue;
+    stmts.push(
+      env.DB.prepare(
+        `INSERT INTO records (id, user_id, user_name, name, result, unit, time, expr, visibility, updated_at, server_at, deleted)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'team', ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           user_name = excluded.user_name, name = excluded.name, result = excluded.result,
+           unit = excluded.unit, time = excluded.time, expr = excluded.expr,
+           updated_at = excluded.updated_at, server_at = excluded.server_at, deleted = excluded.deleted
+         WHERE excluded.updated_at > records.updated_at AND records.user_id = excluded.user_id`
+      ).bind(
+        String(r.id), ownerId, name,
+        String(r.name || ''), String(r.result ?? ''), String(r.unit || ''),
+        String(r.time || ''), String(r.expr || ''),
+        Number(r.updated_at) || now(), now(), r.deleted ? 1 : 0
+      )
+    );
+  }
+  for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
+
+  const mine = await env.DB.prepare(
+    'SELECT * FROM records WHERE user_id = ? AND server_at > ? ORDER BY updated_at DESC LIMIT 500'
+  )
+    .bind(ownerId, since)
+    .all();
+
+  return json({ now: now(), serverTime: new Date().toISOString(), records: mine.results || [], who: name });
+}
+
 async function handleTeam(url, env, user) {
   const limit = Math.min(Number(url.searchParams.get('limit') || 200) || 200, 1000);
   const rows = await env.DB.prepare(
@@ -300,6 +355,7 @@ export default {
       }
       if (request.method === 'POST' && p === '/api/register') return await handleRegister(request, env);
       if (request.method === 'POST' && p === '/api/login') return await handleLogin(request, env);
+      if (request.method === 'POST' && p === '/api/report') return await handleReport(request, env);
 
       const user = await currentUser(request, env);
       if (!user) return json({ error: '未登录或登录已过期' }, 401);

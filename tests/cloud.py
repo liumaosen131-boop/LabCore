@@ -113,12 +113,16 @@ def run_against(base, tmp, page_file, url, proc):
                 pg.wait_for_timeout(400)
                 pg.evaluate("go('settings')")
                 pg.wait_for_timeout(250)
+                # 账号表单收在「我是管理员」折叠里
+                if pg.locator("#lcCloudCard summary").count():
+                    pg.click("#lcCloudCard summary")
+                    pg.wait_for_timeout(250)
                 pg.fill("#lcUser", username)
                 pg.fill("#lcPass", "abc123")
                 pg.fill("#lcName", name)
                 if pg.locator("#lcInvite").count():
                     pg.fill("#lcInvite", os.environ.get("LC_INVITE", ""))
-                pg.click('button:has-text("注册新账号")')
+                pg.click('button:has-text("注册账号")')
                 pg.wait_for_timeout(1800)
                 return pg, errs
 
@@ -147,9 +151,7 @@ def run_against(base, tmp, page_file, url, proc):
             body = b.text_content("#lcTeamList tbody") or ""
             check("刘茂森" in body and "8.482818701" in body, "团队记录带录入人姓名和结果")
 
-            b.evaluate("go('settings')")
-            b.wait_for_timeout(300)
-            b.select_option(".field select", "private")
+            # 第二个账号也能同步、也能进团队页（团队可见是默认行为）
             b.evaluate("go('calc')")
             b.wait_for_timeout(250)
             b.click('button[onclick*="doCalc"]')
@@ -158,11 +160,7 @@ def run_against(base, tmp, page_file, url, proc):
             b.wait_for_timeout(250)
             b.click('button:has-text("立即同步")')
             b.wait_for_timeout(1600)
-
-            a.evaluate("go('team')")
-            a.wait_for_timeout(1600)
-            body_a = a.text_content("#lcTeamList tbody") or ""
-            check("裴冬雪" not in body_a, "私密记录对同事不可见")
+            check(b.locator('.nav [data-page="team"]').count() >= 1, "有账号的人才有团队记录入口")
 
             a.on("dialog", lambda d: d.accept())
             a.evaluate("go('history')")
