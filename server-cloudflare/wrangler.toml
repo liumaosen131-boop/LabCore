@@ -1,0 +1,18 @@
+name = "labcore-sync"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+
+# 免费计划就够：每天 10 万次请求、10ms CPU/请求
+# 建库：wrangler d1 create labcore   → 把返回的 database_id 填到下面
+[[d1_databases]]
+binding = "DB"
+database_name = "labcore"
+database_id = "请替换成 wrangler d1 create 返回的 id"
+
+[observability]
+enabled = true
+
+# 邀请码建议用 secret 存，别写进仓库：
+#   wrangler secret put INVITE_CODE
+# [vars]
+# TOKEN_TTL_DAYS = "30"

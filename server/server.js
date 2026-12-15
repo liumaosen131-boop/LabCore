@@ -191,9 +191,13 @@ async function handleSync(req, res, user) {
       deleted: item.deleted ? 1 : 0,
       visibility: item.visibility === 'private' ? 'private' : 'team',
     };
+    // server_at 用服务端时间做增量游标，不受手机时钟影响
+    incoming.server_at = Date.now();
     const idx = list.findIndex((x) => x.id === incoming.id);
     if (idx < 0) list.push(incoming);
-    else if (incoming.updated_at >= (Number(list[idx].updated_at) || 0)) list[idx] = { ...list[idx], ...incoming };
+    else if (list[idx].user_id === owner.id && incoming.updated_at >= (Number(list[idx].updated_at) || 0)) {
+      list[idx] = { ...list[idx], ...incoming };
+    }
   };
 
   for (const r of pushRecords.slice(0, 5000)) upsert(db.records, r, user);
@@ -201,8 +205,8 @@ async function handleSync(req, res, user) {
   await persist();
 
   const visible = (x) => x.user_id === user.id || x.visibility === 'team';
-  const changedRecords = db.records.filter((r) => visible(r) && Number(r.updated_at) > since);
-  const changedFormulas = db.formulas.filter((f) => visible(f) && Number(f.updated_at) > since);
+  const changedRecords = db.records.filter((r) => visible(r) && Number(r.server_at || r.updated_at) > since);
+  const changedFormulas = db.formulas.filter((f) => visible(f) && Number(f.server_at || f.updated_at) > since);
 
   return send(res, 200, {
     now: Date.now(),

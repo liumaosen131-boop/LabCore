@@ -1,0 +1,15 @@
+{
+  "name": "labcore-sync-workers",
+  "version": "1.0.0",
+  "private": true,
+  "description": "LabCore 团队同步服务 · Cloudflare Workers + D1",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "init:local": "wrangler d1 execute labcore --local --file=schema.sql",
+    "init:remote": "wrangler d1 execute labcore --remote --file=schema.sql"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

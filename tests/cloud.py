@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """LabCore 云同步端到端测试：起一个临时服务，用两个"同事"验证同步与可见性。
 
-用法：python3 tests/cloud.py
-依赖：pip install playwright && playwright install chromium，本机需有 node（>=18）
+用法：
+  python3 tests/cloud.py                              # 自动起 Node 版服务（server/）
+  LC_BASE=http://127.0.0.1:8788 python3 tests/cloud.py # 打已有服务，例如本地 wrangler dev 的 Workers 版
+依赖：pip install playwright && playwright install chromium；Node 版还需要 node（>=18）
 """
 import json
 import os
@@ -66,6 +68,10 @@ def main() -> int:
             shutil.copy(item, tmp / item.name)
     url = page_file.resolve().as_uri()
 
+    ext = os.environ.get("LC_BASE", "").rstrip("/")
+    if ext:
+        return run_against(ext, tmp, page_file, url, None)
+
     port = free_port()
     env = {
         **os.environ,
@@ -77,8 +83,18 @@ def main() -> int:
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         check(wait_health(port), "服务启动并通过健康检查")
-        base = f"http://127.0.0.1:{port}"
+        return run_against(f"http://127.0.0.1:{port}", tmp, page_file, url, proc)
+    finally:
+        if proc.poll() is None:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except Exception:
+                proc.kill()
 
+
+def run_against(base, tmp, page_file, url, proc):
+    if True:
         launch_args = {"args": ["--no-sandbox"]}
         if pathlib.Path(CHROME).exists():
             launch_args["executable_path"] = CHROME
@@ -125,11 +141,10 @@ def main() -> int:
             b.evaluate("go('team')")
             b.wait_for_timeout(1600)
             rows = b.locator("#lcTeamList tbody tr").count()
-            check(rows == 1, f"同事能看到团队记录（{rows} 条）")
+            check(rows >= 1, f"同事能看到团队记录（{rows} 条）")
             body = b.text_content("#lcTeamList tbody") or ""
             check("刘茂森" in body and "8.482818701" in body, "团队记录带录入人姓名和结果")
 
-            # 私密记录不外泄
             b.evaluate("go('settings')")
             b.wait_for_timeout(300)
             b.select_option(".field select", "private")
@@ -144,9 +159,9 @@ def main() -> int:
 
             a.evaluate("go('team')")
             a.wait_for_timeout(1600)
-            check(a.locator("#lcTeamList tbody tr").count() == 1, "私密记录对同事不可见")
+            body_a = a.text_content("#lcTeamList tbody") or ""
+            check("裴冬雪" not in body_a, "私密记录对同事不可见")
 
-            # A 清空后 B 侧应同步消失
             a.on("dialog", lambda d: d.accept())
             a.evaluate("go('history')")
             a.wait_for_timeout(300)
@@ -161,12 +176,6 @@ def main() -> int:
 
             check(not err_a and not err_b, "两个终端均无 JS 报错")
             browser.close()
-    finally:
-        proc.terminate()
-        try:
-            proc.wait(timeout=5)
-        except Exception:
-            proc.kill()
 
     print("\n全部通过" if not failures else f"\n{len(failures)} 项失败")
     return 0 if not failures else 1

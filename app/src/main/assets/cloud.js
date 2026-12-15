@@ -38,6 +38,23 @@
     return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   }
   function readList(key) { var v = safeParse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; }
+
+  // 主程序的 history / formulas 是全局 let，同一页面里能直接拿到真身；
+  // 拿不到时退回读 localStorage（只读副本，写完要 refresh）。
+  var memory = { ok: false };
+  function localHistory() {
+    try {
+      if (Array.isArray(history)) { memory.ok = true; return history; }
+    } catch (e) { /* 忽略，退回本地存储 */ }
+    return readList(LS_HISTORY);
+  }
+  function commit() {
+    try { if (typeof save === 'function') { save(); return; } } catch (e) { /* 忽略 */ }
+    writeList(LS_HISTORY, localHistory());
+  }
+  function repaint() {
+    try { if (typeof render === 'function') render(); } catch (e) { /* 忽略 */ }
+  }
   function writeList(key, arr) { localStorage.setItem(key, JSON.stringify(arr)); }
   function defaultVis() { return localStorage.getItem(VK) === 'private' ? 'private' : 'team'; }
   function tombstones() { return readList(BK); }
@@ -91,11 +108,14 @@
   }
 
   function pushPayload() {
-    var mine = readList(LS_HISTORY);
-    var changed = normalizeLocal(mine);
-    if (changed) writeList(LS_HISTORY, mine);
+    var mine = localHistory();
+    normalizeLocal(mine);
+    commit();
 
-    var records = mine.map(function (r) {
+    // 只发没同步过的：新算的记录、别处改过但还没上云的记录
+    var pending = mine.filter(function (r) { return r.id && !r.synced_at; });
+
+    var records = pending.map(function (r) {
       return {
         id: r.id, name: r.name, result: r.result, unit: r.unit, time: r.time,
         expr: r.expr || '', visibility: r.visibility || 'team',
@@ -110,39 +130,53 @@
       };
     });
 
-    return { changed: changed, body: { since: state.since, records: records, formulas: formulas } };
+    return { pending: pending, body: { since: state.since, records: records, formulas: formulas } };
+  }
+
+  function markSynced(list) {
+    var stamp = Date.now();
+    list.forEach(function (r) { r.synced_at = stamp; });
+    commit();
   }
 
   function mergeMine(serverRecords) {
     if (!state.user) return false;
-    var mineIds = {};
-    var local = readList(LS_HISTORY);
-    local.forEach(function (r) { if (r.id) mineIds[r.id] = true; });
+    var mine = localHistory();
     var byId = {};
-    local.forEach(function (r) { if (r.id) byId[r.id] = r; });
+    mine.forEach(function (r) { if (r.id) byId[r.id] = r; });
 
     var dirty = false;
     serverRecords.forEach(function (s) {
       if (s.user_id !== state.user.id) return; // 别人的记录不进「我的记录」
+      var cur = byId[s.id];
       if (s.deleted) {
-        if (byId[s.id]) { delete byId[s.id]; dirty = true; }
+        if (cur) {
+          mine.splice(mine.indexOf(cur), 1);
+          delete byId[s.id];
+          dirty = true;
+        }
         return;
       }
-      var cur = byId[s.id];
-      if (!cur || (Number(s.updated_at) || 0) > (Number(cur.updated_at) || 0)) {
-        byId[s.id] = {
-          id: s.id, name: s.name, result: s.result, unit: s.unit, time: s.time,
-          expr: s.expr, visibility: s.visibility, updated_at: s.updated_at
-        };
+      var incoming = {
+        id: s.id, name: s.name, result: s.result, unit: s.unit, time: s.time,
+        expr: s.expr, visibility: s.visibility, updated_at: s.updated_at,
+        synced_at: Date.now()
+      };
+      if (!cur) {
+        mine.push(incoming);
+        byId[s.id] = incoming;
+        dirty = true;
+      } else if ((Number(s.updated_at) || 0) > (Number(cur.updated_at) || 0)) {
+        Object.assign(cur, incoming);
         dirty = true;
       }
     });
 
     if (dirty) {
-      var merged = Object.keys(byId).map(function (k) { return byId[k]; })
-        .sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); })
-        .slice(0, 500);
-      writeList(LS_HISTORY, merged);
+      mine.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
+      if (mine.length > 500) mine.length = 500;
+      commit();
+      repaint();
     }
     return dirty;
   }
@@ -161,18 +195,12 @@
         state.since = (Number(res.now) || Date.now()) - 120000;
         localStorage.setItem(SK, String(state.since));
         var pulled = mergeMine(res.records || []);
-        if (pulled) {
-          // 云端拉回了本地没有的记录：写进本地存储后刷新页面，让内存重建
-          toast('已拉取云端记录，正在刷新…');
-          setTimeout(function () { location.reload(); }, 800);
-          return true;
-        }
-        if (payload.changed) {
-          toast('已同步，正在刷新…');
-          setTimeout(function () { location.reload(); }, 700);
-        } else {
-          updateStatus('已同步 ' + new Date().toLocaleTimeString());
-          if (!opts.silent) toast('同步完成');
+        markSynced(payload.pending);
+        updateStatus('已同步 ' + new Date().toLocaleTimeString());
+        if (!opts.silent) {
+          var bits = ['已上传 ' + payload.pending.length + ' 条'];
+          if (res.records && res.records.length) bits.push('拉回 ' + res.records.length + ' 条');
+          toast(bits.join('，'));
         }
         return true;
       })
