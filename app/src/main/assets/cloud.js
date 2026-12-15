@@ -689,8 +689,43 @@
   /* ---------------- 首次进入必须注册 ---------------- */
 
   var gateMode = 'register';
+  var serverCfg = { inviteRequired: false };
+
+  // 向服务器问一句「注册要不要邀请码」，只拿开关，不拿码本身
+  function loadServerCfg() {
+    if (!apiBase()) return;
+    try {
+      fetch(apiBase() + '/api/config?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return r.json();
+      }).then(function (c) {
+        if (c && c.inviteRequired && !serverCfg.inviteRequired) {
+          serverCfg.inviteRequired = true;
+          var g = document.getElementById('lcGate');
+          if (g && gateMode === 'register' && !document.getElementById('lcgInvite')) {
+            var draft = captureGateDraft();
+            renderGate();
+            restoreGateDraft(draft);
+          }
+        }
+      }).catch(function () { /* 老服务器没这个接口，忽略 */ });
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function captureGateDraft() {
+    var v = function (id) { var el = document.getElementById(id); return el ? String(el.value || '') : ''; };
+    return { n: v('lcgName'), u: v('lcgUser'), p: v('lcgPass') };
+  }
+
+  function restoreGateDraft(d) {
+    if (!d) return;
+    var set = function (id, val) { var el = document.getElementById(id); if (el && val) el.value = val; };
+    set('lcgName', d.n); set('lcgUser', d.u); set('lcgPass', d.p);
+  }
 
   function gateHtml() {
+    var inviteField = (gateMode === 'register' && serverCfg.inviteRequired)
+      ? '<div class="field" style="margin-top:12px"><label>邀请码（向负责人索取）</label><input id="lcgInvite" placeholder="没有邀请码不能注册" autocomplete="off" autocapitalize="off"></div>'
+      : '';
     return '<div style="max-width:420px;margin:0 auto;padding:28px 18px">' +
       '<div style="display:flex;align-items:center;gap:12px;margin:8px 0 22px">' +
       '<div style="width:44px;height:44px;border-radius:13px;background:#133d34;color:#fcf5ea;display:grid;place-items:center;font-weight:800;font-size:20px">森</div>' +
@@ -700,6 +735,7 @@
       '<div class="field"><label>昵称（显示在你的记录上）</label><input id="lcgName" placeholder="例如 刘茂森" autocomplete="nickname"></div>' +
       '<div class="field" style="margin-top:12px"><label>账号</label><input id="lcgUser" placeholder="字母或数字，3 位以上" autocomplete="username" autocapitalize="off"></div>' +
       '<div class="field" style="margin-top:12px"><label>密码</label><input id="lcgPass" type="password" placeholder="随便设，6 位以上" autocomplete="new-password"></div>' +
+      inviteField +
       '<div id="lcgMsg" style="color:#c34e4e;font-size:12px;margin-top:10px;min-height:16px"></div>' +
       '<button class="btn primary" style="width:100%;margin-top:8px" onclick="LC.cloud.gateSubmit()">' +
       (gateMode === 'register' ? '注册并开始使用' : '登录') + '</button>' +
@@ -734,15 +770,18 @@
     var n = (document.getElementById('lcgName') || {}).value || '';
     var u = (document.getElementById('lcgUser') || {}).value || '';
     var p = (document.getElementById('lcgPass') || {}).value || '';
+    var inv = (document.getElementById('lcgInvite') || {}).value || '';
     var msg = document.getElementById('lcgMsg');
     var fail = function (t) { if (msg) msg.textContent = t; };
     if (gateMode === 'register' && !n.trim()) return fail('填一下昵称');
     if (!u.trim()) return fail('填一下账号');
     if (!p || p.length < 6) return fail('密码至少 6 位');
+    if (gateMode === 'register' && serverCfg.inviteRequired && !inv.trim()) return fail('填一下邀请码');
 
     fail('');
     var path = gateMode === 'register' ? '/api/register' : '/api/login';
-    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim(), device: deviceTag() } })
+    var draft = { n: n, u: u, p: p };
+    api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim(), invite: inv.trim(), device: deviceTag() } })
       .then(function (res) {
         state.token = res.token;
         state.user = res.user;
@@ -760,6 +799,15 @@
         loadLibrary(true);
       })
       .catch(function (e) {
+        // 服务器要邀请码但页面还没显示输入框：补上输入框，把刚填的内容还原
+        if (gateMode === 'register' && /邀请码/.test(e.message || '') && !serverCfg.inviteRequired) {
+          serverCfg.inviteRequired = true;
+          renderGate();
+          restoreGateDraft(draft);
+          var mm = document.getElementById('lcgMsg');
+          if (mm) mm.textContent = '这个团队要邀请码才能注册，向负责人要一个';
+          return;
+        }
         fail(e.message || '连不上服务器');
       });
   }
@@ -1017,6 +1065,7 @@
   function boot() {
     addNav();
     ensureGate();
+    loadServerCfg();
     injectLibrary(false);
     setTimeout(function () {
       if (document.querySelector('[data-page="settings"].active')) injectSettings();

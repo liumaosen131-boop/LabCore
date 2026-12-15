@@ -13,15 +13,21 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.ParcelFileDescriptor
 import android.view.View
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import java.io.File
+import java.io.FileInputStream
+import java.io.InputStream
+import java.security.MessageDigest
 
 class MainActivity : Activity() {
 
@@ -32,9 +38,11 @@ class MainActivity : Activity() {
     private var lastBackAt: Long = 0L
     private var downloadId: Long = -1L
     private var pendingInstallUrl: String? = null
+    private var pendingSha: String = ""
     private var dlReceiver: BroadcastReceiver? = null
 
     @SuppressLint("SetJavaScriptEnabled")
+    @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -46,17 +54,21 @@ class MainActivity : Activity() {
             javaScriptEnabled = true
             domStorageEnabled = true
             cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
-            allowFileAccess = true
+            // 页面只从 assets 读取，不需要读手机里的其它文件：
+            // 关掉本地文件系统访问，就算页面被注入脚本也读不到手机里的文件。
+            allowFileAccess = false
             allowContentAccess = true
 
             // 页面本身是从 assets 里用 file:// 加载的，Android WebView 默认不允许
             // file:// 页面发起跨域请求（fetch 会被直接拦掉，表现为“连不上服务器”）。
-            // 云同步要访问 https 的服务器，必须显式放开这两个开关。
-            // App 不加载任何外部网页，只有本地这个是可信内容，风险可控。
+            // 云同步要访问 https 的服务器，只放开跨域请求这一项，不放开读本地文件。
             @Suppress("DEPRECATION")
-            allowFileAccessFromFileURLs = true
+            allowFileAccessFromFileURLs = false
             @Suppress("DEPRECATION")
             allowUniversalAccessFromFileURLs = true
+
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            try { safeBrowsingEnabled = true } catch (e: Exception) { }
 
             setSupportZoom(false)
             builtInZoomControls = false
@@ -69,7 +81,19 @@ class MainActivity : Activity() {
         }
 
         web.addJavascriptInterface(Bridge(), "LabCoreBridge")
-        web.webViewClient = WebViewClient()
+        // 只允许停留在 App 自己的本地页面：任何外部网址（包括被注入的链接）一律拦掉，
+        // 避免外部网页拿到 LabCoreBridge 这个桥。
+        web.webViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                val u = request?.url?.toString() ?: ""
+                return !u.startsWith("file:///android_asset/")
+            }
+
+            @Deprecated("Deprecated in Java")
+            override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
+                return !(url ?: "").startsWith("file:///android_asset/")
+            }
+        }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
                 view: WebView?,
@@ -199,6 +223,34 @@ class MainActivity : Activity() {
         } else false
     }
 
+    /** 只认自家服务器的 https 安装包地址（路径必须是 /api/apk） */
+    private fun isAllowedUpdateUrl(url: String): Boolean {
+        return try {
+            val u = Uri.parse(url)
+            val scheme = (u.scheme ?: "").lowercase()
+            val path = u.path ?: ""
+            scheme == "https" && path.endsWith("/api/apk")
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun isSha256(s: String): Boolean = s.matches(Regex("^[a-f0-9]{64}$"))
+
+    private fun sha256Hex(input: InputStream): String {
+        val md = MessageDigest.getInstance("SHA-256")
+        val buf = ByteArray(8192)
+        while (true) {
+            val n = input.read(buf)
+            if (n < 0) break
+            md.update(buf, 0, n)
+        }
+        val out = md.digest()
+        val sb = StringBuilder(out.size * 2)
+        for (b in out) sb.append(String.format("%02x", b.toInt() and 0xff))
+        return sb.toString()
+    }
+
     private fun startDownload(url: String) {
         if (needInstallPermission()) {
             // 记住这次要下载的地址，用户授权完回来自动接着下载，不用再点一次
@@ -228,11 +280,10 @@ class MainActivity : Activity() {
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "SenCalculator-update.apk")
                 .setMimeType("application/vnd.android.package-archive")
             downloadId = dm.enqueue(req)
-            Toast.makeText(this, "开始下载，完成后会自动弹出安装", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "开始下载，完成后会自动校验并弹出安装", Toast.LENGTH_SHORT).show()
             registerDownloadReceiver()
         } catch (e: Exception) {
-            Toast.makeText(this, "下载失败：" + e.message, Toast.LENGTH_LONG).show()
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } catch (e2: Exception) {}
+            Toast.makeText(this, "下载失败，请稍后在设置里重试", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -243,7 +294,7 @@ class MainActivity : Activity() {
                 if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
                 val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
                 if (id != downloadId) return
-                installDownloaded(id)
+                verifyAndInstall(id)
             }
         }
         dlReceiver = r
@@ -256,7 +307,62 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun installDownloaded(id: Long) {
+    /**
+     * 下载完成后先算 SHA-256，和服务器 version.json 里公布的校验值一致才弹安装。
+     * 就算下载链路被劫持、安装包被换掉，这里也过不去。
+     */
+    private fun verifyAndInstall(id: Long) {
+        val expected = pendingSha.lowercase()
+        if (!isSha256(expected)) {
+            Toast.makeText(this, "更新校验信息缺失，已取消安装，请稍后再试", Toast.LENGTH_LONG).show()
+            return
+        }
+        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        try {
+            val c = dm.query(DownloadManager.Query().setFilterById(id))
+            var status = -1
+            if (c != null) {
+                if (c.moveToFirst()) {
+                    val idx = c.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    if (idx >= 0) status = c.getInt(idx)
+                }
+                c.close()
+            }
+            if (status != DownloadManager.STATUS_SUCCESSFUL) {
+                Toast.makeText(this, "下载没成功，请稍后在设置里重新检查更新", Toast.LENGTH_LONG).show()
+                return
+            }
+        } catch (e: Exception) { /* 查不到状态就继续走校验，校验不过不会安装 */ }
+
+        Toast.makeText(this, "正在校验安装包…", Toast.LENGTH_SHORT).show()
+        Thread {
+            var ok = false
+            try {
+                val pfd: ParcelFileDescriptor = dm.openDownloadedFile(id)
+                ParcelFileDescriptor.AutoCloseInputStream(pfd).use { input ->
+                    ok = sha256Hex(input) == expected
+                }
+            } catch (e: Exception) {
+                try {
+                    val f = File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "SenCalculator-update.apk")
+                    if (f.exists()) {
+                        FileInputStream(f).use { input -> ok = sha256Hex(input) == expected }
+                    }
+                } catch (e2: Exception) { ok = false }
+            }
+            runOnUiThread {
+                if (ok) {
+                    doInstall(id)
+                } else {
+                    try { dm.remove(id) } catch (e: Exception) {}
+                    downloadId = -1L
+                    Toast.makeText(this, "安装包校验没通过，已取消。请稍后再试", Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
+    }
+
+    private fun doInstall(id: Long) {
         try {
             val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
             val uri = dm.getUriForDownloadedFile(id)
@@ -270,7 +376,7 @@ class MainActivity : Activity() {
             }
             startActivity(i)
         } catch (e: Exception) {
-            Toast.makeText(this, "安装失败：" + e.message, Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "安装失败，请稍后在设置里重试", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -316,10 +422,20 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun versionName(): String = BuildConfig.VERSION_NAME
 
-        /** App 内更新：交给系统下载器，下完自动弹安装 */
+        /** App 内更新：只接受自家服务器的 https 安装包地址，并带上 SHA-256 校验值 */
         @JavascriptInterface
-        fun installApk(url: String?) {
+        fun installApk(url: String?, sha256: String?) {
             if (url.isNullOrBlank()) return
+            if (!isAllowedUpdateUrl(url)) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "更新地址不合法，已拦截", Toast.LENGTH_LONG).show() }
+                return
+            }
+            val sha = (sha256 ?: "").trim().lowercase()
+            if (!isSha256(sha)) {
+                runOnUiThread { Toast.makeText(this@MainActivity, "更新校验信息缺失，请稍后再试", Toast.LENGTH_LONG).show() }
+                return
+            }
+            pendingSha = sha
             runOnUiThread { startDownload(url) }
         }
     }

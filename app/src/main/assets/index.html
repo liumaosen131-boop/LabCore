@@ -1398,7 +1398,7 @@ function deviceLabel(){
 }
 function appVer(){try{if(window.LabCoreBridge&&window.LabCoreBridge.versionCode)return {c:Number(window.LabCoreBridge.versionCode()),n:String(window.LabCoreBridge.versionName())};}catch(e){}return {c:0,n:'网页版'};}
 function apiBase(){try{var s=localStorage.getItem('lc_api');if(s)return String(s).replace(/\/+$/,'');return (window.LC_CONFIG&&window.LC_CONFIG.apiBase)||'';}catch(e){return '';}}
-function doUpdate(){var _v=SET.lastVer||{};var url=(_v.apkUrl||(apiBase()+'/api/apk'))+(String(_v.apkUrl||'').indexOf('?')>=0?'&':'?')+'t='+Date.now();try{if(window.LabCoreBridge&&window.LabCoreBridge.installApk){window.LabCoreBridge.installApk(url);return;}}catch(e){}try{window.open(url,'_blank');}catch(e2){alert('请用浏览器打开：'+url);}}
+function doUpdate(){var _v=SET.lastVer||{};var url=(_v.apkUrl||(apiBase()+'/api/apk'))+(String(_v.apkUrl||'').indexOf('?')>=0?'&':'?')+'t='+Date.now();try{if(window.LabCoreBridge&&window.LabCoreBridge.installApk){window.LabCoreBridge.installApk(url,String(_v.sha256||''));return;}}catch(e){}try{window.open(url,'_blank');}catch(e2){alert('请用浏览器打开：'+url);}}
 function showUpdatePrompt(v){
   try{
     var k='lc_prompt_'+v.versionCode;
