@@ -11,6 +11,24 @@
 .chatbar{display:flex;gap:8px;margin-top:8px}
 .chatbar input{flex:1;min-width:0;padding:10px 12px;border:1px solid #d7dee8;border-radius:10px;font-size:14px;outline:none;background:#fff;color:#0f172a}
 .chatbar input:focus{border-color:#2476bd}
+.pcat{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:13px;font-weight:700;color:#334155}
+.pcat i{width:5px;height:14px;border-radius:3px;background:var(--green);display:block}
+.pcard{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 13px;margin-bottom:9px;cursor:pointer}
+.pcard .pt{flex:1;min-width:0}
+.pcard b{display:block;font-size:15px;color:var(--ink)}
+.pcard small{display:block;color:var(--muted);font-size:12px;margin-top:3px;line-height:1.5}
+.pcard .ar{color:#b3c0ce;font-size:18px}
+.ptop{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.ptop .back{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 13px;font-size:13px;cursor:pointer;color:var(--ink);font-weight:600}
+.pstep{position:relative;padding-left:36px;margin-bottom:15px}
+.pstep .no{position:absolute;left:0;top:0;width:26px;height:26px;border-radius:50%;background:#133d34;color:#fcf5ea;font-size:12px;font-weight:700;display:grid;place-items:center}
+.pstep h3{margin:0 0 6px;font-size:14px;line-height:26px;color:var(--ink)}
+.pstep .do{background:#f7f9fb;border:1px solid #e6edf3;border-radius:9px;padding:9px 11px;font-size:13px;line-height:1.68;color:#243447;word-break:break-word}
+.pstep .why{margin-top:7px;background:#eefaf4;border-left:3px solid #2f9e76;border-radius:0 9px 9px 0;padding:9px 11px;font-size:12.5px;line-height:1.72;color:#1f4438}
+.pstep .why b{display:block;font-size:11px;color:#168568;margin-bottom:3px;letter-spacing:.5px}
+.pstep .tip{margin-top:6px;font-size:12px;color:#8a5a00;background:#fff8e8;border-radius:8px;padding:7px 10px;line-height:1.6}
+.pformula{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#0f2c22;color:#fcf5ea;border-radius:9px;padding:10px 12px;overflow-x:auto;white-space:nowrap;margin-bottom:6px}
+.pempty{text-align:center;color:#94a3b8;font-size:13px;padding:30px 10px;line-height:1.8}
 .mobilebar{display:none}
 @media(max-width:900px){.shell{grid-template-columns:1fr}.side{display:none}.top{padding:0 18px}.content{padding:22px 17px 90px}.stats{grid-template-columns:repeat(2,1fr)}.formula-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick{grid-template-columns:1fr}.layout2{grid-template-columns:1fr}.mobilebar{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:5;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom))}.mobilebar button{border:0;background:none;color:#718096;font-size:10px;display:grid;gap:3px;justify-items:center}.mobilebar button.active{color:#2476bd}.mobilebar span{font-size:18px}.top .crumb{font-size:12px}}
 @media(max-width:560px){.formula-grid{grid-template-columns:minmax(0,1fr)}.pagehead{align-items:center}.pagehead h1{font-size:22px}.formrow{grid-template-columns:1fr}.search{min-width:0;flex:1;width:100%}.stats .card{padding:14px}.statval{font-size:23px}}
@@ -105,7 +123,7 @@ body.kb-open .content{padding-bottom:20px}
 .kbdgrid button.ok{background:var(--blue);color:#fff;border-color:var(--blue);grid-row:span 2;font-size:16px}
 body.kbd-open .mobilebar{display:none!important}
 body.kbd-open{padding-bottom:288px}
-</style></head><body><div class="shell"><aside class="side"><div class="brand"><div class="logo">森</div><div><strong>森的计算器</strong><small>化验室智能计算平台</small></div></div><div class="navlabel">工作台</div><nav class="nav"><button class="active" data-page="home"><span class="ico">▦</span>总览主页</button><button data-page="calc"><span class="ico">∑</span>计算工作台</button><button data-page="library"><span class="ico">▤</span>公式库</button><button data-page="molar"><span class="ico">⚖</span>摩尔质量</button><button data-page="history"><span class="ico">◷</span>计算记录</button><button data-page="chat"><span class="ico">聊</span>公共大厅</button></nav><div class="navlabel">管理</div><nav class="nav"><button data-page="settings"><span class="ico">⚙</span>数据与设置</button></nav><div class="sidefoot">离线计算 · 本机保存<br>森的计算器 · V2.0</div></aside><main class="main"><header class="top"><div class="crumb" id="crumb">工作台 / 总览主页</div><div class="status"><i class="dot"></i><span>本机模式 · 离线可用</span></div></header><div class="content" id="app"></div></main></div><nav class="mobilebar"><button class="active" data-page="home"><span>▦</span>主页</button><button data-page="calc"><span>∑</span>计算</button><button data-page="library"><span>▤</span>公式库</button><button data-page="molar"><span>⚖</span>分子量</button><button data-page="history"><span>◷</span>记录</button><button data-page="chat"><span>聊</span>大厅</button><button data-page="settings"><span>⚙</span>设置</button></nav>
+</style></head><body><div class="shell"><aside class="side"><div class="brand"><div class="logo">森</div><div><strong>森的计算器</strong><small>化验室智能计算平台</small></div></div><div class="navlabel">工作台</div><nav class="nav"><button class="active" data-page="home"><span class="ico">▦</span>总览主页</button><button data-page="calc"><span class="ico">∑</span>计算工作台</button><button data-page="library"><span class="ico">▤</span>公式库</button><button data-page="procs"><span class="ico">☰</span>我的规程</button><button data-page="molar"><span class="ico">⚖</span>摩尔质量</button><button data-page="history"><span class="ico">◷</span>计算记录</button><button data-page="chat"><span class="ico">聊</span>公共大厅</button></nav><div class="navlabel">管理</div><nav class="nav"><button data-page="settings"><span class="ico">⚙</span>数据与设置</button></nav><div class="sidefoot">离线计算 · 本机保存<br>森的计算器 · V2.0</div></aside><main class="main"><header class="top"><div class="crumb" id="crumb">工作台 / 总览主页</div><div class="status"><i class="dot"></i><span>本机模式 · 离线可用</span></div></header><div class="content" id="app"></div></main></div><nav class="mobilebar"><button class="active" data-page="home"><span>▦</span>主页</button><button data-page="calc"><span>∑</span>计算</button><button data-page="library"><span>▤</span>公式库</button><button data-page="procs"><span>☰</span>规程</button><button data-page="molar"><span>⚖</span>分子量</button><button data-page="history"><span>◷</span>记录</button><button data-page="chat"><span>聊</span>大厅</button><button data-page="settings"><span>⚙</span>设置</button></nav>
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">新增公式</h2><button class="close" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
 <script>
 const seed=[
@@ -176,7 +194,7 @@ function compileExpr(expr){
 }
 function calcExpr(expr,vals){let n=compileExpr(expr)(vals||{});if(!Number.isFinite(n))throw Error('计算结果无效，请检查参数');return n}
 function solve(expr,vals,key,target){let f=x=>{try{return calcExpr(expr,{...vals,[key]:x})-target}catch(e){return NaN}};let ranges=[-1e8,-1e6,-1e4,-100,-10,-1,0,1,10,100,1e4,1e6,1e8];let roots=[];for(let i=0;i<ranges.length-1;i++){let a=ranges[i],b=ranges[i+1],fa=f(a),fb=f(b);if(!isFinite(fa)||!isFinite(fb))continue;if(fa===0)return a;if(fa*fb>0)continue;for(let j=0;j<90;j++){let m=(a+b)/2,fm=f(m);if(Math.abs(fm)<1e-11){a=b=m;break}if(fa*fm<=0){b=m;fb=fm}else{a=m;fa=fm}}let x=(a+b)/2;if(!roots.some(r=>Math.abs(r-x)<1e-6))roots.push(x)}if(!roots.length)throw Error('未找到反算结果：请检查公式、目标值或参数范围');return roots[0]}
-function go(p){try{flushRec();}catch(e){}try{kbdHide(true);}catch(e){}page=p;var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',calc:'计算工作台',multi:'多组计算',library:'公式库',molar:'摩尔质量',history:'计算记录',chat:'公共大厅',settings:'数据与设置'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);if(p==='history')historyLimit=200;render();try{if(p==='chat')chatStart();else chatStop();}catch(e){}}
+function go(p){try{flushRec();}catch(e){}try{kbdHide(true);}catch(e){}page=p;var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',calc:'计算工作台',multi:'多组计算',library:'公式库',procs:'我的规程',molar:'摩尔质量',history:'计算记录',chat:'公共大厅',settings:'数据与设置'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);if(p==='history')historyLimit=200;try{if(p==='procs')procOpen='';}catch(e){}render();try{if(p==='chat')chatStart();else chatStop();}catch(e){}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 function head(title,sub,actions=''){return `<div class="pagehead"><div><h1>${title}</h1><div class="sub">${sub}</div></div><div class="toolbar">${actions}</div></div>`}
 /* ---------------- 摩尔质量 ---------------- */
@@ -1133,6 +1151,120 @@ document.addEventListener('click',function(e){
   if(kbdTarget)kbdHide();
 },true);
 
+/* ---------------- 我的规程 ---------------- */
+var PROCS=[
+{id:'slag-tfe',cat:'高钛渣',title:'全铁',sub:'过氧化钠熔融 · 氯化亚锡-三氯化钛还原 · 重铬酸钾滴定',link:'slag-fe',
+ desc:'把高温熔不开的矿样用强氧化剂熔开，让铁全部变成三价，再全部还原成二价，最后用重铬酸钾滴定。',
+ note:'称样 0.2 g ｜ 熔融留缝 ｜ 终点：稳定的紫色',
+ steps:[
+  {h:'熔样（过氧化钠熔融）',
+   t:'称取 3 g 过氧化钠于刚玉坩埚中，称取 0.2 g 样品，盖上 1 g 过氧化钠，放马弗炉低温烤至焦黄，再于 780 ℃ 保持 5 min，留缝。',
+   w:'高钛渣里的铁被二氧化钛和硅酸盐的晶格裹得很紧，盐酸根本钻不进去，只能靠"碱熔"：过氧化钠在高温下既强碱又强氧化，780 ℃ 把晶格熔开，铁全部氧化成能溶于酸的三价铁（Fe³⁺）。先低温烤到焦黄，是先把水分赶干、让熔融慢慢开始，免得一下升到高温剧烈反应溅出来。坩埚要留缝，是让反应产生的气体能跑出去，不把坩埚憋炸。上面再盖 1 g 过氧化钠是把样品"埋"住，防止被气流吹走，也保证熔剂过量、反应彻底。',
+   tip:'刚玉坩埚（氧化铝）耐得住碱，别用瓷坩埚。'},
+  {h:'浸取（溶解熔块）',
+   t:'用水洗坩埚外壁，放入 300 mL 烧杯中，盖上表面皿，沿杯口加入 40 mL 1+1 盐酸，待完全反应后，用水冲洗表面皿，用 1+4 盐酸洗坩埚及坩埚盖，再用热水冲洗 2 次。',
+   w:'熔块里有过量没反应完的过氧化钠，遇酸会放氧气、剧烈起泡。盖表面皿、沿杯口慢慢加酸、等完全反应再加下一口，都是防止溶液溅出来损失铁。熔融时铁已经全变成 Fe³⁺，一溶就全进溶液。表面皿、坩埚、坩埚盖都要洗，是把粘在器壁上的铁"一颗不剩"冲回主溶液。'},
+  {h:'赶过氧化氢，氯化亚锡预还原',
+   t:'加热至近沸，用 10% 氯化亚锡调至浅黄，加入 25 g/L 高锰酸钾至溶液变深黄（1 滴），冷却至室温，加水至体积约 100～150 mL。',
+   w:'加热到近沸，是把溶进溶液的过氧化氢和氧气赶掉——它们回头会把 Fe²⁺再氧化成 Fe³⁺，让结果偏低。氯化亚锡把大部分 Fe³⁺变成 Fe²⁺（只有 Fe²⁺才被重铬酸钾滴定），调到浅黄说明还剩一点点 Fe³⁺、氯化亚锡没有加过量——它加多了自己也会消耗重铬酸钾，所以宁可差一点。再加 1 滴高锰酸钾，是把溶液里稍过量的氯化亚锡氧化掉，变深黄说明正好除净。冷却到室温、加水到约 100～150 mL：重铬酸钾滴定怕热，温度高 Fe²⁺又会被空气氧化；水量够，酸度才不至于过浓。'},
+  {h:'钨酸钠打底，三氯化钛还原',
+   t:'加 10 滴钨酸钠（250 g/L）→ 加 1:9 三氯化钛调蓝 → 加硫酸铜调无色。',
+   w:'上一步之后还剩微量 Fe³⁺没还原，三氯化钛负责把剩下的 Fe³⁺全部变成 Fe²⁺（它的还原能力比氯化亚锡更强）。钨酸钠是"哨兵"：多加的一滴三氯化钛会把它还原成钨蓝，溶液变蓝就说明 Fe³⁺已经还原完了、三氯化钛开始过量了。三氯化钛过量也不行，它自己会被重铬酸钾滴定、让结果偏高，所以再加硫酸铜把它氧化掉，蓝色退到无色，正好。'},
+  {h:'加混酸，正式滴定',
+   t:'加 10 mL SP 混酸 → 3 滴 10 g/L 二苯胺磺酸钠指示剂，用重铬酸钾滴定至稳定的紫色。',
+   w:'SP 混酸（硫酸 + 磷酸）干两件事：一是给滴定足够的酸度，二是磷酸把溶液里的 Fe³⁺络合住、把它那身黄色"盖住"，同时让终点突变更明显，紫色才看得清。二苯胺磺酸钠是指示剂，Fe²⁺全被重铬酸钾氧化完之后，再来半滴就把指示剂氧化成紫色，这就是终点；等紫色稳定不褪再读滴定体积。'}
+ ],
+ formula:['w(Fe) = C · V · 55.85 × 10⁻³ / m × 100%'],
+ ftip:'C 是重铬酸钾对铁的滴定系数，V 是滴定体积（mL），m 是称样量（g）。对应软件里的公式「高钛渣全铁（手工）」。',
+ linkText:'去算高钛渣全铁'},
+
+{id:'ti-feo',cat:'钛精矿',title:'氧化亚铁 FeO',sub:'氟化钠-盐酸隔氧溶解 · 重铬酸钾滴定',link:'feo',
+ desc:'在不让 Fe²⁺被空气氧化掉的前提下把样品溶开，直接用重铬酸钾滴定 Fe²⁺。',
+ note:'称样 0.1 g ｜ 溶解约 30 min ｜ 溶完马上滴定，不能久放',
+ steps:[
+  {h:'称样、隔氧溶样',
+   t:'称取 0.1 g 试样，置于三角瓶中，加 1 g NaF、1 g NaHCO₃、40 mL 浓 HCl，盖液封漏斗（内装饱和 NaHCO₃）。',
+   w:'氧化亚铁测的是 Fe²⁺，最怕两件事：被空气氧化成 Fe³⁺，以及 Fe³⁺反过来把 Fe²⁺氧化掉。加 NaF 是让 F⁻ 把 Fe³⁺"锁"成络离子，既不让它氧化 Fe²⁺，也帮着把矿样溶开。NaHCO₃ 和液封漏斗里的饱和 NaHCO₃ 溶液都在造二氧化碳：三角瓶里冲走空气，漏斗里那层液体当"门帘"，外面空气进不来、瓶里气体还能冒出去。'},
+  {h:'加热溶解',
+   t:'加热溶解至清亮后（大约 30 min），取下冷却至室温。',
+   w:'钛精矿很难溶，靠浓盐酸加温 30 min 才能把铁全部溶出来，溶液清亮没有颗粒说明溶完全了。溶完马上取下冷却、尽快滴定——溶液放越久，Fe²⁺被空气氧化得越多，结果就越低。'},
+  {h:'加混酸，滴定',
+   t:'加 20 mL 硫磷混酸（15:15:70），8 滴二苯磺酸钠，用 K₂Cr₂O₇ 滴定至稳定的紫色。',
+   w:'硫磷混酸给滴定提供酸度，磷酸还能把 Fe³⁺的黄色遮住，让终点颜色更清楚（硫 : 磷 : 水 = 15 : 15 : 70）。二苯磺酸钠是指示剂，Fe²⁺全部被重铬酸钾氧化完之后，半滴过量就显紫色，这就是终点。'},
+  {h:'做空白',
+   t:'同时做空白。',
+   w:'试剂、水、空气里都可能带一点点消耗重铬酸钾的东西。空白试验就是走一遍全流程但不加样品，把空白消耗的体积 V0 扣掉，剩下的才是样品里 Fe²⁺真正消耗的。'}
+ ],
+ formula:['w(FeO) = C · (V − V0) · 71.85 × 10⁻³ / m × 100%','w(Fe₂O₃) = ( w(TFe) − w(FeO) × 0.777 ) × 1.428'],
+ ftip:'71.85 是 FeO 的摩尔质量；0.777 = 55.85 ÷ 71.85，是 FeO 里铁占的比例，用 FeO 乘它得到 FeO 贡献的那部分全铁；全铁减去它，剩下的铁都属于 Fe₂O₃，再乘 1.428（Fe₂O₃ ÷ 2Fe = 159.69 ÷ 111.7）就换算成 Fe₂O₃。',
+ linkText:'去算氧化亚铁'},
+
+{id:'ti-710',cat:'钛精矿',title:'方法 7.10',sub:'过氧化钠熔融 · 铝箔还原（第 4 步之后待补）',
+ desc:'过氧化钠熔融分解矿样，再用铝箔把钛还原，冒大泡赶完氢气后冷却。这一页只拍到第 4 步，后面滴定步骤还没有。',
+ note:'称样 0.2 g ｜ V0 = 0.15 ｜ 此规程尚未拍全',
+ steps:[
+  {h:'称样熔融',
+   t:'称 0.2 g 样品 + 4 g Na₂O₂，盖盖留缝。',
+   w:'钛精矿的晶格同样要靠过氧化钠强碱熔融才打得开。留缝给反应产生的气体让路，避免坩埚内压过大。'},
+  {h:'马弗炉熔融',
+   t:'马弗炉 700 ℃，10 分钟。',
+   w:'700 ℃、10 分钟是把矿样熔透的条件。温度比高钛渣的 780 ℃ 低一点、时间更长，是为了让熔融缓和、不飞溅。'},
+  {h:'浸取 + 换酸 + 铝箔还原',
+   t:'冷却，热水洗埚，于烧杯中 + 100 mL 热水，盖表面皿，反应完全后加入 40 mL 浓 HCl，待反应完全，洗出锅及盖；① 加 20 mL 浓 H₂SO₄ ② 加 2.5 g 铝箔。',
+   w:'先用热水把熔块浸开，再慢慢加浓盐酸溶清。加浓硫酸是把溶液换成硫酸体系，为下一步还原和后面的滴定做准备。铝箔（金属铝）是还原剂，它把钛从 Ti⁴⁺还原成 Ti³⁺（溶液会变紫）——这是整个方法的核心：只有 Ti³⁺才被后面的氧化剂滴定，由消耗的量算出钛的含量。'},
+  {h:'煮沸赶氢',
+   t:'转至 500 mL 三角瓶中，加 20 mL 硫酸铵饱和溶液，盖液封漏斗（饱和 NaHCO₃），烧至冒大泡 20 min，取下冷却。',
+   w:'铝箔是要过量的，过量的铝在酸里会一直冒氢气，还会把钛过度还原到 Ti²⁺。所以要煮到"冒大泡"（氢气冒完），把过量铝消耗干净、把 Ti²⁺重新氧化回 Ti³⁺；液封漏斗（饱和 NaHCO₃）负责隔住空气，防止 Ti³⁺被空气氧化回去。硫酸铵在硫酸介质里帮助稳定 Ti³⁺，也让冒泡赶氢更顺。'},
+  {h:'后面还没拍',
+   t:'这张只写到第 4 步末尾，第 5 步起的滴定步骤（用什么标准液、什么指示剂、滴定到什么样）拍下一张补上。',
+   w:'补上之后这里会自动续上；V0 = 0.15 记得一起补到滴定那一步的说明里。',
+   tip:'待补充'}
+ ]
+}],
+
+procCat='全部',procOpen='';
+function procSetCat(c){procCat=c;render();}
+function openProc(id){procOpen=id;render();try{window.scrollTo(0,0);}catch(e){}}
+function closeProc(){procOpen='';render();try{window.scrollTo(0,0);}catch(e){}}
+function procDetail(p){
+ var h='<div class="ptop"><button class="back" onclick="closeProc()">‹ 返回</button><span class="muted" style="font-size:12px">我的规程 / '+esc(p.cat)+'</span></div>';
+ h+='<div class="card" style="margin-bottom:14px"><h2 style="margin:0 0 5px;font-size:19px">'+esc(p.cat)+' · '+esc(p.title)+'</h2>'+
+    '<div class="muted" style="font-size:12px;line-height:1.6">'+esc(p.sub)+'</div>'+
+    '<div style="font-size:13px;line-height:1.68;margin-top:9px;color:#334155">'+esc(p.desc)+'</div>'+
+    (p.note?'<div class="hint" style="margin:10px 0 0">'+esc(p.note)+'</div>':'')+'</div>';
+ p.steps.forEach(function(st,i){
+   h+='<div class="pstep"><div class="no">'+(i+1)+'</div><h3>'+esc(st.h)+'</h3>'+
+      '<div class="do">'+esc(st.t)+'</div>'+
+      '<div class="why"><b>为什么这么做</b>'+esc(st.w)+'</div>'+
+      (st.tip?'<div class="tip">'+esc(st.tip)+'</div>':'')+'</div>';
+ });
+ if(p.formula&&p.formula.length){
+   h+='<div class="card" style="margin-top:16px"><div style="font-weight:700;font-size:14px;margin-bottom:9px">计算公式</div>';
+   p.formula.forEach(function(f){h+='<div class="pformula">'+esc(f)+'</div>';});
+   if(p.ftip)h+='<div class="muted" style="font-size:12px;line-height:1.75;margin-top:8px">'+esc(p.ftip)+'</div>';
+   if(p.link)h+='<button class="btn primary" style="margin-top:13px;width:100%;padding:12px" onclick="selectFormula(\''+p.link+'\')">'+esc(p.linkText||'去计算')+' ›</button>';
+   h+='</div>';
+ }
+ return h;
+}
+function procsPage(){
+ if(procOpen){var p=PROCS.find(function(x){return x.id===procOpen});if(p)return procDetail(p);procOpen='';}
+ var cats=['全部'];PROCS.forEach(function(x){if(cats.indexOf(x.cat)<0)cats.push(x.cat)});
+ var h=head('我的规程','化验室自己的操作方法，每一步为什么这么做都写在下面。','');
+ h+='<div class="tabs">'+cats.map(function(c){return '<button class="tab'+(procCat===c?' active':'')+'" onclick="procSetCat(\''+esc(c)+'\')">'+esc(c)+'</button>';}).join('')+'</div>';
+ var shown=PROCS.filter(function(x){return procCat==='全部'||x.cat===procCat});
+ if(!shown.length)h+='<div class="card pempty">这个分类下还没有规程</div>';
+ cats.slice(1).forEach(function(c){
+   if(procCat!=='全部'&&procCat!==c)return;
+   var list=PROCS.filter(function(x){return x.cat===c});if(!list.length)return;
+   h+='<div class="pcat"><i></i>'+esc(c)+'</div>';
+   list.forEach(function(x){
+     h+='<div class="pcard" onclick="openProc(\''+x.id+'\')"><div class="pt"><b>'+esc(x.title)+'</b><small>'+esc(x.sub)+'</small></div><span class="ar">›</span></div>';
+   });
+ });
+ return h;
+}
+
 /* ---------------- 公共大厅 ---------------- */
 var CHAT={msgs:[],timer:null,busy:false,sending:false};
 function chatTok(){try{return localStorage.getItem('lc_token')||'';}catch(e){return '';}}
@@ -1196,8 +1328,8 @@ function chatSend(){
 function chatStart(){chatStop();chatLoad();CHAT.timer=setInterval(function(){if(page==='chat'&&!document.hidden)chatLoad();},15000);}
 function chatStop(){if(CHAT.timer){clearInterval(CHAT.timer);CHAT.timer=null;}}
 
-function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='multi')a.innerHTML=multiPage();if(page==='history')a.innerHTML=historyPage();if(page==='chat')a.innerHTML=chatPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);}
-function home(){let cats=[...new Set(formulas.map(f=>f.cat))];return head('化验室工作台','常用检测计算集中管理，公式只保留一个标准入口。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="statrow"><div class="sm"><b>${formulas.length}</b><span>公式</span></div><div class="sm"><b>${history.length}</b><span>已算</span></div><div class="sm"><b>${formulas.filter(f=>f.custom).length}</b><span>自定义</span></div><div class="sm"><b style="color:var(--green);font-size:15px">离线</b><span>状态</span></div></div><div class="grid quick"><div class="card quickcard" onclick="go('calc')"><div class="quickicon">∑</div><div><b>开始计算</b><small>选择项目，输入参数并正算或反算</small></div></div><div class="card quickcard" onclick="go('molar')"><div class="quickicon">⚖</div><div><b>摩尔质量查询</b><small>查元素原子量、化合物分子量</small></div></div><div class="card quickcard" onclick="openFormula()"><div class="quickicon">＋</div><div><b>创建公式</b><small>按自己的检测方法新增公式</small></div></div></div><div class="sectiontitle"><h2>最近使用的公式</h2><button class="btn small" onclick="go('library')">查看全部 →</button></div><div class="grid formula-grid">${formulas.slice(0,6).map(formulaCard).join('')}</div><div class="sectiontitle"><h2>最近计算记录</h2><button class="btn small" onclick="go('history')">全部记录 →</button></div>${history.length?`<div class="card tablewrap"><table><thead><tr><th>项目</th><th>结果</th><th>单位</th><th>时间</th></tr></thead><tbody>${history.slice(0,5).map(h=>`<tr><td>${esc(h.name)}</td><td><b>${esc(h.result)}</b></td><td>${esc(h.unit)}</td><td>${esc(h.time)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="card empty">还没有计算记录</div>`}`}
+function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='multi')a.innerHTML=multiPage();if(page==='history')a.innerHTML=historyPage();if(page==='chat')a.innerHTML=chatPage();if(page==='procs')a.innerHTML=procsPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);}
+function home(){let cats=[...new Set(formulas.map(f=>f.cat))];return head('化验室工作台','常用检测计算集中管理，公式只保留一个标准入口。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="statrow"><div class="sm"><b>${formulas.length}</b><span>公式</span></div><div class="sm"><b>${history.length}</b><span>已算</span></div><div class="sm"><b>${formulas.filter(f=>f.custom).length}</b><span>自定义</span></div><div class="sm"><b style="color:var(--green);font-size:15px">离线</b><span>状态</span></div></div><div class="grid quick"><div class="card quickcard" onclick="go('calc')"><div class="quickicon">∑</div><div><b>开始计算</b><small>选择项目，输入参数并正算或反算</small></div></div><div class="card quickcard" onclick="go('molar')"><div class="quickicon">⚖</div><div><b>摩尔质量查询</b><small>查元素原子量、化合物分子量</small></div></div><div class="card quickcard" onclick="openFormula()"><div class="quickicon">＋</div><div><b>创建公式</b><small>按自己的检测方法新增公式</small></div></div><div class="card quickcard" onclick="go('procs')"><div class="quickicon">☰</div><div><b>我的规程</b><small>每一步怎么做、为什么这么做</small></div></div></div><div class="sectiontitle"><h2>最近使用的公式</h2><button class="btn small" onclick="go('library')">查看全部 →</button></div><div class="grid formula-grid">${formulas.slice(0,6).map(formulaCard).join('')}</div><div class="sectiontitle"><h2>最近计算记录</h2><button class="btn small" onclick="go('history')">全部记录 →</button></div>${history.length?`<div class="card tablewrap"><table><thead><tr><th>项目</th><th>结果</th><th>单位</th><th>时间</th></tr></thead><tbody>${history.slice(0,5).map(h=>`<tr><td>${esc(h.name)}</td><td><b>${esc(h.result)}</b></td><td>${esc(h.unit)}</td><td>${esc(h.time)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="card empty">还没有计算记录</div>`}`}
 function formulaCard(f){return `<div class="fl-item" onclick="selectFormula('${f.id}')"><div class="fl-main"><div class="fl-title">${esc(f.name)}<span class="tag">${esc(f.cat)}</span>${f.custom?'<span class="tag">自定义</span>':''}</div><div class="expr">${esc(f.expr)} ${esc(f.unit)}</div></div><button class="btn small" onclick="event.stopPropagation();editFormula('${f.id}')">修改</button><span class="fl-arrow">›</span></div>`}
 function library(){let cats=['全部',...new Set(formulas.map(f=>f.cat))];return head('公式库','每个检测名称只显示一个公式。重复的历史参数不再拆成多条。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="toolbar"><input class="search" id="q" placeholder="搜索公式名称或变量…" oninput="filterLibrary()"></div><div class="tabs">${cats.map(c=>`<button class="tab ${category===c?'active':''}" onclick="setCat('${esc(c)}')">${esc(c)}</button>`).join('')}</div><div class="grid formula-grid" id="formulaList">${formulas.filter(f=>category==='全部'||f.cat===category).map(formulaCard).join('')}</div>`}
 function setCat(c){category=c;render()}function filterLibrary(){let q=document.getElementById('q').value.toLowerCase();document.getElementById('formulaList').innerHTML=formulas.filter(f=>(category==='全部'||f.cat===category)&&(f.name+f.cat+f.expr+f.vars.map(v=>v[1]).join('')).toLowerCase().includes(q)).map(formulaCard).join('')||'<div class="empty">没有匹配的公式</div>'}

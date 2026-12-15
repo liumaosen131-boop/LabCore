@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""我的规程：分类、步骤、每步「为什么这么做」、返回、去计算入口。
+
+用法：python3 tests/procs.py
+依赖：pip install playwright && playwright install chromium
+"""
+import pathlib
+import sys
+
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PAGE = (ROOT / "app" / "src" / "main" / "assets" / "index.html").resolve().as_uri()
+CHROME = "/usr/local/bin/chromium"
+
+failures: list[str] = []
+
+
+def check(cond: bool, msg: str) -> None:
+    print(("  PASS  " if cond else "  FAIL  ") + msg)
+    if not cond:
+        failures.append(msg)
+
+
+def main() -> int:
+    launch = {"args": ["--no-sandbox"]}
+    if pathlib.Path(CHROME).exists():
+        launch["executable_path"] = CHROME
+    with sync_playwright() as p:
+        b = p.chromium.launch(**launch)
+        ctx = b.new_context(viewport={"width": 360, "height": 760})
+        pg = ctx.new_page()
+        errs: list[str] = []
+        pg.on("pageerror", lambda e: errs.append(str(e)))
+        pg.add_init_script(
+            "localStorage.setItem('lc_token','test-token');"
+            "localStorage.setItem('lc_user',JSON.stringify({id:'u1',name:'刘茂森',role:'admin'}));")
+        pg.route("**/api/**", lambda r: r.fulfill(
+            status=200, headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+            body='{"messages":[],"now":1}'))
+        pg.goto(PAGE)
+        pg.wait_for_timeout(700)
+
+        check(pg.locator('.mobilebar [data-page="procs"]').count() == 1, "底部导航有「规程」")
+        pg.click('.mobilebar [data-page="procs"]')
+        pg.wait_for_timeout(400)
+        txt = pg.inner_text("#app")
+        check("高钛渣" in txt and "钛精矿" in txt, "列表按矿种分了类")
+        check(pg.locator(".pcard").count() == 3, "三条规程都在（高钛渣全铁 / 钛精矿氧化亚铁 / 方法7.10）")
+        check("氧化亚铁 FeO" in txt and "方法 7.10" in txt, "规程标题显示正确")
+
+        # 分类筛选
+        pg.click('.tabs .tab:has-text("高钛渣")')
+        pg.wait_for_timeout(250)
+        check(pg.locator(".pcard").count() == 1, "点「高钛渣」只剩 1 条")
+        check("全铁" in pg.inner_text("#app"), "筛出来的是全铁")
+        pg.click('.tabs .tab:has-text("全部")')
+        pg.wait_for_timeout(250)
+
+        # 进入详情
+        pg.click('.pcard:has-text("全铁")')
+        pg.wait_for_timeout(300)
+        d = pg.inner_text("#app")
+        check(pg.locator(".pstep").count() == 5, "高钛渣全铁 5 个步骤")
+        check(pg.locator(".pstep .why").count() == 5, "每一步都带「为什么这么做」")
+        check("过氧化钠" in d and "Fe³⁺" in d, "步骤正文完整")
+        check("为什么这么做" in d, "原理标注可见")
+        check("w(Fe)" in d, "带计算公式")
+        check(pg.locator('.pstep').first.locator(".why").inner_text().strip() != "", "第 1 步原理不是空的")
+
+        # 去计算
+        pg.click('button:has-text("去算高钛渣全铁")')
+        pg.wait_for_timeout(400)
+        check(pg.evaluate("page") == "calc", "点「去算」跳到计算页")
+        check(pg.evaluate("current") == "slag-fe", "自动选好「高钛渣全铁」公式")
+
+        # 返回再进另一条
+        pg.evaluate("go('procs')")
+        pg.wait_for_timeout(300)
+        pg.click('.pcard:has-text("氧化亚铁")')
+        pg.wait_for_timeout(300)
+        d2 = pg.inner_text("#app")
+        check(pg.locator(".pstep").count() == 4, "氧化亚铁 4 个步骤")
+        check("Fe₂O₃" in d2 and "空白" in d2, "氧化亚铁带 Fe2O3 换算与空白说明")
+        pg.click('.ptop .back')
+        pg.wait_for_timeout(300)
+        check(pg.locator(".pcard").count() == 3, "返回后回到列表")
+
+        # 未拍全的那条有提示
+        pg.click('.pcard:has-text("方法 7.10")')
+        pg.wait_for_timeout(300)
+        d3 = pg.inner_text("#app")
+        check("待补" in d3 or "还没拍" in d3, "方法 7.10 标了「待补充」")
+        check(pg.locator(".pstep").count() == 5, "方法 7.10 录入了 4 步 + 待补充说明")
+
+        # 首页有入口
+        pg.evaluate("go('home')")
+        pg.wait_for_timeout(300)
+        check(pg.locator('.quickcard:has-text("我的规程")').count() == 1, "首页有「我的规程」快捷入口")
+
+        check(not errs, "无 JS 报错")
+        if errs:
+            print("   errors:", errs[:3])
+        b.close()
+    print("规程 " + ("全部通过" if not failures else f"失败 {len(failures)} 项"))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
