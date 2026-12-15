@@ -118,8 +118,10 @@ def main() -> int:
                 "expr:'A*2',vars:[['A','参数A','1']],custom:true});save();"
             )
             a.evaluate("go('library')")
-            a.wait_for_timeout(700)
+            a.wait_for_selector("#lcLibCard", timeout=20000)
+            a.wait_for_timeout(400)
             check(a.locator("#lcLibCard").count() == 1, "公式库页出现团队库卡片")
+            a.wait_for_selector('button:has-text("发布本机公式")', timeout=20000)
             a.click('button:has-text("发布本机公式")')
             a.wait_for_timeout(1500)
             lib_rows = a.locator("#lcLibBody button").count()
@@ -140,7 +142,8 @@ def main() -> int:
 
             # 同事从团队库挑公式加到本机
             b.evaluate("go('library')")
-            b.wait_for_timeout(900)
+            b.wait_for_selector("#lcLibBody button", timeout=20000)
+            b.wait_for_timeout(400)
             before = b.evaluate("formulas.length")
             b.evaluate("go('library')")
             b.wait_for_timeout(400)
