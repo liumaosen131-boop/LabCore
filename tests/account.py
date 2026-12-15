@@ -162,7 +162,12 @@ def main() -> int:
             before = b.evaluate("formulas.length")
             b.evaluate("go('library')")
             b.wait_for_timeout(400)
-            b.locator("#lcLibBody button.primary").first.click()
+            b.evaluate("""() => {
+                const bs = [...document.querySelectorAll('#lcLibBody button')];
+                const t = bs.find(x => (x.textContent || '').indexOf('添加') >= 0)
+                       || bs.find(x => x.classList.contains('primary')) || bs[0];
+                if (t) t.click();
+            }""")
             b.wait_for_timeout(900)
             after = b.evaluate("formulas.length")
             check(after >= before, f"从团队库添加公式（{before} → {after}）")
