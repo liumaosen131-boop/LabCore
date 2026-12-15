@@ -95,8 +95,26 @@ function parseSeg(seg){
 }
 
 // 支持 · 或 . 分隔的结晶水，如 CuSO4·5H2O
+var ION_FORMULAS=['Cl','SO4','SO3','CO3','OH','NH4','NO3','NO2','PO4','HPO4','H2PO4','HCO3','S','S2O3','F','Br','I','SiO3','Cr2O7','CrO4','MnO4','H','Na','K','Ca','Mg','Fe','Al','Mn','Cu','Zn','Ba','Ni','Ti','Cr','Pb','Cd','Sn','Ag','Hg','Li','Sr','As','Se','Mo','Co','Zr','Sb','Be','Cs','Rb','WO4','VO3','C2O4','CH3COO','SCN','CN','ClO4','ClO3','B(OH)4'];
+function hasCharge(x){var t=String(x||'').replace(/\s/g,'');return /[⁺⁻]$/.test(t)||/[+\-]$/.test(t);}
+function stripCharge(x){
+  var s=String(x||'').replace(/\s/g,'');
+  s=s.replace(/[⁺⁻]+$/,'');
+  var m=/^(.*)\^(\d*)[+\-]$/.exec(s);
+  if(m)return m[1];
+  var m2=/^(.*?)(\d+)[+\-]$/.exec(s);
+  if(m2){
+    var base=m2[1],digits=m2[2],k,cand;
+    for(k=digits.length;k>=0;k--){
+      cand=base+digits.slice(0,k);
+      if(ION_FORMULAS.indexOf(cand)>=0)return cand;
+    }
+    return base;
+  }
+  return s.replace(/[+\-]$/,'');
+}
 function molarInfo(str){
-  const s=String(str||'').replace(/\s/g,'').replace(/[·•*]/g,'.');
+  var s=stripCharge(String(str||'').replace(/\s/g,'').replace(/[·•*]/g,'.'));
   if(!s)throw new Error('请输入化学式');
   let mass=0,items={};
   s.split('.').filter(Boolean).forEach(seg=>{
@@ -224,7 +242,39 @@ var MOLAR_NAMES=[
 {n:['三氯化铁','氯化铁'],f:'FeCl3'},
 {n:['硫氰酸钾','硫氰化钾'],f:'KSCN'},
 {n:['抗坏血酸','维生素C'],f:'C6H8O6'},
-{n:['邻菲罗啉','邻二氮菲'],f:'C12H8N2·H2O'}
+{n:['邻菲罗啉','邻二氮菲'],f:'C12H8N2·H2O'},
+{n:['氯离子','氯根','氯根离子'],f:'Cl'},
+{n:['氯气','氯'],f:'Cl2'},
+{n:['硫酸根','硫酸根离子'],f:'SO4'},
+{n:['碳酸根','碳酸根离子'],f:'CO3'},
+{n:['氢氧根','氢氧根离子','羟基'],f:'OH'},
+{n:['铵根','铵根离子','铵离子'],f:'NH4'},
+{n:['硝酸根','硝酸根离子'],f:'NO3'},
+{n:['磷酸根','磷酸根离子'],f:'PO4'},
+{n:['碳酸氢根','碳酸氢根离子'],f:'HCO3'},
+{n:['硫离子','硫'],f:'S'},
+{n:['硫磺'],f:'S'},
+{n:['氟离子'],f:'F'},
+{n:['硅酸根','硅酸根离子'],f:'SiO3'},
+{n:['重铬酸根'],f:'Cr2O7'},
+{n:['高锰酸根'],f:'MnO4'},
+{n:['氢离子'],f:'H'},
+{n:['钠离子'],f:'Na'},
+{n:['钾离子'],f:'K'},
+{n:['钙离子'],f:'Ca'},
+{n:['镁离子'],f:'Mg'},
+{n:['铁离子','三价铁'],f:'Fe'},
+{n:['亚铁离子','二价铁'],f:'Fe'},
+{n:['铝离子'],f:'Al'},
+{n:['锰离子'],f:'Mn'},
+{n:['铜离子'],f:'Cu'},
+{n:['锌离子'],f:'Zn'},
+{n:['钡离子'],f:'Ba'},
+{n:['镍离子'],f:'Ni'},
+{n:['钛离子'],f:'Ti'},
+{n:['铬离子'],f:'Cr'},
+{n:['铅离子'],f:'Pb'},
+{n:['镉离子'],f:'Cd'}
 ];
 
 function molarNorm(q){
@@ -263,8 +313,8 @@ function molarLive(){
   var inp=document.getElementById('molarIn');
   var v=String((inp&&inp.value)||'').trim();
   if(!v){box.innerHTML='<div class="empty-res">输入化学式或中文名称，如 TiO2、二氧化钛</div>';return;}
-  var formula=v,label='';
-  if(/[\u4e00-\u9fa5]/.test(v)){
+  var formula=v,label='',hasCN=/[\u4e00-\u9fa5]/.test(v);
+  if(hasCN){
     var hit=molarFind(v);
     if(!hit){box.innerHTML='<div class="empty-res">没找到「'+esc(v)+'」，换个说法（如 二氧化钛、烧碱），或直接输化学式</div>';return;}
     if(hit.hits){
@@ -278,7 +328,8 @@ function molarLive(){
   try{
     var r=molarInfo(formula);
     var parts=Object.keys(r.items).map(function(el){var n=r.items[el];return el+(n>1?'×'+n:'')+' '+fmt(AW[el]);}).join(' ＋ ');
-    var title=(label?esc(label)+' · ':'')+esc(formula);
+    var shown=stripCharge(formula);
+    var title=(label?esc(label)+' · ':'')+esc(shown)+(!label&&hasCharge(formula)?'（离子）':'');
     box.innerHTML='<div class="result"><small>'+title+' · g/mol</small><strong>'+Number(r.mass.toPrecision(6))+'</strong><small style="display:block;margin-top:6px">'+esc(parts)+'</small></div>';
   }catch(e){
     box.innerHTML='<div class="empty-res">'+esc(e.message)+'</div>';
@@ -287,13 +338,13 @@ function molarLive(){
 
 function molarPage(){
   var quick=['铁','二氧化钛','氧化亚铁','二氧化硅','氧化铝','氧化钙','氧化镁','碳酸钠','硫酸','盐酸','氢氧化钠','高锰酸钾'];
-  return head('摩尔质量查询','输入中文名或化学式，自动累加原子量。支持括号、结晶水。','')+
+  return head('摩尔质量查询','名称、化学式、离子都能查，自动累加原子量。','')+
   '<div class="card calc-card"><div class="field"><label>名称 / 化学式</label>'+
-  '<input id="molarIn" value="Fe2O3" autocomplete="off" spellcheck="false" placeholder="如 二氧化钛、烧碱、Fe2O3、CuSO4·5H2O" oninput="molarLive()"></div>'+
+  '<input id="molarIn" value="Fe2O3" autocomplete="off" spellcheck="false" placeholder="如 二氧化钛、烧碱、氯离子、SO4^2-" oninput="molarLive()"></div>'+
   '<div id="molarOut" class="calcres"></div>'+
   '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'+
   quick.map(function(q){return '<button class="btn small" onclick="molarPick(\''+q+'\')">'+esc(q)+'</button>';}).join('')+
-  '</div><div class="sidebar-note" style="margin-top:12px"><p class="muted" style="font-size:12px;margin:0">中文名支持烧碱、纯碱、熟石灰、胆矾、钛白粉这类叫法。原子量取 IUPAC 常用值，算完请与你们规程核对。</p></div></div>';
+  '</div><div class="sidebar-note" style="margin-top:12px"><p class="muted" style="font-size:12px;margin:0">氯离子、硫酸根、铵根这类离子和原子团也能查，摩尔质量与不带电时一样（差一个电子，可忽略）。原子量取 IUPAC 常用值，算完请与你们规程核对。</p></div></div>';
 }
 
 function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='history')a.innerHTML=historyPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);}
