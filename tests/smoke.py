@@ -211,6 +211,17 @@ def main() -> int:
         page.wait_for_timeout(500)
         txt = page.locator("#calcResult strong").first.inner_text().strip()
         check(len(txt.split(".")[-1]) == 2, f"设置 2 位小数后结果按 2 位显示（{txt}）")
+        # 极小值（科学计数法）不能被当成"有变量没填"
+        small = page.evaluate("() => { try { return String(calcExpr('A*2',{A:1e-7})); } catch(e) { return 'ERR:'+e.message; } }")
+        check(small.startswith("2e-7") or small.startswith("0.0000002"), f"极小值能正常参与计算（{small}）")
+
+        # 三个逐行变量不能被截掉
+        pern = page.evaluate("() => mSplit({vars:[['m','样品质量',''],['V','滴定体积',''],['V2','滴定体积2','']],expr:'m+V+V2'}).per.length")
+        check(pern == 3, f"多组不会丢掉第三个逐行变量（{pern} 个）")
+
+        # 表达式里出现非法字符要拦住
+        bad = page.evaluate("() => { try { calcExpr('A*alert(1)',{A:1}); return 'NO-ERR'; } catch(e) { return e.message; } }")
+        check(bad != "NO-ERR", "表达式含非法内容会被拒绝")
         page.evaluate("setDp('')")
         page.evaluate("go('calc')")
         page.wait_for_timeout(400)

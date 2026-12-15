@@ -92,7 +92,11 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (r.status === 401) {
+          var wasLogged = !!state.token;
           clearAuth();
+          // 之前是登录态：给一条常驻提示，别让用户以为还在同步，其实一条都没上传。
+          // 不做全屏拦截——人可能正在算，先把提示摆在页面上，算完再登录。
+          if (wasLogged) authLostNotice();
           throw new Error('登录已过期，请重新登录');
         }
         if (!r.ok) throw new Error(data.error || ('服务器返回 ' + r.status));
@@ -101,6 +105,37 @@
     }, function () {
       // fetch 本身失败：多数是地址写错、没开 HTTPS 或被系统拦了明文
       throw new Error('连不上服务器，请确认地址是 https:// 且手机能访问');
+    });
+  }
+
+  function authLostNotice() {
+    try {
+      if (document.getElementById('lcAuthLost')) return;
+      var d = document.createElement('div');
+      d.id = 'lcAuthLost';
+      d.style.cssText = 'position:fixed;left:10px;right:10px;top:8px;z-index:9998;background:#fee2e2;color:#991b1b;' +
+        'border:1px solid #fca5a5;border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.5;' +
+        'box-shadow:0 4px 14px rgba(0,0,0,.12)';
+      d.innerHTML = '登录已过期，新的计算结果暂时只能存在这台手机上。' +
+        '<a href="javascript:;" style="color:#991b1b;font-weight:700;text-decoration:underline" ' +
+        'onclick="LC.cloud.relogin()">点此重新登录</a>';
+      document.body.appendChild(d);
+    } catch (e) { /* 忽略 */ }
+  }
+
+  function clearAuthLost() {
+    var d = document.getElementById('lcAuthLost');
+    if (d) d.remove();
+  }
+
+  // 网络抖动、写冲突这类失败自动重来；账号密码错这种重试没意义
+  function apiRetry(path, opts, times) {
+    if (times === undefined) times = 2;
+    return api(path, opts).catch(function (e) {
+      if (times <= 0 || /登录已过期|密码|账号|不存在|已存在|未配置/.test(e.message)) throw e;
+      return new Promise(function (r) { setTimeout(r, 700); }).then(function () {
+        return apiRetry(path, opts, times - 1);
+      });
     });
   }
 
@@ -185,7 +220,7 @@
 
     if (dirty) {
       mine.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
-      if (mine.length > 500) mine.length = 500;
+      if (mine.length > 3000) mine.length = 3000;
       commit();
       repaint();
     }
@@ -214,7 +249,7 @@
     });
     if (dirty) {
       mine.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
-      if (mine.length > 500) mine.length = 500;
+      if (mine.length > 3000) mine.length = 3000;
       commit(); repaint();
     }
   }
@@ -229,8 +264,8 @@
     var payload = pushPayload();
     var asGuest = !state.token && state.guest.name && state.guest.code;
     var req = asGuest
-      ? api('/api/report', { method: 'POST', body: { code: state.guest.code, name: state.guest.name, since: state.since, records: payload.body.records } })
-      : api('/api/sync', { method: 'POST', body: payload.body });
+      ? apiRetry('/api/report', { method: 'POST', body: { code: state.guest.code, name: state.guest.name, since: state.since, records: payload.body.records } })
+      : apiRetry('/api/sync', { method: 'POST', body: payload.body });
     return req
       .then(function (res) {
         // 回退两分钟做游标：手机时钟比服务器慢时也不会漏记录，重复的会被幂等跳过
@@ -413,7 +448,7 @@
     }
     var box = document.getElementById('lcTeamList');
     if (box) box.innerHTML = '<div class="card"><div class="hint">加载中…</div></div>';
-    api('/api/team?limit=300').then(function (res) {
+    api('/api/team?limit=1000').then(function (res) {
       teamRows = res.records || [];
       renderTeamList();
       var st = document.getElementById('lcTeamStatus');
@@ -563,6 +598,7 @@
         writeList(LS_HISTORY, list);
         autoPush();
       },
+      relogin: function () { renderGate(); },
       gateSubmit: function () { gateSubmit(); },
       gateSwitch: function () {
         gateMode = gateMode === 'register' ? 'login' : 'register';
@@ -677,6 +713,7 @@
         localStorage.removeItem(SK);
         var g = document.getElementById('lcGate');
         if (g) g.remove();
+        clearAuthLost();
         addNav();
         repaint();
         toast('欢迎，' + (res.user.name || res.user.username));

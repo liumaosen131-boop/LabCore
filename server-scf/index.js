@@ -296,7 +296,7 @@ function handleLibraryPush(db, body, user) {
 }
 
 function handleTeam(db, query, user) {
-  const limit = Math.min(Number(query.limit || query['limit'] || 200) || 200, 1000);
+  const limit = Math.min(Number(query.limit || query['limit'] || 500) || 500, 2000);
   const rows = db.records
     .filter((r) => !r.deleted && (r.user_id === user.id || (user.role === 'admin' && r.visibility === 'team')))
     .sort((a, b) => b.updated_at - a.updated_at)
