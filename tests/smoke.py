@@ -28,6 +28,21 @@ def check(cond: bool, msg: str) -> None:
         failures.append(msg)
 
 
+
+def kbd_type_loc(page, loc, text: str) -> None:
+    """用 App 自带数字键盘录入，模拟真实点击。"""
+    loc.click()
+    page.wait_for_timeout(260)
+    for ch in text:
+        page.locator(f'#lcKbd button:text-is("{ch}")').first.click()
+        page.wait_for_timeout(45)
+    page.locator("#lcKbd button.ok").click()
+    page.wait_for_timeout(120)
+
+
+def kbd_type(page, selector: str, text: str) -> None:
+    kbd_type_loc(page, page.locator(selector).first, text)
+
 def main() -> int:
     launch_args = {"args": ["--no-sandbox"]}
     if pathlib.Path(CHROME).exists():
@@ -83,10 +98,11 @@ def main() -> int:
 
         page.evaluate("go('calc')")
         page.wait_for_timeout(300)
-        page.fill("#v_C", "0.03617")
-        page.fill("#v_V", "17.2")
-        page.fill("#v_M", "55.85")
-        page.fill("#v_m", "0.4096")
+        kbd_type(page, "#v_C", "0.03617")
+        check(page.input_value("#v_C") == "0.03617", "自带键盘录入正确（0.03617）")
+        kbd_type(page, "#v_V", "17.2")
+        kbd_type(page, "#v_M", "55.85")
+        kbd_type(page, "#v_m", "0.4096")
         page.wait_for_timeout(400)  # 不点按钮，等自动出结果
         result = page.inner_text("#calcResult")
         check(any(ch.isdigit() for ch in result), "输入完不用点计算，自动出结果")
@@ -146,16 +162,16 @@ def main() -> int:
         # 多组：先填三份质量，再逐个填滴定数，自动出结果
         page.evaluate("localStorage.removeItem('lc_multi'); go('multi')")
         page.wait_for_timeout(400)
-        page.locator(".card").first.locator("input[type=number]").first.fill("0.03617")
+        kbd_type(page, ".mcom input[data-kbd='1']", "0.03617")
         rows = page.locator(".mcard")
         check(rows.count() == 3, f"默认 3 份样品（{rows.count()}）")
         for i, m in enumerate(["0.4096", "0.4102", "0.4091"]):
-            rows.nth(i).locator("input").nth(1).fill(m)
+            kbd_type_loc(page, rows.nth(i).locator("input[data-kbd='1']").first, m)
         page.wait_for_timeout(250)
         mid = page.locator(".mval").all_inner_texts()
         check(all(not any(c.isdigit() for c in x) for x in mid), "只填质量时不出数（还差滴定数）")
         for i, v in enumerate(["17.20", "17.24", "17.18"]):
-            rows.nth(i).locator("input").nth(2).fill(v)
+            kbd_type_loc(page, rows.nth(i).locator("input[data-kbd='1']").nth(1), v)
         page.wait_for_timeout(2600)
         vals = page.locator(".mval").all_inner_texts()
         check(len(vals) == 3 and all(any(c.isdigit() for c in x) for x in vals), f"三份全部出结果（{vals}）")

@@ -62,6 +62,16 @@ body.kb-open .content{padding-bottom:20px}
 .mstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .mstat b{display:block;font-size:19px;color:var(--ink)}
 .mstat span{font-size:12px;color:var(--muted)}
+</style><style id="kbd-css">.kbd{position:fixed;left:0;right:0;bottom:0;background:#f7f9fc;border-top:1px solid var(--line);z-index:80;display:none;padding:4px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(20,45,75,.10)}
+.kbdhead{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 6px;font-size:12px;color:var(--muted)}
+.kbdhead .kbdhide{border:none;background:transparent;color:var(--blue);font-size:13px;padding:2px 4px}
+.kbdgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.kbdgrid button{border:1px solid #dbe3ee;background:#fff;border-radius:10px;height:50px;font-size:21px;font-weight:600;color:var(--ink);box-shadow:0 1px 0 rgba(20,45,75,.04)}
+.kbdgrid button:active{background:#e6f0fb;transform:translateY(1px)}
+.kbdgrid button.fn{font-size:14px;color:var(--blue);font-weight:600}
+.kbdgrid button.ok{background:var(--blue);color:#fff;border-color:var(--blue);grid-row:span 2;font-size:16px}
+body.kbd-open .mobilebar{display:none!important}
+body.kbd-open{padding-bottom:288px}
 </style></head><body><div class="shell"><aside class="side"><div class="brand"><div class="logo">L</div><div><strong>LabCore</strong><small>化验室智能计算平台</small></div></div><div class="navlabel">工作台</div><nav class="nav"><button class="active" data-page="home"><span class="ico">▦</span>总览主页</button><button data-page="calc"><span class="ico">∑</span>计算工作台</button><button data-page="library"><span class="ico">▤</span>公式库</button><button data-page="molar"><span class="ico">⚖</span>摩尔质量</button><button data-page="history"><span class="ico">◷</span>计算记录</button></nav><div class="navlabel">管理</div><nav class="nav"><button data-page="settings"><span class="ico">⚙</span>数据与设置</button></nav><div class="sidefoot">离线计算 · 本机保存<br>LABORATORY TOOLS · V3.0</div></aside><main class="main"><header class="top"><div class="crumb" id="crumb">工作台 / 总览主页</div><div class="status"><i class="dot"></i><span>本机模式 · 离线可用</span></div></header><div class="content" id="app"></div></main></div><nav class="mobilebar"><button class="active" data-page="home"><span>▦</span>主页</button><button data-page="calc"><span>∑</span>计算</button><button data-page="library"><span>▤</span>公式库</button><button data-page="molar"><span>⚖</span>分子量</button><button data-page="history"><span>◷</span>记录</button><button data-page="settings"><span>⚙</span>设置</button></nav>
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">新增公式</h2><button class="close" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
 <script>
@@ -90,7 +100,7 @@ let history=JSON.parse(localStorage.getItem('lc_history')||'[]');let current='fe
 const save=()=>{localStorage.setItem('lc_formulas',JSON.stringify(formulas));localStorage.setItem('lc_history',JSON.stringify(history))};const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=n=>Number.isFinite(n)?Number(n.toPrecision(10)).toString():'—';
 function calcExpr(expr,vals){let e=expr;for(const [k,v] of Object.entries(vals)){e=e.replace(new RegExp('(?<![A-Za-z0-9_])'+k+'(?![A-Za-z0-9_])','g'),`(${Number(v)})`)}if(/[A-Za-z_]/.test(e))throw Error('有变量未填写');if(!/^[0-9eE+\-*/().\s]*$/.test(e))throw Error('公式含不支持的字符');let n=Function('"use strict";return ('+e+')')();if(!Number.isFinite(n))throw Error('计算结果无效，请检查参数');return n}
 function solve(expr,vals,key,target){let f=x=>calcExpr(expr,{...vals,[key]:x})-target;let ranges=[-1e8,-1e6,-1e4,-100,-10,-1,0,1,10,100,1e4,1e6,1e8];let roots=[];for(let i=0;i<ranges.length-1;i++){let a=ranges[i],b=ranges[i+1],fa=f(a),fb=f(b);if(fa===0)return a;if(fa*fb>0)continue;for(let j=0;j<90;j++){let m=(a+b)/2,fm=f(m);if(Math.abs(fm)<1e-11){a=b=m;break}if(fa*fm<=0){b=m;fb=fm}else{a=m;fa=fm}}let x=(a+b)/2;if(!roots.some(r=>Math.abs(r-x)<1e-6))roots.push(x)}if(!roots.length)throw Error('未找到反算结果：请检查公式、目标值或参数范围');return roots[0]}
-function go(p){page=p;var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',calc:'计算工作台',multi:'多组计算',library:'公式库',molar:'摩尔质量',history:'计算记录',settings:'数据与设置'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);render()}
+function go(p){try{kbdHide(true);}catch(e){}page=p;var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',calc:'计算工作台',multi:'多组计算',library:'公式库',molar:'摩尔质量',history:'计算记录',settings:'数据与设置'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);render()}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
 function head(title,sub,actions=''){return `<div class="pagehead"><div><h1>${title}</h1><div class="sub">${sub}</div></div><div class="toolbar">${actions}</div></div>`}
 /* ---------------- 摩尔质量 ---------------- */
@@ -736,6 +746,7 @@ function mFmt(v){
   return v.toFixed(d);
 }
 var multi=(function(){try{var o=JSON.parse(localStorage.getItem(MK)||'null');if(o&&o.rows)return o;}catch(e){}return {fid:'',common:{},rows:[]};})();
+function mClean(v){return String(v==null?'':v).replace(/[^0-9.]/g,'').replace(/^(\d*\.\d*)\.$/,'$1').replace(/\.(?=.*\.)/g,'');}
 function mSave(){try{localStorage.setItem(MK,JSON.stringify(multi));}catch(e){}}
 function mSplit(f){
   var per=[],com=[];
@@ -781,7 +792,7 @@ function mRenderRow(f,row,idx){
   if(r.val!==undefined)valHtml=mFmt(r.val);
   else if(r.err)valHtml='公式有误';
   var inputs=p.per.map(function(v){
-    return '<div class="field"><label>'+esc(v[1])+'</label><input type="number" step="any" inputmode="decimal" id="mv_'+row.id+'_'+v[0]+'" value="'+esc(row.vals[v[0]]||'')+'" placeholder="" oninput="mSet(\''+row.id+'\',\''+v[0]+'\',this.value)"></div>';
+    return '<div class="field"><label>'+esc(v[1])+'</label><input type="text" inputmode="none" readonly data-kbd="1" id="mv_'+row.id+'_'+v[0]+'" value="'+esc(row.vals[v[0]]||'')+'" placeholder="" oninput="mSet(\''+row.id+'\',\''+v[0]+'\',this.value)"></div>';
   }).join('');
   var perMiss=r.wait?r.wait.filter(function(x){return p.per.some(function(v){return v[1]===x})}):[];
   return '<div class="mcard"><div class="mhead"><input value="'+esc(row.label)+'" oninput="mLabel(\''+row.id+'\',this.value)" aria-label="样品名"><span class="mval'+(r.val===undefined?' dim':'')+'" id="mvout_'+row.id+'">'+valHtml+'</span><button class="mdel" onclick="mDelRow(\''+row.id+'\')" aria-label="删除这份">×</button></div>'+
@@ -805,7 +816,7 @@ function multiPage(){
   var comHtml=p.com.map(function(v){
     var val=multi.common[v[0]];
     if((val===''||val===undefined)&&v[2]!=='')val=v[2];
-    return '<div class="field"><label>'+esc(v[1])+'</label><input type="number" step="any" inputmode="decimal" value="'+esc(val===undefined?'':val)+'" oninput="mCommon(\''+v[0]+'\',this.value)"></div>';
+    return '<div class="field"><label>'+esc(v[1])+'</label><input type="text" inputmode="none" readonly data-kbd="1" value="'+esc(val===undefined?'':val)+'" oninput="mCommon(\''+v[0]+'\',this.value)"></div>';
   }).join('');
   return head('多组计算','先称好每份质量填进去，滴定完填读数，结果自己出来。','')+
   '<div class="tabs">'+tabs+'</div>'+
@@ -846,13 +857,15 @@ function mRefreshRow(id){
 
 function mSet(id,key,val){
   var row=multi.rows.find(function(x){return x.id===id});if(!row)return;
-  row.vals[key]=val;mSave();mRefreshRow(id);
+  var c=mClean(val);
+  if(c!==String(val||'')){var el=document.getElementById('mv_'+id+'_'+key);if(el)el.value=c;}
+  row.vals[key]=c;mSave();mRefreshRow(id);
 }
 function mLabel(id,val){
   var row=multi.rows.find(function(x){return x.id===id});if(!row)return;
   row.label=val;mSave();
 }
-function mCommon(key,val){multi.common[key]=val;mSave();multi.rows.forEach(function(r){mRefreshRow(r.id)});}
+function mCommon(key,val){multi.common[key]=mClean(val);mSave();multi.rows.forEach(function(r){mRefreshRow(r.id)});}
 function mSetFid(fid){
   multi.fid=fid;multi.common={};multi.rows.forEach(function(r){r.vals={}});mSave();
   document.getElementById('app').innerHTML=multiPage();
@@ -936,13 +949,93 @@ function mRecord(f,row,val,vals){
   }
 })();
 
+/* ---------------- 自带数字键盘（不依赖系统输入法） ---------------- */
+var kbdEl=null,kbdTarget=null,kbdShownAt=0;
+function kbdBuild(){
+  if(document.getElementById('lcKbd'))return;
+  var d=document.createElement('div');
+  d.id='lcKbd';d.className='kbd';
+  var keys=[['7'],['8'],['9'],['back','⌫','fn'],['4'],['5'],['6'],['clear','清空','fn'],['1'],['2'],['3'],['done','完成','ok'],['.','.'],['0'],['00']];
+  d.innerHTML='<div class="kbdhead"><span id="kbdLabel">输入数字</span><button class="kbdhide" onclick="kbdHide()">收起</button></div>'+
+  '<div class="kbdgrid">'+keys.map(function(k){
+    var v=k[0],t=k[1]||k[0],c=k[2]||'';
+    return '<button class="'+c+'" onclick="kbdPress(\''+v+'\')">'+t+'</button>';
+  }).join('')+'</div>';
+  document.body.appendChild(d);
+  kbdEl=d;
+}
+function kbdShow(el){
+  kbdBuild();
+  kbdTarget=el;
+  kbdShownAt=Date.now();
+  el.dataset.fresh=el.value?'1':'0';
+  kbdEl.style.display='block';
+  document.body.classList.add('kbd-open');
+  var lb=document.getElementById('kbdLabel');
+  if(lb){var f=el.closest&&el.closest('.field');var t=f&&f.querySelector('label');lb.textContent=t?t.textContent:'输入数字';}
+  setTimeout(function(){kbdEnsure(el);},60);
+  setTimeout(function(){kbdEnsure(el);},240);
+}
+function kbdEnsure(el){
+  if(!el||!el.getBoundingClientRect)return;
+  try{el.scrollIntoView({block:'center'});}catch(e){}
+  var r=el.getBoundingClientRect();
+  var limit=window.innerHeight-330;
+  if(r.bottom>limit)window.scrollBy(0,r.bottom-limit+24);
+  if(r.top<80)window.scrollBy(0,r.top-80);
+}
+function kbdHide(force){
+  if(!force&&Date.now()-kbdShownAt<600)return;
+  if(kbdEl)kbdEl.style.display='none';
+  document.body.classList.remove('kbd-open');
+  kbdTarget=null;
+}
+function kbdPress(v){
+  if(!kbdTarget)return;
+  var el=kbdTarget,cur=String(el.value||'');
+  if(v==='done'){kbdHide();return;}
+  var fresh=el.dataset.fresh==='1';
+  if(v==='back'){cur=cur.slice(0,-1);el.dataset.fresh='0';}
+  else if(v==='clear'){cur='';el.dataset.fresh='0';}
+  else if(v==='.'){if(cur.indexOf('.')>=0)return;cur=fresh?'0.':(cur?cur+'.':'0.');el.dataset.fresh='0';}
+  else if(v==='00'){if(cur==='')return;cur=(fresh?'0':cur)+'00';el.dataset.fresh='0';}
+  else{cur=(fresh?'':cur)+v;el.dataset.fresh='0';}
+  el.value=cur;
+  el.dispatchEvent(new Event('input',{bubbles:true}));
+  kbdEnsure(el);
+}
+// 按下即唤起：click 在只读框上常常落空（手指滑动或页面滚动后 target 变成 body）
+document.addEventListener('pointerdown',function(e){
+  var t=e.target,inp=null;
+  if(t&&t.tagName==='INPUT'&&t.dataset.kbd==='1')inp=t;
+  else if(t&&t.closest){
+    var f=t.closest('.field')||t.closest('.mcom');
+    if(f)inp=f.querySelector('input[data-kbd="1"]');
+  }
+  if(inp)kbdShow(inp);
+},true);
+document.addEventListener('touchstart',function(e){
+  var t=e.target;
+  if(t&&t.tagName==='INPUT'&&t.dataset.kbd==='1')kbdShow(t);
+},true);
+document.addEventListener('focusin',function(e){
+  var el=e.target;
+  if(el&&el.tagName==='INPUT'&&el.dataset.kbd==='1'){kbdShow(el);}
+},true);
+document.addEventListener('click',function(e){
+  var el=e.target;
+  if(el&&el.closest&&el.closest('#lcKbd'))return;
+  if(el&&el.tagName==='INPUT'&&el.dataset.kbd==='1'){kbdShow(el);return;}
+  if(kbdTarget)kbdHide();
+},true);
+
 function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='multi')a.innerHTML=multiPage();if(page==='history')a.innerHTML=historyPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);}
 function home(){let cats=[...new Set(formulas.map(f=>f.cat))];return head('化验室工作台','常用检测计算集中管理，公式只保留一个标准入口。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="grid stats"><div class="card"><div class="statlabel">公式总数</div><div class="statval">${formulas.length}</div><div class="statfoot">已去重的公式项目</div></div><div class="card"><div class="statlabel">累计计算</div><div class="statval">${history.length}</div><div class="statfoot">本机历史记录</div></div><div class="card"><div class="statlabel">自定义公式</div><div class="statval">${formulas.filter(f=>f.custom).length}</div><div class="statfoot">可随时编辑管理</div></div><div class="card"><div class="statlabel">运行状态</div><div class="statval" style="font-size:20px;color:var(--green)">离线可用</div><div class="statfoot">数据保存在当前设备</div></div></div><div class="grid quick"><div class="card quickcard" onclick="go('calc')"><div class="quickicon">∑</div><div><b>开始计算</b><small>选择项目，输入参数并正算或反算</small></div></div><div class="card quickcard" onclick="go('molar')"><div class="quickicon">⚖</div><div><b>摩尔质量查询</b><small>查元素原子量、化合物分子量</small></div></div><div class="card quickcard" onclick="openFormula()"><div class="quickicon">＋</div><div><b>创建公式</b><small>按自己的检测方法新增公式</small></div></div></div><div class="sectiontitle"><h2>最近使用的公式</h2><button class="btn small" onclick="go('library')">查看全部 →</button></div><div class="grid formula-grid">${formulas.slice(0,6).map(formulaCard).join('')}</div><div class="sectiontitle"><h2>最近计算记录</h2><button class="btn small" onclick="go('history')">全部记录 →</button></div>${history.length?`<div class="card tablewrap"><table><thead><tr><th>项目</th><th>结果</th><th>单位</th><th>时间</th></tr></thead><tbody>${history.slice(0,5).map(h=>`<tr><td>${esc(h.name)}</td><td><b>${esc(h.result)}</b></td><td>${esc(h.unit)}</td><td>${esc(h.time)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="card empty">还没有计算记录</div>`}`}
 function formulaCard(f){return `<div class="card formula" onclick="selectFormula('${f.id}')"><div><span class="tag">${esc(f.cat)}</span>${f.custom?'<span class="tag">自定义</span>':''}</div><h3>${esc(f.name)}</h3><div class="expr">${esc(f.expr)} ${esc(f.unit)}</div><div class="meta"><span>${f.vars.length} 个参数</span><span style="display:flex;gap:8px;align-items:center"><button class="btn small" onclick="event.stopPropagation();editFormula('${f.id}')">修改</button><span>打开计算 →</span></span></div></div>`}
 function library(){let cats=['全部',...new Set(formulas.map(f=>f.cat))];return head('公式库','每个检测名称只显示一个公式。重复的历史参数不再拆成多条。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="toolbar"><input class="search" id="q" placeholder="搜索公式名称或变量…" oninput="filterLibrary()"></div><div class="tabs">${cats.map(c=>`<button class="tab ${category===c?'active':''}" onclick="setCat('${esc(c)}')">${esc(c)}</button>`).join('')}</div><div class="grid formula-grid" id="formulaList">${formulas.filter(f=>category==='全部'||f.cat===category).map(formulaCard).join('')}</div>`}
 function setCat(c){category=c;render()}function filterLibrary(){let q=document.getElementById('q').value.toLowerCase();document.getElementById('formulaList').innerHTML=formulas.filter(f=>(category==='全部'||f.cat===category)&&(f.name+f.cat+f.expr+f.vars.map(v=>v[1]).join('')).toLowerCase().includes(q)).map(formulaCard).join('')||'<div class="empty">没有匹配的公式</div>'}
 function selectFormula(id){current=id;go('calc')}
-function calcPage(){let f=formulas.find(x=>x.id===current)||formulas[0];if(!f)return head('计算工作台','公式库为空')+`<div class="card empty">请先新增公式</div>`;return head('计算工作台','','<button class="btn" onclick="go(\'library\')">选择公式</button><button class="btn" onclick="editFormula(\''+f.id+'\')">改公式</button>')+`<div class="tabs"><button class="btn small primary">单组</button><button class="btn small" onclick="go(\'multi\')">多组</button></div><div class="card calc-card"><div class="field"><label>检测项目</label><select onchange="current=this.value;render()">${formulas.map(x=>`<option value="${x.id}" ${x.id===f.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div><div id="calcResult" class="calcres"><div class="empty-res">填完下面参数，结果会自动出来 · 单位 ${esc(f.unit||'—')}</div></div><div class="fieldgrid">${f.vars.map(v=>`<div class="field"><label>${esc(v[1])}</label><input type="number" step="any" inputmode="decimal" id="v_${v[0]}" value="${esc(v[2]??'')}" placeholder="${esc(v[0])}" oninput="liveCalc()"></div>`).join('')}</div><div class="toolbar" style="margin-top:14px"><button class="btn" style="flex:1" onclick="reverseCalc('${f.id}')">反算参数</button></div><div class="sidebar-note" style="margin-top:12px"><div class="expr" style="font-size:12px">结果 = ${esc(f.expr)} ${esc(f.unit||'')}</div><p class="muted" style="font-size:12px;margin:8px 0 0">来源：${esc(f.source||'自定义公式')} · ${f.vars.length} 个参数</p></div></div>`
+function calcPage(){let f=formulas.find(x=>x.id===current)||formulas[0];if(!f)return head('计算工作台','公式库为空')+`<div class="card empty">请先新增公式</div>`;return head('计算工作台','','<button class="btn" onclick="go(\'library\')">选择公式</button><button class="btn" onclick="editFormula(\''+f.id+'\')">改公式</button>')+`<div class="tabs"><button class="btn small primary">单组</button><button class="btn small" onclick="go(\'multi\')">多组</button></div><div class="card calc-card"><div class="field"><label>检测项目</label><select onchange="current=this.value;render()">${formulas.map(x=>`<option value="${x.id}" ${x.id===f.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select></div><div id="calcResult" class="calcres"><div class="empty-res">填完下面参数，结果会自动出来 · 单位 ${esc(f.unit||'—')}</div></div><div class="fieldgrid">${f.vars.map(v=>`<div class="field"><label>${esc(v[1])}</label><input type="text" inputmode="none" readonly data-kbd="1" id="v_${v[0]}" value="${esc(v[2]??'')}" placeholder="${esc(v[0])}" oninput="liveCalc()"></div>`).join('')}</div><div class="toolbar" style="margin-top:14px"><button class="btn" style="flex:1" onclick="reverseCalc('${f.id}')">反算参数</button></div><div class="sidebar-note" style="margin-top:12px"><div class="expr" style="font-size:12px">结果 = ${esc(f.expr)} ${esc(f.unit||'')}</div><p class="muted" style="font-size:12px;margin:8px 0 0">来源：${esc(f.source||'自定义公式')} · ${f.vars.length} 个参数</p></div></div>`
 }
 function readVals(f){let o={};for(let v of f.vars){let x=document.getElementById('v_'+v[0])?.value;if(x===''||x===undefined)throw Error('请填写：'+v[1]);o[v[0]]=Number(x)}return o}
 var lcRecTimer=null;

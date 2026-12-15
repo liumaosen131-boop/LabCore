@@ -93,10 +93,8 @@ def main() -> int:
             a.wait_for_timeout(1800)
             a.evaluate("go('calc')")
             a.wait_for_timeout(400)
-            a.fill("#v_C", "0.03617")
-            a.fill("#v_V", "17.2")
-            a.fill("#v_M", "55.85")
-            a.fill("#v_m", "0.4096")
+            for _sel, _val in [("#v_C", "0.03617"), ("#v_V", "17.2"), ("#v_M", "55.85"), ("#v_m", "0.4096")]:
+                a.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}", [_sel, _val])
             a.wait_for_timeout(3800)  # 输入完自动出结果 + 2s 自动记录
             a_count = a.evaluate("history.length")
             check(a_count >= 1, f"设备A 本机有记录（{a_count} 条）")
@@ -118,10 +116,8 @@ def main() -> int:
             # 设备 B 再算一次，A 同步后也能看到
             b.evaluate("go('calc')")
             b.wait_for_timeout(400)
-            b.fill("#v_C", "0.03617")
-            b.fill("#v_V", "17.2")
-            b.fill("#v_M", "55.85")
-            b.fill("#v_m", "0.4096")
+            for _sel, _val in [("#v_C", "0.03617"), ("#v_V", "17.2"), ("#v_M", "55.85"), ("#v_m", "0.4096")]:
+                b.evaluate("([s,v])=>{const e=document.querySelector(s);e.value=v;e.dispatchEvent(new Event('input',{bubbles:true}))}", [_sel, _val])
             b.wait_for_timeout(3800)
             a.evaluate("go('settings')")
             a.wait_for_timeout(600)
