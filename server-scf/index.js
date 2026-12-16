@@ -94,7 +94,7 @@ const authLimiter = makeLimiter(30, 60e3);      // 每 IP 每分钟登录 + 注�
 const registerLimiter = makeLimiter(8, 600e3);  // 每 IP 10 分钟最多注册 8 个账号
 const reportLimiter = makeLimiter(120, 60e3);   // 每 IP 每分钟上报
 
-const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], messages: [], tokens: Object.create(null) });
+const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], reagents: [], reagentsUpdatedAt: 0, messages: [], tokens: Object.create(null) });
 
 // 从 COS 读出来的 JSON 一律过一遍：只留认识的字段结构，令牌表只留合法 64 位十六进制键
 function normalizeDb(raw) {
@@ -104,6 +104,8 @@ function normalizeDb(raw) {
   if (Array.isArray(raw.records)) db.records = raw.records.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.formulas)) db.formulas = raw.formulas.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.library)) db.library = raw.library.filter((x) => x && typeof x === 'object');
+  if (Array.isArray(raw.reagents)) db.reagents = raw.reagents.filter((x) => x && typeof x === 'object');
+  db.reagentsUpdatedAt = Number(raw.reagentsUpdatedAt) || 0;
   if (Array.isArray(raw.messages)) db.messages = raw.messages.filter((x) => x && typeof x === 'object');
   const tokens = Object.create(null);
   const src = raw.tokens && typeof raw.tokens === 'object' ? raw.tokens : {};
@@ -514,6 +516,51 @@ function handleLibraryDelete(db, body, user) {
   return [200, { ok: true, removed: before - db.library.length }, before !== db.library.length];
 }
 
+/* ---------------- 云端配药表（管理员维护，全员可拉取） ---------------- */
+
+function pickReagent(r) {
+  return {
+    id: str(r && r.id, 64),
+    cat: str((r && r.cat) || '其他', 40),
+    name: str(r && r.name, 40),
+    spec: str(r && r.spec, 40),
+    prep: str(r && r.prep, 1500),
+    updater: str(r && r.updater, 24),
+    updated_at: Number((r && r.updated_at) || Date.now()),
+  };
+}
+
+function handleReagentsGet(db) {
+  const list = (db.reagents || []).filter((r) => r && r.name && r.prep);
+  return [200, { reagents: list, count: list.length, updatedAt: Number(db.reagentsUpdatedAt) || 0 }];
+}
+
+function handleReagentSave(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能维护云端配药表' }];
+  if (!Array.isArray(db.reagents)) db.reagents = [];
+  const f = (body && body.reagent) || {};
+  const next = { ...pickReagent({ ...f, updater: user.name }), updated_at: Date.now() };
+  if (!next.name) return [400, { error: '药剂名称不能为空' }];
+  if (!next.prep) return [400, { error: '配制方法不能为空' }];
+  next.cat = next.cat || '其他';
+  if (!next.id) next.id = 'cr_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
+  const idx = db.reagents.findIndex((x) => x && x.id === next.id);
+  if (idx >= 0) db.reagents[idx] = { ...db.reagents[idx], ...next };
+  else db.reagents.push(next);
+  db.reagentsUpdatedAt = Date.now();
+  return [200, { ok: true, reagent: next, updatedAt: db.reagentsUpdatedAt }, true];
+}
+
+function handleReagentDelete(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能维护云端配药表' }];
+  if (!Array.isArray(db.reagents)) db.reagents = [];
+  const id = str(body && body.id, 64);
+  const before = db.reagents.length;
+  db.reagents = db.reagents.filter((x) => x && x.id !== id);
+  if (db.reagents.length !== before) db.reagentsUpdatedAt = Date.now();
+  return [200, { ok: true, removed: before - db.reagents.length, updatedAt: Number(db.reagentsUpdatedAt) || 0 }, before !== db.reagents.length];
+}
+
 /* ---------- 公共大厅 ---------- */
 
 const CHAT_KEEP = 300;
@@ -758,6 +805,21 @@ exports.main_handler = async (event, context) => {
 
     if (method === 'POST' && path === '/api/library/delete') {
       const [code, payload] = await authCall((db, user) => handleLibraryDelete(db, body, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/reagents') {
+      const [code, payload] = await authCall((db) => handleReagentsGet(db));
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/reagents/save') {
+      const [code, payload] = await authCall((db, user) => handleReagentSave(db, body, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/reagents/delete') {
+      const [code, payload] = await authCall((db, user) => handleReagentDelete(db, body, user));
       return reply(code, payload);
     }
 

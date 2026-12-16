@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private var pendingSha: String = ""
     private var dlReceiver: BroadcastReceiver? = null
     private var safeBottomPx: Int = -1
+    private var safeTopPx: Int = -1
 
     @SuppressLint("SetJavaScriptEnabled")
     @Suppress("DEPRECATION")
@@ -103,7 +104,7 @@ class MainActivity : Activity() {
             // 页面每次加载完都把底部安全区高度重新发一遍，避免页面重载后失效
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
-                pushSafeArea(safeBottomPx, true)
+                pushSafeArea(safeTopPx, safeBottomPx, true)
             }
         }
         web.webChromeClient = object : WebChromeClient() {
@@ -150,9 +151,10 @@ class MainActivity : Activity() {
                 navBottomPx = b
                 imePx = 0
             }
+            // 顶部安全区统一交给页面 CSS 的 --sat（状态栏背景仍由页面顶栏延伸填充）；
             // 键盘弹出时用 padding 把内容顶上去，此时底部安全区归零；键盘收起后底部交给页面自己留
-            view.setPadding(0, topPx, 0, imePx)
-            pushSafeArea(if (imePx > 0) 0 else navBottomPx)
+            view.setPadding(0, 0, 0, imePx)
+            pushSafeArea(topPx, if (imePx > 0) 0 else navBottomPx)
             insets
         }
 
@@ -172,14 +174,17 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 把底部安全区（导航栏/手势条）高度按 CSS 像素写进页面的 --sab 变量 */
-    private fun pushSafeArea(bottomPx: Int, force: Boolean = false) {
-        val px = if (bottomPx < 0) 0 else bottomPx
-        if (!force && px == safeBottomPx) return
-        safeBottomPx = px
-        val dp = px / resources.displayMetrics.density
-        val v = String.format(Locale.US, "%.2f", dp)
-        val js = "(function(){try{document.documentElement.style.setProperty('--sab','" + v + "px');}catch(e){}})()"
+    /** 把顶部状态栏、底部导航栏/手势条高度按 CSS 像素写进页面的 --sat / --sab 变量 */
+    private fun pushSafeArea(topPx: Int, bottomPx: Int, force: Boolean = false) {
+        val top = if (topPx < 0) 0 else topPx
+        val bottom = if (bottomPx < 0) 0 else bottomPx
+        if (!force && top == safeTopPx && bottom == safeBottomPx) return
+        safeTopPx = top
+        safeBottomPx = bottom
+        val density = resources.displayMetrics.density
+        val topDp = String.format(Locale.US, "%.2f", top / density)
+        val bottomDp = String.format(Locale.US, "%.2f", bottom / density)
+        val js = "(function(){try{var s=document.documentElement.style;s.setProperty('--sat','" + topDp + "px');s.setProperty('--sab','" + bottomDp + "px');}catch(e){}})()"
         try { web.evaluateJavascript(js, null) } catch (e: Exception) { }
     }
 

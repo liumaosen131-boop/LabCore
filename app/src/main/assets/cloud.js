@@ -611,6 +611,45 @@
     };
   }
 
+  /* ---------------- 云端配药表 ---------------- */
+
+  function syncReagents(silent) {
+    if (!apiBase()) {
+      if (!silent) toast('当前是离线模式，没有配置团队服务器');
+      return Promise.resolve(false);
+    }
+    if (!state.token) {
+      if (!silent) toast('请先登录账号再更新云端配药表');
+      return Promise.resolve(false);
+    }
+    return apiRetry('/api/reagents')
+      .then(function (res) {
+        var list = Array.isArray(res && res.reagents) ? res.reagents : [];
+        var changed = false;
+        if (typeof window.lcApplyCloudReagents === 'function') {
+          changed = !!window.lcApplyCloudReagents(list, res && res.updatedAt ? res.updatedAt : 0);
+        }
+        if (!silent) toast(changed ? '配药表已从云端更新' : '云端配药表已是最新');
+        return true;
+      })
+      .catch(function (e) {
+        if (!silent) toast('云端更新失败：' + e.message);
+        return false;
+      });
+  }
+
+  function saveCloudReagent(item) {
+    if (!apiBase()) return Promise.reject(new Error('当前是离线模式，没有配置团队服务器'));
+    if (!state.token) return Promise.reject(new Error('请先登录管理员账号'));
+    return apiRetry('/api/reagents/save', { method: 'POST', body: { reagent: item } }, 1);
+  }
+
+  function deleteCloudReagent(id) {
+    if (!apiBase()) return Promise.reject(new Error('当前是离线模式，没有配置团队服务器'));
+    if (!state.token) return Promise.reject(new Error('请先登录管理员账号'));
+    return apiRetry('/api/reagents/delete', { method: 'POST', body: { id: id } }, 1);
+  }
+
   /* ---------------- 对外接口 ---------------- */
 
   window.LC = {
@@ -644,6 +683,10 @@
         renderGate();
       },
       reloadLibrary: function () { loadLibrary(true); },
+      isAdmin: function () { return isAdmin(); },
+      syncReagents: function () { return syncReagents(false); },
+      saveCloudReagent: saveCloudReagent,
+      deleteCloudReagent: deleteCloudReagent,
       addFromLibrary: function (i) { addFromLibrary(i); },
       libEdit: function (i) { libEdit(i); },
       libSave: function (i) { libSave(i); },
