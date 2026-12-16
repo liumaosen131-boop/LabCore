@@ -11,8 +11,8 @@ android {
     applicationId 'com.labcore.app'
     minSdk 23
     targetSdk 35
-    versionCode 36
-    versionName '2.8.1'
+    versionCode 37
+    versionName '2.8.2'
   }
 
   signingConfigs {
