@@ -30,10 +30,10 @@
 .pformula{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;background:#0f2c22;color:#fcf5ea;border-radius:9px;padding:10px 12px;overflow-x:auto;white-space:nowrap;margin-bottom:6px}
 .pempty{text-align:center;color:#94a3b8;font-size:13px;padding:30px 10px;line-height:1.8}
 .mobilebar{display:none}
-@media(max-width:900px){.shell{grid-template-columns:1fr}.side{display:none}.top{padding:0 18px}.content{padding:22px 17px 90px}.stats{grid-template-columns:repeat(2,1fr)}.formula-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick{grid-template-columns:1fr}.layout2{grid-template-columns:1fr}.mobilebar{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:5;justify-content:space-around;padding:7px 4px calc(7px + env(safe-area-inset-bottom))}.mobilebar button{border:0;background:none;color:#718096;font-size:10px;display:grid;gap:3px;justify-items:center}.mobilebar button.active{color:#2476bd}.mobilebar span{font-size:18px}.top .crumb{font-size:12px}}
+@media(max-width:900px){.shell{grid-template-columns:1fr}.side{display:none}.top{padding:0 18px}.content{padding:22px 17px calc(90px + var(--sab, env(safe-area-inset-bottom)))}.stats{grid-template-columns:repeat(2,1fr)}.formula-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.quick{grid-template-columns:1fr}.layout2{grid-template-columns:1fr}.mobilebar{display:flex;position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid var(--line);z-index:5;justify-content:space-around;padding:7px 4px calc(7px + var(--sab, env(safe-area-inset-bottom)))}.mobilebar button{border:0;background:none;color:#718096;font-size:10px;display:grid;gap:3px;justify-items:center}.mobilebar button.active{color:#2476bd}.mobilebar span{font-size:18px}.top .crumb{font-size:12px}}
 @media(max-width:560px){.formula-grid{grid-template-columns:minmax(0,1fr)}.pagehead{align-items:center}.pagehead h1{font-size:22px}.formrow{grid-template-columns:1fr}.search{min-width:0;flex:1;width:100%}.stats .card{padding:14px}.statval{font-size:23px}}
 /* v1.1.0 移动端细节修正 */
-html{scroll-padding-bottom:calc(78px + env(safe-area-inset-bottom))}
+html{scroll-padding-bottom:calc(78px + var(--sab, env(safe-area-inset-bottom)))}
 
 html{-webkit-text-size-adjust:100%}
 body{overscroll-behavior-y:contain}
@@ -51,7 +51,7 @@ body{overscroll-behavior-y:contain}
 .calcres .result strong{font-size:31px;line-height:1.15}
 .calcres .empty-res{border:1px dashed #d5e0ea;border-radius:10px;padding:14px;text-align:center;color:#93a3b4;font-size:12px}
 @media(max-width:640px){
-  .content{padding:14px 12px 88px}
+  .content{padding:14px 12px calc(88px + var(--sab, env(safe-area-inset-bottom)))}
   .pagehead{margin-bottom:12px}
   .pagehead h1{font-size:20px}
   .pagehead .sub{display:none}
@@ -113,7 +113,7 @@ body.kb-open .content{padding-bottom:20px}
 .mstat{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
 .mstat b{display:block;font-size:19px;color:var(--ink)}
 .mstat span{font-size:12px;color:var(--muted)}
-</style><style id="kbd-css">.kbd{position:fixed;left:0;right:0;bottom:0;background:#f7f9fc;border-top:1px solid var(--line);z-index:80;display:none;padding:4px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -8px 24px rgba(20,45,75,.10)}
+</style><style id="kbd-css">.kbd{position:fixed;left:0;right:0;bottom:0;background:#f7f9fc;border-top:1px solid var(--line);z-index:80;display:none;padding:4px 6px calc(6px + var(--sab, env(safe-area-inset-bottom)));box-shadow:0 -8px 24px rgba(20,45,75,.10)}
 .kbdhead{display:flex;justify-content:space-between;align-items:center;padding:2px 6px 6px;font-size:12px;color:var(--muted)}
 .kbdhead .kbdhide{border:none;background:transparent;color:var(--blue);font-size:13px;padding:2px 4px}
 .kbdgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
@@ -1469,7 +1469,7 @@ function checkUpdate(manual){
   var box=document.getElementById('updBox');if(box&&manual)box.innerHTML='<span class="muted" style="font-size:13px">正在检查…</span>';try{fetch(apiBase()+'/api/version?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(v){SET.lastVer=v;saveSet();renderUpd(box,v,manual);}).catch(function(){if(box)box.innerHTML='<span class="muted" style="font-size:13px">检查失败，网络不通，稍后再试</span>';});}catch(e){}}
 function setDp(v){if(v===''){delete SET.dp;}else{SET.dp=Number(v);}saveSet();render();}
 function appShareLink(){var b='';try{b=apiBase();}catch(e){}if(!b&&window.LC_CONFIG)b=String(window.LC_CONFIG.apiBase||'').replace(/\/+$/,'');return b?b+'/d':'https://1302377633-k5a65stue1.ap-guangzhou.tencentscf.com/d';}
-function lcTip(msg){try{var el=document.createElement('div');el.textContent=msg;el.style.cssText='position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#10243a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:999;max-width:82vw;text-align:center;opacity:0;transition:opacity .2s';document.body.appendChild(el);requestAnimationFrame(function(){el.style.opacity='1'});setTimeout(function(){el.style.opacity='0';setTimeout(function(){el.remove()},220)},1800);}catch(e){alert(msg)}}
+function lcTip(msg){try{var el=document.createElement('div');el.textContent=msg;el.style.cssText='position:fixed;left:50%;bottom:calc(88px + var(--sab, env(safe-area-inset-bottom)));transform:translateX(-50%);background:#10243a;color:#fff;padding:10px 16px;border-radius:10px;font-size:13px;z-index:999;max-width:82vw;text-align:center;opacity:0;transition:opacity .2s';document.body.appendChild(el);requestAnimationFrame(function(){el.style.opacity='1'});setTimeout(function(){el.style.opacity='0';setTimeout(function(){el.remove()},220)},1800);}catch(e){alert(msg)}}
 function fallbackCopyLink(t){try{var ta=document.createElement('textarea');ta.value=t;ta.style.cssText='position:fixed;left:-9999px;top:0;opacity:0';document.body.appendChild(ta);ta.focus();ta.select();try{ta.setSelectionRange(0,9999)}catch(e){}var ok=document.execCommand('copy');ta.remove();if(ok){lcTip('下载链接已复制');return;}}catch(e){}window.prompt('长按复制下载链接',t);}
 function copyShareLink(){var t=appShareLink();try{if(window.LabCoreBridge&&window.LabCoreBridge.copyText){window.LabCoreBridge.copyText(t);return;}}catch(e){}try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){lcTip('下载链接已复制')},function(){fallbackCopyLink(t)});return;}}catch(e){}fallbackCopyLink(t);}
 function shareAppLink(){var l=appShareLink();var t='森的计算器（化验室计算工具）安卓版下载：'+l+' 在手机浏览器打开就会自动下载安装包；微信里打不开的话，点右上角「···」选「在浏览器打开」。装过旧版的直接覆盖，公式和记录不会丢。';try{if(window.LabCoreBridge&&window.LabCoreBridge.shareText){window.LabCoreBridge.shareText(t);return;}}catch(e){}try{if(navigator.share){navigator.share({title:'森的计算器',text:t}).catch(function(){});return;}}catch(e){}copyShareLink();}

@@ -17,6 +17,7 @@ import android.os.Bundle
 import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.view.View
+import android.view.WindowInsets
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
@@ -30,6 +31,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
 import java.security.MessageDigest
+import java.util.Locale
 
 class MainActivity : Activity() {
 
@@ -42,6 +44,7 @@ class MainActivity : Activity() {
     private var pendingInstallUrl: String? = null
     private var pendingSha: String = ""
     private var dlReceiver: BroadcastReceiver? = null
+    private var safeBottomPx: Int = -1
 
     @SuppressLint("SetJavaScriptEnabled")
     @Suppress("DEPRECATION")
@@ -95,6 +98,12 @@ class MainActivity : Activity() {
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
                 return !(url ?: "").startsWith("file:///android_asset/")
             }
+
+            // 页面每次加载完都把底部安全区高度重新发一遍，避免页面重载后失效
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                pushSafeArea(safeBottomPx, true)
+            }
         }
         web.webChromeClient = object : WebChromeClient() {
             override fun onShowFileChooser(
@@ -119,9 +128,30 @@ class MainActivity : Activity() {
             }
         }
 
-        // 全面屏（Android 15 强制 edge-to-edge）安全区，避免状态栏压住页面顶部
+        // 全面屏（Android 15 强制 edge-to-edge）安全区：
+        // 顶部用 padding 避开状态栏；底部导航栏（尤其是三键导航）的高度换算成 CSS 变量 --sab
+        // 发给页面，让固定在底部的导航栏、数字键盘自己抬上去。
+        // 不能只靠给 WebView 加 padding：position:fixed 的元素不跟着 padding 走，三键导航就会压住按钮。
         web.setOnApplyWindowInsetsListener { view, insets ->
-            view.setPadding(0, insets.systemWindowInsetTop, 0, insets.systemWindowInsetBottom)
+            val topPx: Int
+            val navBottomPx: Int
+            val imePx: Int
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                topPx = bars.top
+                navBottomPx = bars.bottom
+                imePx = insets.getInsets(WindowInsets.Type.ime()).bottom
+            } else {
+                @Suppress("DEPRECATION")
+                val b = insets.systemWindowInsetBottom
+                @Suppress("DEPRECATION")
+                topPx = insets.systemWindowInsetTop
+                navBottomPx = b
+                imePx = 0
+            }
+            // 键盘弹出时用 padding 把内容顶上去，此时底部安全区归零；键盘收起后底部交给页面自己留
+            view.setPadding(0, topPx, 0, imePx)
+            pushSafeArea(if (imePx > 0) 0 else navBottomPx)
             insets
         }
 
@@ -132,6 +162,17 @@ class MainActivity : Activity() {
         } else {
             web.restoreState(savedInstanceState)
         }
+    }
+
+    /** 把底部安全区（导航栏/手势条）高度按 CSS 像素写进页面的 --sab 变量 */
+    private fun pushSafeArea(bottomPx: Int, force: Boolean = false) {
+        val px = if (bottomPx < 0) 0 else bottomPx
+        if (!force && px == safeBottomPx) return
+        safeBottomPx = px
+        val dp = px / resources.displayMetrics.density
+        val v = String.format(Locale.US, "%.2f", dp)
+        val js = "(function(){try{document.documentElement.style.setProperty('--sab','" + v + "px');}catch(e){}})()"
+        try { web.evaluateJavascript(js, null) } catch (e: Exception) { }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

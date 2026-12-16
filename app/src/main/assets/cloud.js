@@ -77,7 +77,7 @@
   function toast(msg) {
     var el = document.createElement('div');
     el.textContent = msg;
-    el.style.cssText = 'position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#10243a;color:#fff;' +
+    el.style.cssText = 'position:fixed;left:50%;bottom:calc(88px + var(--sab, env(safe-area-inset-bottom)));transform:translateX(-50%);background:#10243a;color:#fff;' +
       'padding:10px 16px;border-radius:10px;font-size:13px;z-index:99;max-width:82vw;text-align:center;opacity:0;transition:opacity .2s';
     document.body.appendChild(el);
     requestAnimationFrame(function () { el.style.opacity = '1'; });
