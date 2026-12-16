@@ -55,8 +55,8 @@ jobs:
       - name: Collect APKs
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/SenCalculator-2.4.0-debug.apk || true
-          find app/build/outputs/apk/release -name "*.apk" -exec cp {} out/SenCalculator-2.4.0-release.apk \; || true
+          cp app/build/outputs/apk/debug/app-debug.apk out/SenCalculator-2.5.0-debug.apk || true
+          find app/build/outputs/apk/release -name "*.apk" -exec cp {} out/SenCalculator-2.5.0-release.apk \; || true
           ls -lh out
 
       - name: Upload APK

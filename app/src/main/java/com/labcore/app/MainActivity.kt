@@ -4,6 +4,8 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -400,6 +402,41 @@ class MainActivity : Activity() {
         @JavascriptInterface
         fun saveFile(name: String?, mime: String?, text: String?) {
             runOnUiThread { startSave(name ?: "sen-calculator.txt", mime ?: "text/plain", text ?: "") }
+        }
+
+        /** 分享下载链接：拉起系统分享面板（微信、QQ、短信等由用户自己选） */
+        @JavascriptInterface
+        fun shareText(text: String?) {
+            val t = (text ?: "").trim()
+            if (t.isEmpty()) return
+            runOnUiThread {
+                try {
+                    val i = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, t)
+                    }
+                    startActivity(Intent.createChooser(i, "分享下载链接给同事"))
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "没有可用的分享应用", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+
+        /** 复制下载链接到剪贴板 */
+        @JavascriptInterface
+        fun copyText(text: String?) {
+            val t = text ?: ""
+            runOnUiThread {
+                try {
+                    val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    cm.setPrimaryClip(ClipData.newPlainText("森的计算器", t))
+                    if (Build.VERSION.SDK_INT < 33) {
+                        Toast.makeText(this@MainActivity, "下载链接已复制", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "复制失败，请长按链接手动复制", Toast.LENGTH_SHORT).show()
+                }
+            }
         }
 
         @JavascriptInterface

@@ -650,6 +650,16 @@ exports.main_handler = async (event, context) => {
   try {
     const cos = cosClient(context);
 
+    // 分享短链接：/d 直接跳到安装包下载（默认域名不允许直接渲染网页，跳转最稳妥）
+    if ((path === '/d' || path === '/download') && method === 'GET') {
+      return {
+        statusCode: 302,
+        headers: { Location: '/api/apk', 'Cache-Control': 'no-store' },
+        body: '',
+        isBase64Encoded: false,
+      };
+    }
+
     // 版本检查：给 App 内更新用，返回最新版本号、说明、安装包地址与校验值
     if (path === '/api/version' && method === 'GET') {
       try {
