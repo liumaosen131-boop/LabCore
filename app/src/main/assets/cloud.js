@@ -622,20 +622,49 @@
       if (!silent) toast('请先登录账号再更新云端配药表');
       return Promise.resolve(false);
     }
+    var changed = false;
     return apiRetry('/api/reagents')
       .then(function (res) {
         var list = Array.isArray(res && res.reagents) ? res.reagents : [];
-        var changed = false;
         if (typeof window.lcApplyCloudReagents === 'function') {
           changed = !!window.lcApplyCloudReagents(list, res && res.updatedAt ? res.updatedAt : 0);
         }
-        if (!silent) toast(changed ? '配药表已从云端更新' : '云端配药表已是最新');
-        return true;
+        // 管理员顺便拉取待审核提交；普通成员拉自己提交的审核进度
+        var extra;
+        if (isAdmin()) {
+          extra = apiRetry('/api/reagents/submissions').then(function (r2) {
+            if (typeof window.lcApplyAdminSubmissions === 'function') {
+              window.lcApplyAdminSubmissions(Array.isArray(r2 && r2.submissions) ? r2.submissions : []);
+            }
+          }).catch(function () { /* 忽略 */ });
+        } else {
+          extra = apiRetry('/api/reagents/my-submissions').then(function (r2) {
+            if (typeof window.lcApplyMySubmissions === 'function') {
+              window.lcApplyMySubmissions(Array.isArray(r2 && r2.submissions) ? r2.submissions : []);
+            }
+          }).catch(function () { /* 忽略 */ });
+        }
+        return extra.then(function () {
+          if (!silent) toast(changed ? '配药表已从云端更新' : '云端配药表已是最新');
+          return true;
+        });
       })
       .catch(function (e) {
         if (!silent) toast('云端更新失败：' + e.message);
         return false;
       });
+  }
+
+  function submitReagent(item) {
+    if (!apiBase()) return Promise.reject(new Error('当前是离线模式，没有配置团队服务器'));
+    if (!state.token) return Promise.reject(new Error('请先登录账号再提交'));
+    return apiRetry('/api/reagents/submit', { method: 'POST', body: { reagent: item } }, 1);
+  }
+
+  function reviewReagent(id, action, note) {
+    if (!apiBase()) return Promise.reject(new Error('当前是离线模式，没有配置团队服务器'));
+    if (!state.token) return Promise.reject(new Error('请先登录管理员账号'));
+    return apiRetry('/api/reagents/review', { method: 'POST', body: { id: id, action: action, note: note || '' } }, 1);
   }
 
   function saveCloudReagent(item) {
@@ -687,6 +716,8 @@
       syncReagents: function () { return syncReagents(false); },
       saveCloudReagent: saveCloudReagent,
       deleteCloudReagent: deleteCloudReagent,
+      submitReagent: submitReagent,
+      reviewReagent: reviewReagent,
       addFromLibrary: function (i) { addFromLibrary(i); },
       libEdit: function (i) { libEdit(i); },
       libSave: function (i) { libSave(i); },

@@ -94,7 +94,7 @@ const authLimiter = makeLimiter(30, 60e3);      // 每 IP 每分钟登录 + 注�
 const registerLimiter = makeLimiter(8, 600e3);  // 每 IP 10 分钟最多注册 8 个账号
 const reportLimiter = makeLimiter(120, 60e3);   // 每 IP 每分钟上报
 
-const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], reagents: [], reagentsUpdatedAt: 0, messages: [], tokens: Object.create(null) });
+const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], reagents: [], reagentsUpdatedAt: 0, reagentSubs: [], messages: [], tokens: Object.create(null) });
 
 // 从 COS 读出来的 JSON 一律过一遍：只留认识的字段结构，令牌表只留合法 64 位十六进制键
 function normalizeDb(raw) {
@@ -106,6 +106,7 @@ function normalizeDb(raw) {
   if (Array.isArray(raw.library)) db.library = raw.library.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.reagents)) db.reagents = raw.reagents.filter((x) => x && typeof x === 'object');
   db.reagentsUpdatedAt = Number(raw.reagentsUpdatedAt) || 0;
+  if (Array.isArray(raw.reagentSubs)) db.reagentSubs = raw.reagentSubs.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.messages)) db.messages = raw.messages.filter((x) => x && typeof x === 'object');
   const tokens = Object.create(null);
   const src = raw.tokens && typeof raw.tokens === 'object' ? raw.tokens : {};
@@ -561,6 +562,104 @@ function handleReagentDelete(db, body, user) {
   return [200, { ok: true, removed: before - db.reagents.length, updatedAt: Number(db.reagentsUpdatedAt) || 0 }, before !== db.reagents.length];
 }
 
+function publicSubmission(s) {
+  return {
+    id: str(s.id, 64),
+    cat: str(s.cat, 40),
+    name: str(s.name, 40),
+    spec: str(s.spec, 40),
+    prep: str(s.prep, 1500),
+    submitter: str(s.submitter, 24),
+    submitted_at: Number(s.submitted_at) || 0,
+    status: s.status === 'approved' ? 'approved' : (s.status === 'rejected' ? 'rejected' : 'pending'),
+    reviewed_at: Number(s.reviewed_at) || 0,
+    reviewed_by: str(s.reviewed_by, 24),
+    note: str(s.note, 200),
+    reagent_id: str(s.reagent_id, 64),
+  };
+}
+
+function handleReagentSubmit(db, body, user) {
+  if (!Array.isArray(db.reagentSubs)) db.reagentSubs = [];
+  if (!Array.isArray(db.reagents)) db.reagents = [];
+  const f = (body && body.reagent) || {};
+  const next = { ...pickReagent({ cat: f.cat, name: f.name, spec: f.spec, prep: f.prep }), id: '', updater: '', updated_at: 0 };
+  if (!next.name) return [400, { error: '药剂名称不能为空' }];
+  if (!next.prep) return [400, { error: '配制方法不能为空' }];
+  next.cat = next.cat || '其他';
+  const dupPending = db.reagentSubs.some((x) => x && x.status === 'pending' && x.submitter_id === user.id && x.name === next.name && x.spec === next.spec && x.prep === next.prep);
+  if (dupPending) return [409, { error: '这条配方已经提交过了，请等待管理员审核' }];
+  const dupCloud = db.reagents.some((x) => x && x.name === next.name && (x.spec || '') === next.spec && x.prep === next.prep);
+  if (dupCloud) return [409, { error: '云端库存里已经有相同的配方了' }];
+  const pendingMine = db.reagentSubs.filter((x) => x && x.status === 'pending' && x.submitter_id === user.id).length;
+  if (pendingMine >= 20) return [429, { error: '你待审核的配方太多了，先等管理员处理' }];
+  const sub = {
+    id: 'rs_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex'),
+    cat: next.cat, name: next.name, spec: next.spec, prep: next.prep,
+    submitter: user.name, submitter_id: user.id,
+    submitted_at: Date.now(), status: 'pending', reviewed_at: 0, reviewed_by: '', note: '', reagent_id: '',
+  };
+  db.reagentSubs.push(sub);
+  // 只保留最近 400 条审核记录，旧的已处理记录清掉，避免数据无限增长
+  if (db.reagentSubs.length > 400) {
+    const pending = db.reagentSubs.filter((x) => x && x.status === 'pending');
+    const done = db.reagentSubs.filter((x) => x && x.status !== 'pending').slice(-200);
+    db.reagentSubs = pending.concat(done).slice(-400);
+  }
+  return [200, { ok: true, submission: publicSubmission(sub) }, true];
+}
+
+function handleMyReagentSubs(db, user) {
+  const list = (db.reagentSubs || []).filter((x) => x && x.submitter_id === user.id)
+    .sort((a, b) => (Number(b.submitted_at) || 0) - (Number(a.submitted_at) || 0))
+    .slice(0, 100).map(publicSubmission);
+  return [200, { submissions: list }, false];
+}
+
+function handleReagentSubs(db, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能审核云端配药' }];
+  const list = (db.reagentSubs || []).filter((x) => x && x.name && x.prep)
+    .sort((a, b) => {
+      const pa = a.status === 'pending' ? 0 : 1, pb = b.status === 'pending' ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return (Number(b.submitted_at) || 0) - (Number(a.submitted_at) || 0);
+    })
+    .slice(0, 120).map(publicSubmission);
+  const pending = list.filter((x) => x.status === 'pending').length;
+  return [200, { submissions: list, pending: pending }, false];
+}
+
+function handleReagentReview(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能审核云端配药' }];
+  if (!Array.isArray(db.reagentSubs)) db.reagentSubs = [];
+  if (!Array.isArray(db.reagents)) db.reagents = [];
+  const id = str(body && body.id, 64);
+  const action = body && body.action === 'approve' ? 'approve' : (body && body.action === 'reject' ? 'reject' : '');
+  if (!id || !action) return [400, { error: '参数不完整' }];
+  const idx = db.reagentSubs.findIndex((x) => x && x.id === id);
+  if (idx < 0) return [404, { error: '没找到这条提交' }];
+  const sub = db.reagentSubs[idx];
+  if (sub.status !== 'pending') return [400, { error: '这条提交已经处理过了' }];
+  const now = Date.now();
+  let created = null;
+  if (action === 'approve') {
+    const next = { ...pickReagent({ cat: sub.cat || '其他', name: sub.name, spec: sub.spec || '', prep: sub.prep, updater: user.name }), updated_at: now };
+    next.id = 'cr_' + now + '_' + crypto.randomBytes(3).toString('hex');
+    db.reagents.push(next);
+    db.reagentsUpdatedAt = now;
+    sub.reagent_id = next.id;
+    created = next;
+    sub.status = 'approved';
+  } else {
+    sub.status = 'rejected';
+  }
+  sub.reviewed_at = now;
+  sub.reviewed_by = user.name;
+  sub.note = str(body && body.note, 200);
+  db.reagentSubs[idx] = sub;
+  return [200, { ok: true, submission: publicSubmission(sub), reagent: created, updatedAt: Number(db.reagentsUpdatedAt) || 0 }, true];
+}
+
 /* ---------- 公共大厅 ---------- */
 
 const CHAT_KEEP = 300;
@@ -820,6 +919,26 @@ exports.main_handler = async (event, context) => {
 
     if (method === 'POST' && path === '/api/reagents/delete') {
       const [code, payload] = await authCall((db, user) => handleReagentDelete(db, body, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/reagents/submit') {
+      const [code, payload] = await authCall((db, user) => handleReagentSubmit(db, body, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/reagents/my-submissions') {
+      const [code, payload] = await authCall((db, user) => handleMyReagentSubs(db, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/reagents/submissions') {
+      const [code, payload] = await authCall((db, user) => handleReagentSubs(db, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/reagents/review') {
+      const [code, payload] = await authCall((db, user) => handleReagentReview(db, body, user));
       return reply(code, payload);
     }
 
