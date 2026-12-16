@@ -46,20 +46,20 @@ def main() -> int:
         pg.wait_for_timeout(400)
         txt = pg.inner_text("#app")
         check("高钛渣" in txt and "钛精矿" in txt and "常规检测" in txt, "列表按矿种分了类")
-        check(pg.locator(".pcard").count() == 5, "五条规程都在（全铁 / 氧化亚铁 / 方法7.10 / 盐酸含量 / 游离酸）")
+        check(pg.locator(".pcard").count() == 8, "八条规程都在（含新增 7.10.2 / FeCl₂ / 钛精矿全铁）")
         check("氧化亚铁 FeO" in txt and "方法 7.10" in txt, "规程标题显示正确")
         check("盐酸含量" in txt and "游离酸" in txt, "新增的盐酸和游离酸规程在列表里")
 
         # 分类筛选
         pg.click('.tabs .tab:has-text("高钛渣")')
         pg.wait_for_timeout(250)
-        check(pg.locator(".pcard").count() == 1, "点「高钛渣」只剩 1 条")
+        check(pg.locator(".pcard").count() == 2, "点「高钛渣」只剩 2 条")
         check("全铁" in pg.inner_text("#app"), "筛出来的是全铁")
         pg.click('.tabs .tab:has-text("全部")')
         pg.wait_for_timeout(250)
 
         # 进入详情
-        pg.click('.pcard:has-text("全铁")')
+        pg.click('.pcard:has-text("氯化亚锡-三氯化钛还原")')
         pg.wait_for_timeout(300)
         d = pg.inner_text("#app")
         check(pg.locator(".pstep").count() == 5, "高钛渣全铁 5 个步骤")
@@ -85,10 +85,10 @@ def main() -> int:
         check("Fe₂O₃" in d2 and "空白" in d2, "氧化亚铁带 Fe2O3 换算与空白说明")
         pg.click('.ptop .back')
         pg.wait_for_timeout(300)
-        check(pg.locator(".pcard").count() == 5, "返回后回到列表")
+        check(pg.locator(".pcard").count() == 8, "返回后回到列表")
 
         # 方法 7.10 二氧化钛：已补全
-        pg.click('.pcard:has-text("方法 7.10")')
+        pg.click('.pcard:has-text("方法 7.10 · 二氧化钛")')
         pg.wait_for_timeout(300)
         d3 = pg.inner_text("#app")
         check("待补" not in d3 and "还没拍" not in d3, "方法 7.10 不再是「待补充」")
