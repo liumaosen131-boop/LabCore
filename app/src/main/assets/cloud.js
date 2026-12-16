@@ -28,6 +28,30 @@
     since: Number(localStorage.getItem(SK) || 0),
     busy: false
   };
+  var netOk = null, netChecking = false;
+  function updateNetUI() { try { if (typeof window.refreshNetStatus === 'function') window.refreshNetStatus(); } catch (e) { /* 忽略 */ } }
+  function setNet(v) { if (netOk !== v) { netOk = v; updateNetUI(); } }
+  function getStatus() {
+    return {
+      configured: !!apiBase(),
+      loggedIn: !!state.token,
+      online: (typeof navigator === 'undefined') || navigator.onLine !== false,
+      connected: netOk
+    };
+  }
+  function checkConn() {
+    if (!apiBase()) { setNet(false); updateNetUI(); return; }
+    if (netChecking) return;
+    netChecking = true;
+    var done = function (v) { netChecking = false; setNet(v); updateNetUI(); };
+    try {
+      var ctl = window.AbortController ? new AbortController() : null;
+      var timer = ctl ? setTimeout(function () { try { ctl.abort(); } catch (e) {} }, 8000) : null;
+      fetch(apiBase() + '/api/health?t=' + Date.now(), { cache: 'no-store', signal: ctl ? ctl.signal : undefined })
+        .then(function (r) { if (timer) clearTimeout(timer); done(!!r && r.ok); })
+        .catch(function () { if (timer) clearTimeout(timer); done(false); });
+    } catch (e) { done(false); }
+  }
 
   // 机型串，管理员后台可见；拿不到就给空
   function deviceTag() {
@@ -95,6 +119,7 @@
       headers: headers,
       body: opts.body ? JSON.stringify(opts.body) : undefined
     }).then(function (r) {
+      setNet(true);
       return r.json().catch(function () { return {}; }).then(function (data) {
         if (r.status === 401) {
           var wasLogged = !!state.token;
@@ -108,8 +133,9 @@
         return data;
       });
     }, function () {
-      // fetch 本身失败：多数是地址写错、没开 HTTPS 或被系统拦了明文
-      throw new Error('连不上服务器，请确认地址是 https:// 且手机能访问');
+      // fetch 本身失败：多数是断网、地址写错、没开 HTTPS 或被系统拦了明文
+      setNet(false);
+      throw new Error('连不上服务器，请确认手机有网络且地址是 https://');
     });
   }
 
@@ -713,6 +739,8 @@
       },
       reloadLibrary: function () { loadLibrary(true); },
       isAdmin: function () { return isAdmin(); },
+      getStatus: getStatus,
+      checkConn: checkConn,
       syncReagents: function () { return syncReagents(false); },
       saveCloudReagent: saveCloudReagent,
       deleteCloudReagent: deleteCloudReagent,
@@ -1143,6 +1171,12 @@
     addNav();
     ensureGate();
     loadServerCfg();
+    checkConn();
+    try {
+      window.addEventListener('online', checkConn);
+      window.addEventListener('offline', function () { setNet(false); });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) checkConn(); });
+    } catch (e) { /* 忽略 */ }
     injectLibrary(false);
     setTimeout(function () {
       if (document.querySelector('[data-page="settings"].active')) injectSettings();
