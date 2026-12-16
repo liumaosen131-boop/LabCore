@@ -228,8 +228,11 @@ def main() -> int:
         bb = last.bounding_box()
         check(bool(bb) and bb["y"] >= 0 and bb["y"] + bb["height"] <= 470,
               f"键盘弹出时输入框自动进入可见区（y={bb and round(bb['y'])}）")
-        check(page.evaluate("getComputedStyle(document.querySelector('.mobilebar')).display") == "none",
-              "输入时底栏自动收起")
+        mb = page.locator(".mobilebar")
+        mb_box = mb.bounding_box()
+        kb_box = page.locator("#lcKbd").bounding_box()
+        check(mb.is_visible() and bool(mb_box) and bool(kb_box) and kb_box["y"] + kb_box["height"] <= mb_box["y"] + 1,
+              "输入时底栏保持显示，数字键盘在底栏上方不遮挡")
         page.set_viewport_size({"width": 390, "height": 844})
         page.wait_for_timeout(250)
 

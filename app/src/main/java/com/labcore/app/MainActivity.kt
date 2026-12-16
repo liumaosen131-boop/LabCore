@@ -27,6 +27,7 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
+import android.window.OnBackInvokedDispatcher
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -157,6 +158,13 @@ class MainActivity : Activity() {
 
         setContentView(web)
 
+        // Android 13 及以上的全面屏返回手势走 OnBackInvokedCallback，和老设备一样统一处理
+        if (Build.VERSION.SDK_INT >= 33) {
+            onBackInvokedDispatcher.registerOnBackInvokedCallback(
+                OnBackInvokedDispatcher.PRIORITY_DEFAULT
+            ) { handleBack() }
+        }
+
         if (savedInstanceState == null) {
             web.loadUrl("file:///android_asset/index.html")
         } else {
@@ -209,22 +217,36 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
-        // 数字键盘弹着时，按返回先收键盘
+        handleBack()
+    }
+
+    /**
+     * 返回键 / 全面屏侧滑返回统一入口：
+     * 1) 先让页面处理：收起数字键盘、关闭弹窗、退出规程详情；
+     * 2) 再按页面历史返回上一页（页面切换会写入 history，WebView 的 goBack 会触发 popstate 切页）；
+     * 3) 只有已经退到主页最底层时，才提示「再按一次返回键退出」。
+     */
+    private fun handleBack() {
+        val js = "(function(){try{return String(window.LC_back?window.LC_back():0);}catch(e){return '0';}})()"
         try {
-            web.evaluateJavascript(
-                "(function(){try{var k=document.getElementById('lcKbd');" +
-                    "if(k&&k.style.display==='block'&&typeof kbdHide==='function')kbdHide(true);}catch(e){}})()",
-                null
-            )
+            web.evaluateJavascript(js) { result ->
+                val handled = result == "1" || result == "\"1\""
+                if (handled) return@evaluateJavascript
+                if (web.canGoBack()) {
+                    web.goBack()
+                } else {
+                    confirmExit()
+                }
+            }
         } catch (e: Exception) {
+            if (web.canGoBack()) web.goBack() else confirmExit()
         }
-        if (web.canGoBack()) {
-            web.goBack()
-            return
-        }
+    }
+
+    private fun confirmExit() {
         val now = System.currentTimeMillis()
         if (now - lastBackAt < 2000L) {
-            super.onBackPressed()
+            finish()
             return
         }
         lastBackAt = now

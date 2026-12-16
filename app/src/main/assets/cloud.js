@@ -506,6 +506,9 @@
   var origGo = window.go;
   window.go = function (p) {
     if (p === 'team') {
+      var prevPage = page;
+      page = 'team';
+      if (prevPage !== 'team' && typeof lcPushPage === 'function') lcPushPage(prevPage, 'team');
       document.querySelectorAll('[data-page]').forEach(function (b) {
         b.classList.toggle('active', b.dataset.page === 'team');
       });
