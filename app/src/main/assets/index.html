@@ -1514,6 +1514,8 @@ function setDp(v){if(v===''){delete SET.dp;}else{SET.dp=Number(v);}saveSet();ren
 /* ---------------- 配药表 ---------------- */
 var customReagents=(function(){try{var a=JSON.parse(localStorage.getItem('lc_reagents')||'[]');return Array.isArray(a)?a.filter(function(r){return r&&typeof r==='object'&&r.name&&r.prep;}).map(function(r){return {id:String(r.id||('rc_'+Date.now())),cat:String(r.cat||'其他'),name:String(r.name),spec:String(r.spec||''),prep:String(r.prep),custom:true,source:r.source==='cloud'?'cloud':'local',updater:String(r.updater||''),subStatus:String(r.subStatus||''),subId:String(r.subId||''),subNote:String(r.subNote||'')};}):[];}catch(e){return[];}})();
 function saveReagents(){try{localStorage.setItem('lc_reagents',JSON.stringify(customReagents));return true;}catch(e){alert('保存失败：'+e.message);return false;}}
+var cloudHiddenReagents=(function(){try{var a=JSON.parse(localStorage.getItem('lc_reagents_hidden')||'[]');return Array.isArray(a)?a.map(String):[];}catch(e){return[];}})();
+function saveHiddenReagents(){try{localStorage.setItem('lc_reagents_hidden',JSON.stringify(cloudHiddenReagents));}catch(e){}}
 var adminReagentSubs=(function(){try{var a=JSON.parse(localStorage.getItem('lc_reagent_admin_subs')||'[]');return Array.isArray(a)?a:[];}catch(e){return[];}})();
 function lcApplyAdminSubmissions(list){
   if(!Array.isArray(list))return false;
@@ -1542,7 +1544,8 @@ function lcApplyMySubmissions(list){
   return changed;
 }
 var reagentQuery='',reagentCat='全部',reagentOpen={};
-function allReagents(){return (typeof REAGENTS!=='undefined'&&Array.isArray(REAGENTS)?REAGENTS:[]).concat(customReagents);}
+function builtinReagents(){return (typeof REAGENTS!=='undefined'&&Array.isArray(REAGENTS)?REAGENTS:[]).filter(function(r){return cloudHiddenReagents.indexOf(String(r.id))<0;});}
+function allReagents(){return builtinReagents().concat(customReagents);}
 function isCloudReagentAdmin(){try{return !!(window.LC&&LC.cloud&&LC.cloud.isAdmin&&LC.cloud.isAdmin());}catch(e){return false;}}
 function reagentCats(){var a=[];allReagents().forEach(function(r){if(a.indexOf(r.cat)<0)a.push(r.cat);});return a;}
 function setReagentCat(c){reagentCat=c;reagentOpen={};render();}
@@ -1564,7 +1567,7 @@ function reagentCard(r){
   if(preview.length>56)preview=preview.slice(0,56)+'…';
   var isCloud=r.source==='cloud';
   var admin=isCloudReagentAdmin();
-  var canEdit=r.custom&&(!isCloud||admin);
+  var canEdit=admin||(r.custom&&!isCloud);
   var tag=isCloud?'<span class="rtag cloud">云端</span>':(r.custom?(r.subStatus==='pending'?'<span class="rtag pending">审核中</span>':(r.subStatus==='rejected'?'<span class="rtag rejected">已退回</span>':'<span class="rtag">自定义</span>')):'');
   var btns='';
   if(canEdit){
@@ -1631,7 +1634,7 @@ function reagentsPage(){
   cats=cats.concat(reagentCats().filter(function(c){return cats.indexOf(c)<0;}));
   var total=allReagents().length;
   var syncTs=Number(localStorage.getItem('lc_reagents_sync')||0);
-  var tip=admin?'管理员新增直接进云端；同事提交的配方在「待审核」里同意后入库。'
+  var tip=admin?'管理员可直接修改、删除任意配方（含内置），改动同步到云端；同事提交的配方在「待审核」里同意后入库。'
    :(syncTs?'上次云端更新：'+new Date(syncTs).toLocaleString():'自己添加的药剂可以点「提交审核」发给管理员，同意后进入云端库存，大家都能更新到。');
   // 进入页面自动从云端拉一次（不打扰，失败保持本地内容）
   if(Date.now()-(window._reagentAutoSyncAt||0)>30000){
@@ -1646,9 +1649,10 @@ function reagentsPage(){
   setTimeout(function(){try{var box=document.querySelector('.rcats');var act=box&&box.querySelector('.tab.active');if(box&&act)box.scrollLeft=Math.max(0,act.offsetLeft-box.clientWidth/2+act.clientWidth/2);}catch(e){}},0);
   return html;
 }
-function lcApplyCloudReagents(list,updatedAt){
+function lcApplyCloudReagents(list,updatedAt,hidden){
   if(!Array.isArray(list))return false;
-  var before=JSON.stringify(customReagents);
+  var before=JSON.stringify(customReagents)+'|'+JSON.stringify(cloudHiddenReagents);
+  if(Array.isArray(hidden)){cloudHiddenReagents=hidden.map(String);saveHiddenReagents();}
   var cloud=list.filter(function(r){return r&&typeof r==='object'&&r.name&&r.prep;}).map(function(r){
     return {id:String(r.id||('cr_'+Date.now())),cat:String(r.cat||'其他'),name:String(r.name),spec:String(r.spec||''),prep:String(r.prep),custom:true,source:'cloud',updater:String(r.updater||''),updated_at:Number(r.updated_at||0)};
   });
@@ -1660,14 +1664,14 @@ function lcApplyCloudReagents(list,updatedAt){
     return true;
   });
   customReagents=localOnly.concat(cloud);
-  var changed=before!==JSON.stringify(customReagents);
+  var changed=before!==(JSON.stringify(customReagents)+'|'+JSON.stringify(cloudHiddenReagents));
   try{localStorage.setItem('lc_reagents_sync',String(Date.now()));}catch(e){}
-  if(changed)saveReagents();
+  if(before!==JSON.stringify(customReagents)+'|'+JSON.stringify(cloudHiddenReagents))saveReagents();
   if(page==='reagents')render();
   return changed;
 }
 function openReagent(){openModal('新增药剂配方',reagentForm(null));}
-function editReagent(id){var r=customReagents.filter(function(x){return x.id===id;})[0];if(!r)return;openModal('编辑药剂配方',reagentForm(r));}
+function editReagent(id){var r=allReagents().filter(function(x){return x.id===id;})[0];if(!r)return;if(!r.custom&&!isCloudReagentAdmin())return;openModal('编辑药剂配方',reagentForm(r));}
 function reagentForm(r){
   r=r||{id:'',name:'',spec:'',cat:'',prep:''};
   var cats=reagentCats().map(function(c){return '<option value="'+esc(c)+'">';}).join('');
@@ -1708,14 +1712,17 @@ function saveReagent(e,id){
   if(!name){alert('请填写药剂名称');return;}
   if(!prep){alert('请填写配制方法');return;}
   var editing=id?customReagents.filter(function(x){return x.id===id;})[0]:null;
+  var editingBuiltin=!!id&&!editing&&builtinReagents().some(function(x){return x.id===id;});
   var editingCloud=!!editing&&editing.source==='cloud';
-  // 管理员新增药剂或修改云端药剂：直接保存到云端，大家点「云端更新」即可拉到
-  if((!id||editingCloud)&&isCloudReagentAdmin()){
+  // 管理员新增药剂或修改任意配方（含内置）：直接保存到云端，大家点「云端更新」即可拉到
+  if((!id||editingCloud||editingBuiltin)&&isCloudReagentAdmin()){
+    if(editingBuiltin&&!confirm('这是内置配方，修改后会以你的版本为准同步到云端，其他人更新后看到修改后的内容。继续吗？'))return;
     if(!window.LC||!LC.cloud||!LC.cloud.saveCloudReagent){alert('当前离线，无法保存到云端');return;}
     lcTip('正在保存到云端…');
-    LC.cloud.saveCloudReagent({id:id||'',cat:cat,name:name,spec:spec,prep:prep}).then(function(res){
+    LC.cloud.saveCloudReagent({id:editingBuiltin?'':(id||''),cat:cat,name:name,spec:spec,prep:prep},editingBuiltin?id:'').then(function(res){
       var it=res&&res.reagent;if(!it)throw new Error('服务器没有返回保存结果');
       var cloudItem={id:String(it.id),cat:String(it.cat||cat),name:String(it.name||name),spec:String(it.spec||spec),prep:String(it.prep||prep),custom:true,source:'cloud',updater:String(it.updater||'')};
+      if(editingBuiltin){if(cloudHiddenReagents.indexOf(id)<0)cloudHiddenReagents.push(id);saveHiddenReagents();}
       var idx=customReagents.findIndex(function(x){return x.id===id||x.id===cloudItem.id;});
       if(idx>=0)customReagents[idx]=cloudItem;else customReagents.push(cloudItem);
       saveReagents();closeModal();
@@ -1744,7 +1751,21 @@ function saveReagent(e,id){
   lcTip('已保存到本机');
 }
 function deleteReagent(id){
-  var r=customReagents.filter(function(x){return x.id===id;})[0];if(!r)return;
+  var localR=customReagents.filter(function(x){return x.id===id;})[0];
+  var builtinR=!localR?builtinReagents().filter(function(x){return x.id===id;})[0]:null;
+  if(builtinR){
+    if(!isCloudReagentAdmin()){alert('这是云端药剂，只有管理员可以删除');return;}
+    if(!confirm('确定从云端删除「'+builtinR.name+'」？删除后所有人更新后都会消失。'))return;
+    if(!window.LC||!LC.cloud||!LC.cloud.deleteCloudReagent){alert('当前离线，无法删除云端配方');return;}
+    lcTip('正在从云端删除…');
+    LC.cloud.deleteCloudReagent('',id).then(function(){
+      if(cloudHiddenReagents.indexOf(id)<0)cloudHiddenReagents.push(id);saveHiddenReagents();
+      closeModal();if(page==='reagents')render();
+      lcTip('已从云端删除');
+    }).catch(function(err){alert('从云端删除失败：'+err.message);});
+    return;
+  }
+  var r=localR;if(!r)return;
   if(r.source==='cloud'){
     if(!isCloudReagentAdmin()){alert('这是云端药剂，只有管理员可以删除');return;}
     if(!confirm('确定从云端删除这个药剂配方？删除后其他人更新也会消失。'))return;

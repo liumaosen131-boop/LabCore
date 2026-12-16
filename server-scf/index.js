@@ -94,7 +94,7 @@ const authLimiter = makeLimiter(30, 60e3);      // 每 IP 每分钟登录 + 注�
 const registerLimiter = makeLimiter(8, 600e3);  // 每 IP 10 分钟最多注册 8 个账号
 const reportLimiter = makeLimiter(120, 60e3);   // 每 IP 每分钟上报
 
-const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], reagents: [], reagentsUpdatedAt: 0, reagentSubs: [], messages: [], tokens: Object.create(null) });
+const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], reagents: [], reagentHidden: [], reagentsUpdatedAt: 0, reagentSubs: [], messages: [], tokens: Object.create(null) });
 
 // 从 COS 读出来的 JSON 一律过一遍：只留认识的字段结构，令牌表只留合法 64 位十六进制键
 function normalizeDb(raw) {
@@ -105,6 +105,7 @@ function normalizeDb(raw) {
   if (Array.isArray(raw.formulas)) db.formulas = raw.formulas.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.library)) db.library = raw.library.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.reagents)) db.reagents = raw.reagents.filter((x) => x && typeof x === 'object');
+  db.reagentHidden = Array.isArray(raw.reagentHidden) ? [...new Set(raw.reagentHidden.filter((x) => typeof x === 'string' && x).map((x) => x.slice(0, 80)))] : [];
   db.reagentsUpdatedAt = Number(raw.reagentsUpdatedAt) || 0;
   if (Array.isArray(raw.reagentSubs)) db.reagentSubs = raw.reagentSubs.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.messages)) db.messages = raw.messages.filter((x) => x && typeof x === 'object');
@@ -533,7 +534,8 @@ function pickReagent(r) {
 
 function handleReagentsGet(db) {
   const list = (db.reagents || []).filter((r) => r && r.name && r.prep);
-  return [200, { reagents: list, count: list.length, updatedAt: Number(db.reagentsUpdatedAt) || 0 }];
+  const hidden = Array.isArray(db.reagentHidden) ? db.reagentHidden : [];
+  return [200, { reagents: list, count: list.length, hidden, updatedAt: Number(db.reagentsUpdatedAt) || 0 }];
 }
 
 function handleReagentSave(db, body, user) {
@@ -545,21 +547,33 @@ function handleReagentSave(db, body, user) {
   if (!next.prep) return [400, { error: '配制方法不能为空' }];
   next.cat = next.cat || '其他';
   if (!next.id) next.id = 'cr_' + Date.now() + '_' + crypto.randomBytes(3).toString('hex');
+  const baseId = str(body && body.baseId, 80);
   const idx = db.reagents.findIndex((x) => x && x.id === next.id);
   if (idx >= 0) db.reagents[idx] = { ...db.reagents[idx], ...next };
   else db.reagents.push(next);
+  if (baseId) {
+    if (!Array.isArray(db.reagentHidden)) db.reagentHidden = [];
+    if (!db.reagentHidden.includes(baseId)) db.reagentHidden.push(baseId);
+  }
   db.reagentsUpdatedAt = Date.now();
-  return [200, { ok: true, reagent: next, updatedAt: db.reagentsUpdatedAt }, true];
+  return [200, { ok: true, reagent: next, hidden: db.reagentHidden || [], updatedAt: db.reagentsUpdatedAt }, true];
 }
 
 function handleReagentDelete(db, body, user) {
   if (user.role !== 'admin') return [403, { error: '只有管理员能维护云端配药表' }];
   if (!Array.isArray(db.reagents)) db.reagents = [];
   const id = str(body && body.id, 64);
+  const baseId = str(body && body.baseId, 80);
   const before = db.reagents.length;
-  db.reagents = db.reagents.filter((x) => x && x.id !== id);
-  if (db.reagents.length !== before) db.reagentsUpdatedAt = Date.now();
-  return [200, { ok: true, removed: before - db.reagents.length, updatedAt: Number(db.reagentsUpdatedAt) || 0 }, before !== db.reagents.length];
+  if (id) db.reagents = db.reagents.filter((x) => x && x.id !== id);
+  let hidChanged = false;
+  if (baseId) {
+    if (!Array.isArray(db.reagentHidden)) db.reagentHidden = [];
+    if (!db.reagentHidden.includes(baseId)) { db.reagentHidden.push(baseId); hidChanged = true; }
+  }
+  const removed = before - db.reagents.length;
+  if (removed || hidChanged) db.reagentsUpdatedAt = Date.now();
+  return [200, { ok: true, removed: removed + (baseId ? 1 : 0), hidden: db.reagentHidden || [], updatedAt: Number(db.reagentsUpdatedAt) || 0 }, removed > 0 || hidChanged];
 }
 
 function publicSubmission(s) {

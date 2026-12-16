@@ -627,7 +627,7 @@
       .then(function (res) {
         var list = Array.isArray(res && res.reagents) ? res.reagents : [];
         if (typeof window.lcApplyCloudReagents === 'function') {
-          changed = !!window.lcApplyCloudReagents(list, res && res.updatedAt ? res.updatedAt : 0);
+          changed = !!window.lcApplyCloudReagents(list, res && res.updatedAt ? res.updatedAt : 0, Array.isArray(res && res.hidden) ? res.hidden : []);
         }
         // 管理员顺便拉取待审核提交；普通成员拉自己提交的审核进度
         var extra;
@@ -667,16 +667,16 @@
     return apiRetry('/api/reagents/review', { method: 'POST', body: { id: id, action: action, note: note || '' } }, 1);
   }
 
-  function saveCloudReagent(item) {
+  function saveCloudReagent(item, baseId) {
     if (!apiBase()) return Promise.reject(new Error('当前是离线模式，没有配置团队服务器'));
     if (!state.token) return Promise.reject(new Error('请先登录管理员账号'));
-    return apiRetry('/api/reagents/save', { method: 'POST', body: { reagent: item } }, 1);
+    return apiRetry('/api/reagents/save', { method: 'POST', body: { reagent: item, baseId: baseId || '' } }, 1);
   }
 
-  function deleteCloudReagent(id) {
+  function deleteCloudReagent(id, baseId) {
     if (!apiBase()) return Promise.reject(new Error('当前是离线模式，没有配置团队服务器'));
     if (!state.token) return Promise.reject(new Error('请先登录管理员账号'));
-    return apiRetry('/api/reagents/delete', { method: 'POST', body: { id: id } }, 1);
+    return apiRetry('/api/reagents/delete', { method: 'POST', body: { id: id || '', baseId: baseId || '' } }, 1);
   }
 
   /* ---------------- 对外接口 ---------------- */
