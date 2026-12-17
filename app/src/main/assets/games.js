@@ -244,12 +244,12 @@
   }
 
   function hubHtml() {
-    var h = head('小游戏', '化验室工作台里的小放松：熊猫爬竹子、消灭星星、俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
+    var h = head('小游戏', '化验室工作台里的小放松：LayaAir 引擎精制的熊猫爬竹子、消灭星星，还有俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
     h += '<div class="g-hub">' + checkinCardHtml();
     h += '<div class="g-section-head"><h3>选一个开玩</h3><span class="muted">全部离线可玩 · 不耗流量</span></div>';
     h += '<div class="g-cards">' +
-      gameCardHtml('panda', '沿竹林往上爬，左右躲开虫子，越爬越快，没有尽头。', '无限挑战', '#4caf6d') +
-      gameCardHtml('popstar', '点掉相邻同色星星，达标过关，一关接一关无限继续。', '无限关卡', '#f0a63a') +
+      gameCardHtml('panda', '竹竿间来回跳跃躲虫子，吃竹笋加分，越爬越快没有终点。', '引擎精制', '#4caf6d') +
+      gameCardHtml('popstar', '经典消灭星星，攒大组冲高分，无限关卡一关比一关难。', '引擎精制', '#f0a63a') +
       gameCardHtml('tetris', '经典俄罗斯方块，消行升级，还有炸弹道具。', '经典耐玩', '#6f7df0') +
       gameCardHtml('game2048', '滑动合并相同数字，冲向 2048 和更高分。', '热门益智', '#e07a56') +
       gameCardHtml('snake', '吃果子变长，越吃越快，别撞墙也别咬到自己。', '经典街机', '#2fa9a0') +
@@ -257,8 +257,24 @@
     return h;
   }
 
+  function premiumShellHtml(key) {
+    var cfg = GAMES[key];
+    return '<div class="g-page g-page-premium g-page-' + key + '">' +
+      '<div class="g-laya-host" id="gLayaHost"></div>' +
+      '<div class="g-ptop">' +
+        '<button class="g-pbtn" id="gBackBtn" onclick="LCGame.exitGame()" aria-label="返回大厅">‹ 大厅</button>' +
+        '<div class="g-ptitle"><b>' + GAME_ICONS[key] + ' ' + cfg.title + '</b><small id="gPsub"></small></div>' +
+        '<div class="g-phud"><span class="g-pscore">得分 <b id="gScore">0</b></span>' +
+        '<button class="g-pbtn" id="gPauseBtn" title="暂停">⏸</button>' +
+        '<button class="g-pbtn" id="gSoundBtn" title="音效">' + (state.sound ? '🔊' : '🔇') + '</button></div>' +
+      '</div>' +
+      '<div class="g-pbottom"><div class="g-props" id="gProps"></div><div class="g-controls" id="gControls"></div></div>' +
+      '<div class="g-overlay" id="gOverlay"></div>' +
+      '</div>';
+  }
   function shellHtml(key) {
     var cfg = GAMES[key];
+    if (cfg.premium) return premiumShellHtml(key);
     return '<div class="g-page g-page-' + key + '">' +
       '<div class="g-topbar"><button class="btn small g-backbtn" onclick="LCGame.exitGame()">‹ 大厅</button>' +
       '<div class="g-tbox"><div class="g-title">' + GAME_ICONS[key] + ' ' + cfg.title + '</div><div class="g-sub" id="gStat"></div></div>' +
@@ -1667,7 +1683,9 @@
     }
   };
 
-  var GAMES = { panda: pandaClimb, popstar: popStar, tetris: tetrisGame, game2048: game2048, snake: snakeGame };
+  var enginePanda = { title: '熊猫爬竹子', premium: true, props: ['shield'], create: function (host) { return window.LCEngineGames ? window.LCEngineGames.mount('panda', host) : { destroy: function () {} }; } };
+  var enginePop = { title: '消灭星星', premium: true, props: ['hammer', 'shuffle', 'bomb'], create: function (host) { return window.LCEngineGames ? window.LCEngineGames.mount('popstar', host) : { destroy: function () {} }; } };
+  var GAMES = { panda: enginePanda, popstar: enginePop, tetris: tetrisGame, game2048: game2048, snake: snakeGame };
 
   /* ---------- 引擎调度与生命周期 ---------- */
   var view = 'hub', activeKey = '', engine = null;
@@ -1680,8 +1698,10 @@
     try { document.body.classList.toggle('g-playing', !!on); } catch (e) {}
   }
   function fitStage() {
+    var _cfg = GAMES[view];
+    if (_cfg && _cfg.premium) return;
     var st = document.querySelector('.g-stage');
-    if (!st || !GAMES[view]) return;
+    if (!st || !_cfg) return;
     var dims = GAMES[view].dims || [360, 360];
     var wrap = st.parentElement;
     var maxH = Math.max(240, window.innerHeight - 200);
@@ -1698,14 +1718,16 @@
   }
   function afterRender() {
     if (view === 'hub') { setPlayingClass(false); destroyEngine(); return; }
-    var canvas = document.getElementById('gCanvas');
-    if (!canvas || !GAMES[view]) return;
+    var cfg = GAMES[view];
+    if (!cfg) return;
+    var canvas = document.getElementById(cfg.premium ? 'gLayaHost' : 'gCanvas');
+    if (!canvas) return;
     destroyEngine();
     activeKey = view;
     setPlayingClass(true);
-    fitStage();
+    if (!cfg.premium) fitStage();
     try {
-      engine = GAMES[view].create(canvas);
+      engine = cfg.create(canvas);
       renderPropBar(view);
     } catch (err) {
       showOverlay('<div class="g-ovcard"><h3>游戏加载失败</h3><p>' + escH(err && err.message || '未知错误') + '</p><button class="btn primary" id="gStartBtn">返回大厅</button></div>');
@@ -1717,6 +1739,7 @@
     if (sb) sb.onclick = function () {
       state.sound = !state.sound; saveState();
       sb.textContent = state.sound ? '🔊' : '🔇';
+      try { if (engine && engine.setSound) engine.setSound(state.sound); } catch (e) {}
       toast(state.sound ? '音效已开启' : '音效已关闭');
     };
     updatePauseBtn();
@@ -1810,7 +1833,9 @@
     pageHtml: pageHtml, afterRender: afterRender, onHide: onHide, enterHub: enterHub, openHub: openHub,
     start: start, exitGame: exitGame, togglePause: togglePause, resume: resume, updatePauseBtn: updatePauseBtn,
     checkin: doCheckin, buyProp: buyProp, useProp: useProp, setLbTab: setLbTab, handleBack: handleBack,
-    _consumeProp: consumeProp, _state: function () { return state; }, _view: function () { return view; }
+    _consumeProp: consumeProp, _state: function () { return state; }, _view: function () { return view; },
+    _toast: toast, _addScore: addScore, _setPropActive: setPropActive, _clearPropActive: clearPropActive,
+    _engine: function () { return engine; }, _best: bestScore
   };
 
   /* ---------- 样式 ---------- */

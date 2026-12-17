@@ -1,6 +1,6 @@
 /* LabCore 离线缓存：让网页版在断网时也能打开，联网时优先拿最新页面 */
-const CACHE = 'labcore-v4';
-const ASSETS = ['./', './index.html', './reagents.js', './games.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
+const CACHE = 'labcore-v5';
+const ASSETS = ['./', './index.html', './reagents.js', './games.js', './game-kit.js', './laya-games.js', './engine/laya.core.js', './engine/laya.webgl_2D.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
