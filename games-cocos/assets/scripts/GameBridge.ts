@@ -28,16 +28,16 @@ export class GameBridge {
   init(kind: string): Promise<void> {
     this.kind = kind;
     return new Promise((resolve) => {
-      const done = () => {
-        if (this.resolved) return;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
         this.resolved = true;
-        this.initCbs.forEach((f) => { try { f(); } catch (e) {} });
-        this.initCbs.length = 0;
         resolve();
       };
-      this.initCbs.push(done);
+      this.initCbs.push(finish);
       this.post({ t: 'hello', game: kind });
-      setTimeout(done, 1500);
+      setTimeout(finish, 1500);
     });
   }
 

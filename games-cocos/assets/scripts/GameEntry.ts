@@ -49,6 +49,7 @@ export class GameEntry extends Component {
         addToStage(root);
         const impl: any = kind === 'panda' ? new PandaGame(root) : new PopStarGame(root);
         this.impl = impl;
+        (window as any).__cocosGame = impl;
         bridge.game = {
           pause: function () { impl.pause(); },
           resume: function () { impl.resume(); },
@@ -80,6 +81,7 @@ export class GameEntry extends Component {
       this.impl = null;
     }
     bridge.game = null;
+    try { (window as any).__cocosGame = null; } catch (e0) {}
     try { destroyStage(); } catch (e) {}
   }
 }
