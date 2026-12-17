@@ -28,13 +28,15 @@ const MIN_GROUP = 3;            // 同色相连 ≥3 可消除（可调）
 const STORE_KEY = 'lc_escape_v1';
 const MAX_ACTIVE_STONES = 56;   // 同屏动态刚体上限，其余排队/进对象池复用
 const MAX_SPAWN_RATE = 16;      // 每秒最多从顶部放出的石头数
+/** Cocos 2D 物理换算：1 物理单位 = 32 像素；RigidBody2D.linearVelocity 为物理单位（米/秒） */
+const PHYSICS_PTM = 32;
 
 // 关卡配置：目标石头数 / 额外多放的石头（保证目标一定能达成）/ 倒计时(秒) / 开局预挖空洞 / 名称
 const LEVELS = [
-  { target: 60,  bonus: 10, time: 80,  holes: 0,  name: '石室初醒' },
-  { target: 90,  bonus: 12, time: 95,  holes: 8,  name: '机关长廊' },
-  { target: 120, bonus: 14, time: 110, holes: 14, name: '尖刺史室' },
-  { target: 150, bonus: 16, time: 125, holes: 20, name: '王座密室' },
+  { target: 60,  bonus: 10, time: 100, holes: 0,  name: '石室初醒' },
+  { target: 90,  bonus: 12, time: 120, holes: 8,  name: '机关长廊' },
+  { target: 120, bonus: 14, time: 140, holes: 14, name: '尖刺史室' },
+  { target: 150, bonus: 16, time: 160, holes: 20, name: '王座密室' },
 ];
 
 interface Stone {
@@ -93,6 +95,8 @@ export class EscapeGame {
   reserve = 0;             // 尚未放出到世界的石头数
   spawnQueue = 0;          // 已预约、等待从顶部放出的石头数
   spawnAcc = 0;
+  initialBatch = 38;       // 开局先放进储石槽的石头数
+  spawnPerTile = 0.75;     // 每消除一格方块平均放行的石头数（按可消除格子数分摊剩余预备石头）
   createdCount = 0;        // 已创建的石头刚体节点总数（≤ MAX_ACTIVE_STONES）
   recorded = false;
   bombMode = false;
@@ -849,13 +853,17 @@ export class EscapeGame {
 
     this._buildPlayGraphics(root);
     this._buildBoardState(cfg);
+    // 按本关实际可消除格子数分摊剩余预备石头，保证 120/150 目标关也能把石头全部放出
+    const aliveStart = Math.max(1, this._aliveIdxs().length);
+    this.initialBatch = Math.min(this.totalStonesInLevel, this.geo.compact ? 30 : 38);
+    this.spawnPerTile = Math.max(0.75, (this.totalStonesInLevel - this.initialBatch) / aliveStart);
     this._buildTileColliders();
     this._buildPhysics();
     this._redrawBoard();
     this._buildHud(root);
     this._drawFx();
     // 开局先往储石槽里下一批石头（录屏里国王举盾后石头从顶部倾泻而下）
-    this._queueSpawn(Math.min(this.totalStonesInLevel, this.geo.compact ? 30 : 38));
+    this._queueSpawn(this.initialBatch);
     this._syncPhysics();
     this._refreshHud();
     this._postMeta();
@@ -1290,9 +1298,11 @@ export class EscapeGame {
         try {
           const b = st.body;
           const lv = b.linearVelocity;
-          const targetVx = strong ? 210 : (55 + Math.random() * 45);
-          if (!lv || lv.x < targetVx) {
-            b.linearVelocity = new Vec2(targetVx, lv ? lv.y : 0);
+          // 物理速度单位为米/秒：界面按像素/秒设计，需除以 32 换算
+          const curVxPx = lv ? lv.x * PHYSICS_PTM : 0;
+          const targetVxPx = strong ? 560 : (430 + Math.random() * 50);
+          if (curVxPx < targetVxPx) {
+            b.linearVelocity = new Vec2(targetVxPx / PHYSICS_PTM, lv ? lv.y : 0);
             if (b.wakeUp) b.wakeUp();
           }
         } catch (e) {}
@@ -1326,8 +1336,8 @@ export class EscapeGame {
       st.node.angle = Math.random() * 360;
       st.node.active = true;
       const b = st.body;
-      b.linearVelocity = new Vec2((Math.random() - 0.5) * 26, 0);
-      b.angularVelocity = (Math.random() - 0.5) * 70;
+      b.linearVelocity = new Vec2(((Math.random() - 0.5) * 26) / PHYSICS_PTM, 0);
+      b.angularVelocity = (Math.random() - 0.5) * 6;
       if (b.wakeUp) b.wakeUp();
     } catch (e) {}
     this.stones.push(st);
@@ -1545,7 +1555,7 @@ export class EscapeGame {
     this._addRing(this.W / 2, this.geo.shelfY + this.geo.shelfT / 2, this.geo.roomW * 0.34, '#ffd28a', 0.3);
     this.roomShakeT = Math.max(this.roomShakeT, 0.2);
     this.kingPulseT = Math.max(this.kingPulseT, 0.36);
-    this._queueSpawn(Math.max(2, Math.round(cleared * 0.7)));
+    this._queueSpawn(Math.max(2, Math.round(cleared * this.spawnPerTile)));
     this._nudgeShelfStones(false);   // 机关震动：储石槽里的石头被震向右端豁口
     this._sPop(cleared);
     this._sStone();
@@ -1562,7 +1572,7 @@ export class EscapeGame {
           const p = this._cellCenter(idx);
           this.tileFx.push({ x: p.x, y: p.y, size: cell, color: '#c9d4e6', t: 0, dur: 0.3 });
         }
-        this._queueSpawn(left.length);
+        this._queueSpawn(Math.max(2, Math.round(left.length * this.spawnPerTile)));
         this._toast('收尾方块已清理');
       } else if (left.length >= MIN_GROUP) {
         this._shuffleRemaining();
@@ -1846,8 +1856,12 @@ export class EscapeGame {
         const b = st.body;
         const lv = b.linearVelocity;
         if (lv) {
-          const sp = Math.sqrt(lv.x * lv.x + lv.y * lv.y);
-          if (sp > 1500) b.linearVelocity = new Vec2(lv.x / sp * 1500, lv.y / sp * 1500);
+          // 换算成像素/秒再限速，避免高速穿墙/穿木板
+          const spPx = Math.sqrt(lv.x * lv.x + lv.y * lv.y) * PHYSICS_PTM;
+          if (spPx > 1500) {
+            const k = 1500 / spPx;
+            b.linearVelocity = new Vec2(lv.x * k, lv.y * k);
+          }
         }
       } catch (e) {}
       const pos = st.node.position;
@@ -2106,6 +2120,8 @@ export class EscapeGame {
           if (this.state === 'playing' && this.destroyedCount < this.target) {
             const anyTile = this.grid.some((v) => v >= 0);
             if (!anyTile) {
+              // 棋盘清空后把剩余的预备石头全部放行，保证目标数量一定可以达成
+              if (this.reserve > 0) this._queueSpawn(this.reserve);
               this._nudgeShelfStones(true);
               this.roomShakeT = Math.max(this.roomShakeT, 0.08);
               if (this.stones.length === 0 && this.spawnQueue === 0 && this.reserve === 0) {
