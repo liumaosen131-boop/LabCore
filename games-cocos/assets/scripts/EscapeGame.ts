@@ -899,12 +899,12 @@ export class EscapeGame {
     const chamberTop = shelfY + shelfT;
     const chamberH = Math.max(30, floorY - chamberTop);
     const hazardW = Math.round(Math.min(innerW * 0.15, Math.max(30, W * 0.10)));
-    const stoneR = Math.max(5, Math.min(6.8, W * 0.0162));
+    const stoneR = Math.max(5.4, Math.min(8.2, W * 0.0205));
     const shieldH = Math.max(34, Math.min(66, chamberH * 0.74));
-    const shieldW = Math.max(10, Math.min(13, W * 0.03));
+    const shieldW = Math.max(14, Math.min(22, W * 0.048));
     const shieldX = shelfRight + 2;
     const shieldCY = floorY - shieldH / 2 + 2;
-    const kingX = shelfRight - Math.max(30, shieldW * 2.8);
+    const kingX = shieldX - shieldW / 2 - 21;   // 国王紧贴盾牌左侧，像举盾站在木板右端
     const tileSize = cell - Math.max(2, gap * 0.5);
 
     this.geo = {
@@ -1167,6 +1167,11 @@ export class EscapeGame {
     });
     this.shieldBody = shield;
 
+    // 国王身体传感器（弹到国王身上的石头同样销毁计数，避免石头从国王身上穿过）
+    this._addStaticBox(geo.kingX, geo.floorY - 44, 46, 88, {
+      name: 'kingSensor', sensor: true, contact: true, onContact: this._onHazardContact
+    });
+
     // 棋盘底部出口传感器（石头从棋盘底部掉出即计数；做厚一点防止高速穿透）
     const bt = this._addStaticBox(this.W / 2, bottomY + 20, this.W - 4, 48, {
       name: 'bottomSensor', sensor: true, contact: true, onContact: this._onHazardContact
@@ -1271,6 +1276,28 @@ export class EscapeGame {
     g.lineWidth = Math.max(0.9, r * 0.13); g.strokeColor = this._col('#e08a3c', 0.95);
     g.moveTo(r * 0.08, r * 0.62); g.lineTo(r * 0.26, r * 0.14); g.lineTo(r * 0.04, -r * 0.16); g.lineTo(r * 0.22, -r * 0.52); g.stroke();
     if (seed % 2 === 0) { g.moveTo(-r * 0.52, -r * 0.12); g.lineTo(-r * 0.22, -r * 0.34); g.stroke(); }
+  }
+
+  /** 机关震动：给储石槽里的石头一个向右的推力，让它们往木板右端的溜槽滚动（消除方块 / 棋盘清空时调用） */
+  private _nudgeShelfStones(strong: boolean): void {
+    const geo = this.geo;
+    for (let i = 0; i < this.stones.length; i++) {
+      const st = this.stones[i];
+      if (!st || !st.inWorld || st.pendingKill) continue;
+      const pos = st.node.position;
+      const sy = -pos.y;
+      if (pos.x < geo.shelfRight - 2 && sy < geo.shelfY + 6 && sy > geo.roomTop - 2) {
+        try {
+          const b = st.body;
+          const lv = b.linearVelocity;
+          const targetVx = strong ? 210 : (55 + Math.random() * 45);
+          if (!lv || lv.x < targetVx) {
+            b.linearVelocity = new Vec2(targetVx, lv ? lv.y : 0);
+            if (b.wakeUp) b.wakeUp();
+          }
+        } catch (e) {}
+      }
+    }
   }
 
   private _queueSpawn(n: number): void {
@@ -1519,6 +1546,7 @@ export class EscapeGame {
     this.roomShakeT = Math.max(this.roomShakeT, 0.2);
     this.kingPulseT = Math.max(this.kingPulseT, 0.36);
     this._queueSpawn(Math.max(2, Math.round(cleared * 0.7)));
+    this._nudgeShelfStones(false);   // 机关震动：储石槽里的石头被震向右端豁口
     this._sPop(cleared);
     this._sStone();
 
@@ -2074,11 +2102,15 @@ export class EscapeGame {
         } else {
           this._updateSpawn(dt);
           this._updateStones(dt);
-          // 兜底失败：方块全清完、石头也都用完（含预备/排队）还没达标
+          // 兜底：棋盘已经清空但还有石头卡在储石槽里 —— 机关持续振动把石头推入溜槽，避免卡关
           if (this.state === 'playing' && this.destroyedCount < this.target) {
             const anyTile = this.grid.some((v) => v >= 0);
-            if (!anyTile && this.stones.length === 0 && this.spawnQueue === 0 && this.reserve === 0) {
-              this._fail('石头用完了，还差 ' + (this.target - this.destroyedCount) + ' 块');
+            if (!anyTile) {
+              this._nudgeShelfStones(true);
+              this.roomShakeT = Math.max(this.roomShakeT, 0.08);
+              if (this.stones.length === 0 && this.spawnQueue === 0 && this.reserve === 0) {
+                this._fail('石头用完了，还差 ' + (this.target - this.destroyedCount) + ' 块');
+              }
             }
           }
         }
