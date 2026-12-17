@@ -226,7 +226,7 @@ export class PandaGame {
     this.timeText.pos(W - 56, this.hudY - 1);
     this.hudLayer.addChild(this.timeText);
 
-    this.hintText = mkText('按住 ▼ 下滑只撞同侧虫子 +5 · ◀ ▶ 跳跃换竿换边 · 金太阳 +25 秒', 13, '#fffbe0', true);
+    this.hintText = mkText('按住 ▼ 下滑只撞同侧虫 +5 · ◀▶ 跳竿换边 · 金太阳 +25 秒', 13, '#fffbe0', true);
     this.hintText.align = 'center'; this.hintText.width = W - 20;
     this.hintText.stroke = 3; this.hintText.strokeColor = 'rgba(18,38,12,.9)';
     this.hintText.pos(10, this.topY + this.pandaH * 0.5 + 10);
