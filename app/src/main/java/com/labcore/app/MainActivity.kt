@@ -68,9 +68,10 @@ class MainActivity : Activity() {
 
             // 页面本身是从 assets 里用 file:// 加载的，Android WebView 默认不允许
             // file:// 页面发起跨域请求（fetch 会被直接拦掉，表现为“连不上服务器”）。
-            // 云同步要访问 https 的服务器，只放开跨域请求这一项，不放开读本地文件。
+            // 云同步要访问 https 的服务器；小游戏迁到 Cocos Creator 后运行在 assets/cocos 的 iframe 里，
+            // 引擎启动时要用 XHR 读取同目录的 settings.json / bundle 脚本，所以这两项都要放开。
             @Suppress("DEPRECATION")
-            allowFileAccessFromFileURLs = false
+            allowFileAccessFromFileURLs = true
             @Suppress("DEPRECATION")
             allowUniversalAccessFromFileURLs = true
 
