@@ -155,6 +155,7 @@ export class EscapeGame {
   pressure = 0;            // 石头堆积压迫 0..1（1 = 国王被石头顶到尖刺上）
   pressureTime = 60;       // 无堆积时压迫从 0 走到 1 的基准秒数（动态难度控制）
   dangerOn = false;        // 是否处于危险区（红光警告）
+  progressT = 0;           // 距离上次“有进展”（消方块/掉石头）的秒数：越久压迫越快
   elapsed = 0;
   destroyedCount = 0;      // 本关已消除石头（核心目标计数）
   runStones = 0;           // 本次游玩（跨关累计）消除石头
@@ -1107,6 +1108,7 @@ export class EscapeGame {
     this.dangerOn = false;
     this.warningPulse = 0;
     this.elapsed = 0;
+    this.progressT = 0;
     this.destroyedCount = 0;
     this.totalStonesInLevel = cfg.totalStones;
     this.reserve = 0;
@@ -2325,6 +2327,7 @@ export class EscapeGame {
     this._addFloater(n >= 4 ? '开了个大口子 · 石子往下漏！' : '缺口打开 · 石子往下漏！', this.W / 2, geo.chamberTop + geo.chamberH * 0.42, '#ffd28a', 13);
     this._addRing(this.W / 2, geo.board.y + geo.board.size * 0.16, geo.roomW * 0.3, '#ffd28a', 0.28);
     this.kingPulseT = Math.max(this.kingPulseT, 0.36);
+    this.progressT = 0;      // 有消除进展 → 石子“停滞压迫”计时清零
     // 消除（含连锁/多格）减缓压迫
     const relief = 0.008 * n + (n >= 5 ? 0.02 : 0) + Math.max(0, this.chain - 1) * 0.01;
     this._relieve(relief, true);
@@ -2703,8 +2706,9 @@ export class EscapeGame {
     if (this.destroyed) return;
     this.destroyedCount++;
     this.runStones++;
+    this.progressT = 0;                 // 有石子漏出 → 停滞压迫计时清零
     // 大批石子漏出也能减缓压迫
-    this._relieve(0.003);
+    this._relieve(0.0035);
     // 碎裂粒子（石屑，受同屏粒子上限保护）
     if (this.particles.length < MAX_PARTICLES) {
       for (let k = 0; k < 8; k++) {
@@ -2970,17 +2974,11 @@ export class EscapeGame {
         this.elapsed += dt;
         // 倒计时（原版：延时道具 +15 秒，时间到判负）
         this.timeLeft = Math.max(0, this.timeLeft - dt);
-        // 石子堆积压迫：基准速度 + 拥堵加成（石子漏不下去、堆在石槽/竖井里 → 越挤越快把国王往尖刺顶）
-        let shaftStones = 0;
-        if (this.stones.length && geo) {
-          const top = geo.board.y;
-          for (let i = 0; i < this.stones.length; i++) {
-            const s = this.stones[i];
-            if (s && s.inWorld && -s.node.position.y < top) shaftStones++;
-          }
-        }
-        const cong = Math.max(0, Math.min(1, (shaftStones - 14) / 46));
-        this.pressure += (dt / Math.max(8, this.pressureTime)) * (1 + cong * 1.1);
+        // 石子堆积压迫（原版因果）：没进展时石头越积越多，把国王往左顶向尖刺；
+        // 基准速度由 pressureTime（动态难度）决定，卡住不消/不漏（>5 秒无进展）时额外加速
+        this.progressT += dt;
+        const stall = Math.max(0, Math.min(1, (this.progressT - 5) / 12));
+        this.pressure += (dt / Math.max(8, this.pressureTime)) * (1 + stall * 1.0);
         const sec = Math.max(0, Math.ceil(this.timeLeft));
         if (sec !== this._lastSecShown) {
           this._lastSecShown = sec;
@@ -2998,8 +2996,9 @@ export class EscapeGame {
           this._sfx(220, 0.22, 'sawtooth', 0.05);
         }
         if (this.pressure >= 1) {
-          // 国王被石头顶到尖刺上 → 立即判负
+          // 国王被石头顶到尖刺上 → 立即判负（先把国王摆到尖刺端再弹窗）
           this.pressure = 1;
+          this._updateKing(0);
           this._drawPressureUi();
           this._refreshHud();
           this._fail('石头越积越多，国王被顶到尖刺上了！');
