@@ -1,0 +1,321 @@
+/* 森的计算器 · 精品小游戏（Cocos Creator 3.8.6 引擎驱动：消灭星星 / 熊猫爬竹子）
+ * 父页面只负责外层 UI（顶栏、道具栏、暂停、音效、存档、返回键），
+ * 游戏本体运行在同目录 cocos/index.html 的 iframe 中，通过 postMessage（__lc:1 协议）互通。
+ */
+(function () {
+  'use strict';
+  var K = window.LCGameKit;
+
+  /* ---------- 页面样式（精品游戏全屏沉浸布局，与迁移前保持一致） ---------- */
+  (function injectCss() {
+    if (document.getElementById('lcCocosCss')) return;
+    var css = document.createElement('style');
+    css.id = 'lcCocosCss';
+    css.textContent = [
+      '.g-page-premium{position:fixed;inset:0;z-index:900;background:#070a1c;overflow:hidden;max-width:none!important;margin:0!important;display:block!important;padding:0!important;height:100%!important}',
+      '.g-laya-host{position:absolute;inset:0;overflow:hidden;background:#070a1c}',
+      '.g-laya-host iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:#070a1c;touch-action:none}',
+      '.g-ptop{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding:calc(6px + var(--sat, env(safe-area-inset-top, 0px))) 10px 14px;background:linear-gradient(180deg,rgba(4,7,22,.86),rgba(4,7,22,.45) 62%,rgba(4,7,22,0));pointer-events:none}',
+      '.g-ptop>*{pointer-events:auto}',
+      '.g-pbtn{flex:0 0 auto;height:34px;min-width:34px;padding:0 9px;border-radius:11px;border:1px solid rgba(255,255,255,.22);background:rgba(16,22,58,.62);color:#eef4ff;font:700 13px/1 inherit;display:inline-flex;align-items:center;justify-content:center;gap:2px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
+      '.g-pbtn:active{transform:scale(.95);background:rgba(40,52,110,.8)}',
+      '.g-ptitle{flex:1;min-width:0;line-height:1.15;padding-left:2px}',
+      '.g-ptitle b{display:block;font-size:14px;font-weight:800;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:.3px;text-shadow:0 1px 6px rgba(0,0,0,.45)}',
+      '.g-ptitle small{display:block;font-size:10px;color:rgba(215,228,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}',
+      '.g-phud{display:flex;align-items:center;gap:5px;flex:0 0 auto}',
+      '.g-pscore{font-size:11px;color:rgba(215,228,255,.86);white-space:nowrap;margin-right:2px}.g-pscore b{color:#ffe36e;font-size:16px;text-shadow:0 1px 6px rgba(0,0,0,.45)}',
+      '.g-pbottom{position:absolute;left:0;right:0;bottom:0;z-index:20;display:flex;flex-direction:column;gap:6px;padding:10px 12px calc(9px + var(--sab, env(safe-area-inset-bottom, 0px)));pointer-events:none;background:linear-gradient(0deg,rgba(4,7,22,.82),rgba(4,7,22,.34) 55%,rgba(4,7,22,0))}',
+      '.g-pbottom>*{pointer-events:auto}',
+      '.g-pbottom .g-props{min-height:0;gap:6px}',
+      '.g-pbottom .g-propbtn{background:rgba(16,22,58,.72);border-color:rgba(255,255,255,.2);color:#eaf1ff;padding:7px 10px;border-radius:11px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
+      '.g-pbottom .g-propbtn em{color:#ffe36e}.g-pbottom .g-propbtn small{color:rgba(200,214,244,.72)}',
+      '.g-pbottom .g-propbtn.active{border-color:#ffd75e;background:rgba(255,215,94,.2);box-shadow:0 0 0 2px rgba(255,215,94,.28)}',
+      '.g-pbottom .g-controls{display:grid;gap:10px;width:100%;max-width:440px;margin:0 auto}',
+      '.g-pbottom .g-controls.panda3{grid-template-columns:1fr 1.08fr 1fr}',
+      '.g-jumpbtn{height:54px;border-radius:16px;border:1px solid rgba(210,255,225,.38);background:linear-gradient(180deg,rgba(58,150,108,.92),rgba(26,96,78,.95));box-shadow:0 5px 0 rgba(8,42,38,.85),0 8px 18px rgba(0,0,0,.32);color:#fff;font:800 16px/1 inherit;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}',
+      '.g-jumpbtn.down{background:linear-gradient(180deg,#ff9b45,#e5483a);border-color:rgba(255,224,186,.55);box-shadow:0 5px 0 rgba(112,24,18,.9),0 8px 18px rgba(0,0,0,.32);font-size:15px}',
+      '.g-jumpbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(8,42,38,.85),0 4px 10px rgba(0,0,0,.3);filter:brightness(1.08)}',
+      '.g-jumpbtn.down:active{box-shadow:0 2px 0 rgba(112,24,18,.9),0 4px 10px rgba(0,0,0,.3)}',
+      '.g-overlay{z-index:40}',
+      '.g-ovpremium{background:linear-gradient(180deg,rgba(24,30,74,.97),rgba(10,14,44,.98));border:1px solid rgba(255,255,255,.18);color:#eef3ff;box-shadow:0 18px 48px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16);border-radius:22px;padding:18px 16px 16px;max-width:318px}',
+      '.g-ovpremium h3{margin:4px 0 4px;font-size:20px;color:#fff;letter-spacing:.5px}',
+      '.g-ovpremium .g-ovemoji{font-size:40px;line-height:1.1;filter:drop-shadow(0 4px 10px rgba(0,0,0,.4))}',
+      '.g-ovpremium p{margin:0 0 10px;font-size:12.5px;line-height:1.7;color:#c7d3f4}',
+      '.g-ovpremium .g-ovlead{color:#e6edff;font-size:13px}',
+      '.g-ovlist{text-align:left;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:13px;padding:9px 11px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px}',
+      '.g-ovlist div{font-size:11.5px;color:#d3def8;line-height:1.55;display:flex;gap:7px;align-items:flex-start}',
+      '.g-ovlist i{font-style:normal;flex:0 0 auto;font-size:13px}',
+      '.g-ovstat{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 10px}',
+      '.g-ovstat div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:11px;padding:7px 2px}',
+      '.g-ovstat b{display:block;font-size:17px;color:#ffe36e;line-height:1.2}.g-ovstat small{display:block;font-size:9.5px;color:#aebbe0;margin-top:2px}',
+      '.g-ovmedals{font-size:30px;letter-spacing:4px;line-height:1.2;margin:2px 0 2px}.g-ovmedals .off{opacity:.22;filter:grayscale(1)}',
+      '.g-ovpremium .g-bigbtn{width:100%;padding:12px;font-size:14px;border-radius:13px;margin-top:0}',
+      '.g-ovpremium .btn.primary{background:linear-gradient(135deg,#ffb53c,#ff7a3c);border:0;color:#301500;font-weight:800;box-shadow:0 6px 16px rgba(255,140,50,.35)}',
+      '.g-ovpremium .btn:not(.primary){background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#dfe8ff;font-weight:600}',
+      '.g-ovbtns{display:flex;flex-direction:column;gap:8px}',
+      '.g-ovpremium .g-ovnext{font-size:11px;color:#ffd98a;margin:4px 0 9px}',
+      '.g-loading{position:absolute;inset:0;z-index:45;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#dfe8ff;background:#070a1c;font:600 13px sans-serif}',
+      '.g-loading i{width:30px;height:30px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:#ffd75e;animation:lcspin .8s linear infinite;display:block}',
+      '@keyframes lcspin{to{transform:rotate(360deg)}}'
+    ].join('\n');
+    document.head.appendChild(css);
+  })();
+
+  /* ---------- 通用小工具 ---------- */
+  var origBodyStyle = null;
+  function lockBodyByGame() {
+    if (origBodyStyle === null) origBodyStyle = document.body.getAttribute('style') || '';
+    document.body.style.overflow = 'hidden';
+    document.body.style.userSelect = 'none';
+    try { document.body.style.webkitUserSelect = 'none'; } catch (e) {}
+  }
+  function restoreBodyByGame() {
+    // 退出游戏/返回大厅时必须还原：否则 Android 系统返回手势退出后整页无法滚动
+    try {
+      if (origBodyStyle !== null) {
+        if (origBodyStyle) document.body.setAttribute('style', origBodyStyle);
+        else document.body.removeAttribute('style');
+      } else {
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('user-select');
+        document.body.style.removeProperty('-webkit-user-select');
+      }
+    } catch (e) {}
+    origBodyStyle = null;
+  }
+  function readInsets() {
+    var sat = 0, sab = 0;
+    try {
+      var cs = getComputedStyle(document.documentElement);
+      sat = parseFloat(cs.getPropertyValue('--sat')) || 0;
+      sab = parseFloat(cs.getPropertyValue('--sab')) || 0;
+    } catch (e) {}
+    return { sat: Math.max(0, sat), sab: Math.max(0, sab) };
+  }
+
+  /* ============================================================
+     挂载控制器（LCGame 生命周期，接口与迁移前保持一致）
+     ============================================================ */
+  var active = null;
+
+  function Controller(kind, host) {
+    this.kind = kind; this.host = host;
+    this.iframe = null; this.loadingEl = null;
+    this.destroyed = false; this.ready = false; this.paused = false;
+    this.canPauseFlag = false;
+    this._onMsg = null;
+    this._btnBindings = [];
+    this._init();
+  }
+
+  Controller.prototype._post = function (obj) {
+    if (this.destroyed || !this.iframe) return;
+    try {
+      var win = this.iframe.contentWindow;
+      if (!win) return;
+      obj.__lc = 1;
+      win.postMessage(obj, '*');
+    } catch (e) {}
+  };
+
+  Controller.prototype._sendInit = function () {
+    var G = window.LCGame;
+    if (!G) return;
+    var st = {};
+    try { st = G._state() || {}; } catch (e) {}
+    var props = st.props || {};
+    var snap = { sound: st.sound !== false, props: { shield: props.shield || 0, hammer: props.hammer || 0, shuffle: props.shuffle || 0, bomb: props.bomb || 0 } };
+    var best = { popstar: 0, panda: 0 };
+    try { best.popstar = G._best('popstar') || 0; } catch (e1) {}
+    try { best.panda = G._best('panda') || 0; } catch (e2) {}
+    this._post({ t: 'init', state: snap, best: best, insets: readInsets() });
+  };
+
+  Controller.prototype._hideLoading = function () {
+    if (this.loadingEl && this.loadingEl.parentNode) this.loadingEl.parentNode.removeChild(this.loadingEl);
+    this.loadingEl = null;
+  };
+
+  Controller.prototype._failLoading = function (msg) {
+    if (this.loadingEl) {
+      var i = this.loadingEl.querySelector('i'); if (i) i.style.display = 'none';
+      var s = this.loadingEl.querySelector('span'); if (s) s.textContent = msg;
+    }
+  };
+
+  Controller.prototype._init = function () {
+    var self = this;
+    lockBodyByGame();
+    try { if (this.host) this.host.innerHTML = ''; } catch (e0) {}
+
+    // 加载遮罩（与迁移前相同的 .g-loading 样式）
+    var ld = document.createElement('div');
+    ld.className = 'g-loading';
+    ld.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…') + '</span>';
+    this.host.appendChild(ld);
+    this.loadingEl = ld;
+
+    // iframe 承载 Cocos Creator web-mobile 构建
+    var fr = document.createElement('iframe');
+    fr.setAttribute('title', this.kind === 'panda' ? '熊猫爬竹子' : '消灭星星');
+    fr.setAttribute('scrolling', 'no');
+    fr.setAttribute('frameborder', '0');
+    fr.setAttribute('allow', 'autoplay');
+    fr.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;border:0;display:block;background:#070a1c;touch-action:none';
+    fr.src = 'cocos/index.html?game=' + encodeURIComponent(this.kind);
+    this.host.appendChild(fr);
+    this.iframe = fr;
+
+    // 熊猫：底部三个控制按钮由父页面构建（与原 Laya 版一致）
+    if (this.kind === 'panda') {
+      var ctl = document.getElementById('gControls');
+      if (ctl) {
+        ctl.className = 'g-controls panda3';
+        ctl.innerHTML =
+          '<button class="g-jumpbtn" id="gPandaLeft" type="button"><span style="font-size:17px">◀</span>左跳</button>' +
+          '<button class="g-jumpbtn down" id="gPandaDown" type="button"><span style="font-size:17px">▼</span>踩虫</button>' +
+          '<button class="g-jumpbtn" id="gPandaRight" type="button">右跳<span style="font-size:17px">▶</span></button>';
+        var bind = function (id, cmd) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          var fn = function (e) {
+            if (e && e.cancelable) e.preventDefault();
+            self.cmd(cmd);
+          };
+          el.addEventListener('pointerdown', fn, { passive: false });
+          self._btnBindings.push([el, fn]);
+        };
+        bind('gPandaLeft', 'pandaLeft');
+        bind('gPandaRight', 'pandaRight');
+        bind('gPandaDown', 'pandaStomp');
+      }
+    }
+
+    this._onMsg = function (ev) { self._handleMessage(ev); };
+    window.addEventListener('message', this._onMsg);
+  };
+
+  Controller.prototype._handleMessage = function (ev) {
+    if (this.destroyed || !ev || !ev.data || ev.data.__lc !== 1) return;
+    if (!this.iframe || ev.source !== this.iframe.contentWindow) return;
+    var m = ev.data;
+    var G = window.LCGame;
+    switch (m.t) {
+      case 'hello':
+        this._sendInit();
+        break;
+      case 'ready':
+        this.ready = true;
+        this._hideLoading();
+        break;
+      case 'fail':
+        this._failLoading('游戏加载失败，请检查安装包是否完整');
+        try { if (K && K.toast) K.toast('游戏加载失败'); } catch (e) {}
+        try { console.error('[cocos-game] ' + (m.msg || 'load failed')); } catch (e1) {}
+        break;
+      case 'hud': {
+        var sc = document.getElementById('gScore');
+        if (sc && m.score != null) sc.textContent = String(m.score);
+        var sub = document.getElementById('gPsub');
+        if (sub && m.sub != null) sub.textContent = String(m.sub);
+        break;
+      }
+      case 'overlay': {
+        var ov = document.getElementById('gOverlay');
+        if (ov) { ov.innerHTML = m.html || ''; ov.classList.add('show'); }
+        break;
+      }
+      case 'hideOverlay': {
+        var ov2 = document.getElementById('gOverlay');
+        if (ov2) { ov2.classList.remove('show'); ov2.innerHTML = ''; }
+        break;
+      }
+      case 'meta':
+        this.canPauseFlag = !!m.canPause;
+        try { if (G && G.updatePauseBtn) G.updatePauseBtn(); } catch (e2) {}
+        break;
+      case 'consume':
+        try { if (G && G._consumeProp) G._consumeProp(m.k); } catch (e3) {}
+        break;
+      case 'addScore':
+        try { if (G && G._addScore) G._addScore(m.k, m.s); } catch (e4) {}
+        break;
+      case 'propActive':
+        try {
+          if (!G) break;
+          if (m.k) { if (G._setPropActive) G._setPropActive(m.k, !!m.on); }
+          else if (G._clearPropActive) G._clearPropActive();
+        } catch (e5) {}
+        break;
+      case 'toast':
+        try { if (G && G._toast) G._toast(m.msg); } catch (e6) {}
+        break;
+      case 'exit':
+        try { if (G && G.exitGame) G.exitGame(); } catch (e7) {}
+        break;
+      default:
+        break;
+    }
+  };
+
+  Controller.prototype.canPause = function () { return !!(this.ready && this.canPauseFlag); };
+  Controller.prototype.isPaused = function () { return !!this.paused; };
+  Controller.prototype.pause = function () {
+    if (this.destroyed || this.paused) return;
+    this.paused = true;
+    this._post({ t: 'cmd', cmd: 'pause' });
+  };
+  Controller.prototype.resume = function () {
+    if (this.destroyed || !this.paused) return;
+    this.paused = false;
+    this._post({ t: 'cmd', cmd: 'resume' });
+  };
+  Controller.prototype.useProp = function (k) {
+    this._post({ t: 'cmd', cmd: 'useProp', name: k });
+  };
+  Controller.prototype.cmd = function (name, arg) {
+    if (this.destroyed || this.paused) return;
+    this._post({ t: 'cmd', cmd: name, arg: arg });
+  };
+  Controller.prototype.key = function (e) {
+    if (this.destroyed || !e) return;
+    try {
+      // 防止方向键/空格滚动页面；游戏内按键由子页处理
+      if (e.type === 'keydown' && (e.key === ' ' || e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        if (e.cancelable) e.preventDefault();
+      }
+    } catch (err) {}
+    this._post({ t: 'cmd', cmd: 'key', evtType: e.type, key: e.key, repeat: !!e.repeat });
+  };
+  Controller.prototype.setSound = function (on) {
+    this._post({ t: 'cmd', cmd: 'setSound', on: !!on });
+  };
+  Controller.prototype.destroy = function () {
+    if (this.destroyed) return;
+    this.destroyed = true;
+    if (this._onMsg) { try { window.removeEventListener('message', this._onMsg); } catch (e0) {} this._onMsg = null; }
+    for (var i = 0; i < this._btnBindings.length; i++) {
+      try { this._btnBindings[i][0].removeEventListener('pointerdown', this._btnBindings[i][1]); } catch (e1) {}
+    }
+    this._btnBindings = [];
+    if (this.iframe) {
+      try { this.iframe.src = 'about:blank'; } catch (e2) {}
+      try { if (this.iframe.parentNode) this.iframe.parentNode.removeChild(this.iframe); } catch (e3) {}
+      this.iframe = null;
+    }
+    this._hideLoading();
+    if (active === this) active = null;
+    restoreBodyByGame();
+  };
+
+  window.LCEngineGames = {
+    version: 'Cocos Creator 3.8.6',
+    mount: function (kind, host) {
+      var c = new Controller(kind, host);
+      active = c;
+      return c;
+    },
+    _active: function () { return active; },
+    _restoreBody: restoreBodyByGame
+  };
+})();

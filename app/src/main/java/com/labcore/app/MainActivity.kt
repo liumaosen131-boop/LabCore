@@ -79,6 +79,11 @@ class MainActivity : Activity() {
 
             setSupportZoom(false)
             builtInZoomControls = false
+
+            // 小游戏已迁到 Cocos Creator（运行在 #gLayaHost 的 iframe 里），WebAudio 音效/背景音乐
+            // 需要允许在无用户手势时也能播放，避免切后台回来或页面自动开局时没声音。
+            @Suppress("DEPRECATION")
+            mediaPlaybackRequiresUserGesture = false
         }
 
         // 仅调试包开启 WebView 远程调试，正式包关闭

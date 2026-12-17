@@ -244,7 +244,7 @@
   }
 
   function hubHtml() {
-    var h = head('小游戏', '化验室工作台里的小放松：LayaAir 引擎精制的熊猫爬竹子、消灭星星，还有俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
+    var h = head('小游戏', '化验室工作台里的小放松：Cocos Creator 引擎重制的熊猫爬竹子、消灭星星，还有俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
     h += '<div class="g-hub">' + checkinCardHtml();
     h += '<div class="g-section-head"><h3>选一个开玩</h3><span class="muted">全部离线可玩 · 不耗流量</span></div>';
     h += '<div class="g-cards">' +
@@ -1826,6 +1826,8 @@
     return true;
   }
   function onKey(e) { if (activeKey && engine && engine.key) engine.key(e); }
+  // 供 iframe 内结算/开场卡片上的内联按钮调用（onclick="LCGame.engineCmd('popStart')"）
+  function engineCmd(name, arg) { if (engine && engine.cmd) { try { engine.cmd(name, arg); } catch (e) {} } }
   document.addEventListener('keydown', onKey);
   document.addEventListener('keyup', onKey);
 
@@ -1835,7 +1837,7 @@
     checkin: doCheckin, buyProp: buyProp, useProp: useProp, setLbTab: setLbTab, handleBack: handleBack,
     _consumeProp: consumeProp, _state: function () { return state; }, _view: function () { return view; },
     _toast: toast, _addScore: addScore, _setPropActive: setPropActive, _clearPropActive: clearPropActive,
-    _engine: function () { return engine; }, _best: bestScore
+    _engine: function () { return engine; }, _best: bestScore, engineCmd: engineCmd
   };
 
   /* ---------- 样式 ---------- */
