@@ -226,7 +226,7 @@ export class PandaGame {
     this.timeText.pos(W - 56, this.hudY - 1);
     this.hudLayer.addChild(this.timeText);
 
-    this.hintText = mkText('按住 ▼ 下滑撞虫 +5 · ◀ ▶ 竹竿两侧跳跃换边 · 金太阳 +25 秒', 13, '#fffbe0', true);
+    this.hintText = mkText('按住 ▼ 下滑只撞同侧虫子 +5 · ◀ ▶ 跳跃换竿换边 · 金太阳 +25 秒', 13, '#fffbe0', true);
     this.hintText.align = 'center'; this.hintText.width = W - 20;
     this.hintText.stroke = 3; this.hintText.strokeColor = 'rgba(18,38,12,.9)';
     this.hintText.pos(10, this.topY + this.pandaH * 0.5 + 10);
@@ -298,6 +298,7 @@ export class PandaGame {
   _showIntro(): void {
     this.state = 'intro';
     this.lvP = this._lvParams();
+    this.need = this.lvP.need;
     bridge.post({ t: 'meta', canPause: false });
     bridge.post({ t: 'hud', score: 0, sub: '第 ' + this.level + ' 关 · 60 秒内撞飞 ' + this.lvP.need + ' 只 · 关卡无限' });
     const hasProg = this.level > 1 || this.banked > 0;
@@ -346,6 +347,7 @@ export class PandaGame {
     } catch (e) { this.level = 1; this.bestLevel = 1; }
     this.banked = 0;
     this.lvP = this._lvParams();
+    this.need = this.lvP.need;
   }
   _saveProgress(): void {
     try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ lv: Math.max(1, this.level), best: Math.max(this.bestLevel, this.level) })); } catch (e) {}
