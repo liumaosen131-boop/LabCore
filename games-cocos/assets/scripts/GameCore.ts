@@ -21,6 +21,7 @@ export function addAnim(g: any, obj: any, to: any, dur: number, ease?: string, d
 export function updateAnims(g: any, dt: number): void {
   for (let i = g.anims.length - 1; i >= 0; i--) {
     const a = g.anims[i];
+    if (!a.obj || a.obj.isValid === false) { g.anims.splice(i, 1); continue; }
     if (a.delay > 0) { a.delay -= dt; if (a.delay > 0) continue; }
     a.t += dt;
     const p = Math.min(1, a.t / a.dur);
