@@ -68,7 +68,7 @@
                         "_option": "physics-2d-box2d"
                     },
                     "physics-2d-box2d": {
-                        "_value": false
+                        "_value": true
                     },
                     "physics-2d-builtin": {
                         "_value": false

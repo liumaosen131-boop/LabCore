@@ -103,6 +103,7 @@
     this.iframe = null; this.loadingEl = null;
     this.destroyed = false; this.ready = false; this.paused = false;
     this.canPauseFlag = false;
+    this.backScope = null;
     this.gotHello = false;
     this.usingVirtual = false;
     this.engineReloads = 0;
@@ -129,9 +130,10 @@
     try { st = G._state() || {}; } catch (e) {}
     var props = st.props || {};
     var snap = { sound: st.sound !== false, props: { shield: props.shield || 0, hammer: props.hammer || 0, shuffle: props.shuffle || 0, bomb: props.bomb || 0 } };
-    var best = { popstar: 0, panda: 0 };
+    var best = { popstar: 0, panda: 0, escape: 0 };
     try { best.popstar = G._best('popstar') || 0; } catch (e1) {}
     try { best.panda = G._best('panda') || 0; } catch (e2) {}
+    try { best.escape = G._best('escape') || 0; } catch (e3) {}
     this._post({ t: 'init', state: snap, best: best, insets: readInsets() });
   };
 
@@ -185,12 +187,12 @@
     var ld = this.loadingEl;
     if (ld) {
       var i = ld.querySelector('i'); if (i) i.style.display = '';
-      var s = ld.querySelector('span'); if (s) s.textContent = (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…');
+      var s = ld.querySelector('span'); if (s) s.textContent = (this.kind === 'panda' ? '正在进入竹林…' : (this.kind === 'escape' ? '正在进入密室…' : '正在进入星星世界…'));
       var btn = ld.querySelector('.g-loading-retry'); if (btn) btn.style.display = 'none';
     } else {
       var ld2 = document.createElement('div');
       ld2.className = 'g-loading';
-      ld2.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…') + '</span>';
+      ld2.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : (this.kind === 'escape' ? '正在进入密室…' : '正在进入星星世界…')) + '</span>';
       if (this.host) this.host.appendChild(ld2);
       this.loadingEl = ld2;
     }
@@ -206,7 +208,7 @@
     // 加载遮罩（与迁移前相同的 .g-loading 样式），带超时重试按钮，绝不无限转圈
     var ld = document.createElement('div');
     ld.className = 'g-loading';
-    ld.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…') + '</span>' +
+    ld.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : (this.kind === 'escape' ? '正在进入密室…' : '正在进入星星世界…')) + '</span>' +
       '<button class="g-loading-retry" type="button" style="display:none;margin-top:6px;padding:9px 18px;border-radius:11px;border:0;background:#ffb53c;color:#301500;font:800 13px sans-serif">重新加载游戏</button>';
     this.host.appendChild(ld);
     this.loadingEl = ld;
@@ -215,7 +217,7 @@
 
     // iframe 承载 Cocos Creator web-mobile 构建
     var fr = document.createElement('iframe');
-    fr.setAttribute('title', this.kind === 'panda' ? '熊猫爬竹子' : '消灭星星');
+    fr.setAttribute('title', this.kind === 'panda' ? '熊猫爬竹子' : (this.kind === 'escape' ? '密室出逃拯救国王' : '消灭星星'));
     fr.setAttribute('scrolling', 'no');
     fr.setAttribute('frameborder', '0');
     fr.setAttribute('allow', 'autoplay');
@@ -322,6 +324,7 @@
       }
       case 'meta':
         this.canPauseFlag = !!m.canPause;
+        if (m.back) this.backScope = m.back; // 'menu' | 'play' | 'modal'：供宿主返回键判断
         try { if (G && G.updatePauseBtn) G.updatePauseBtn(); } catch (e2) {}
         break;
       case 'consume':
@@ -379,6 +382,16 @@
   };
   Controller.prototype.setSound = function (on) {
     this._post({ t: 'cmd', cmd: 'setSound', on: !!on });
+  };
+  // 返回键：引擎内部可消费时（结算弹窗 / 关卡内）发 back 命令并返回 true；否则返回 false 由宿主退回大厅
+  Controller.prototype.handleBack = function () {
+    if (this.destroyed) return false;
+    if (this.paused) { this.resume(); return true; }
+    if (this.backScope === 'modal' || this.backScope === 'play') {
+      this._post({ t: 'cmd', cmd: 'back' });
+      return true;
+    }
+    return false;
   };
   Controller.prototype.destroy = function () {
     if (this.destroyed) return;

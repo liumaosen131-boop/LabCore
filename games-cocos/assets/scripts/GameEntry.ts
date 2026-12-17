@@ -1,12 +1,13 @@
 /**
  * GameEntry.ts — 挂在 Main.scene 的 Canvas 上，Cocos web-mobile 构建的启动入口。
- * 读取 iframe URL 的 ?game=popstar|panda，创建对应游戏并通过 postMessage 与外层页面通信。
+ * 读取 iframe URL 的 ?game=popstar|panda|escape，创建对应游戏并通过 postMessage 与外层页面通信。
  */
 import { _decorator, Component, view, ResolutionPolicy } from 'cc';
 import { initStage, destroyStage, LNode, addToStage } from './Lite';
 import { bridge } from './GameBridge';
 import { PopStarGame } from './PopStarGame';
 import { PandaGame } from './PandaGame';
+import { EscapeGame } from './EscapeGame';
 
 const { ccclass } = _decorator;
 
@@ -37,7 +38,7 @@ export class GameEntry extends Component {
     try {
       const q = new URLSearchParams(window.location.search);
       const g = q.get('game');
-      if (g === 'panda' || g === 'popstar') kind = g;
+      if (g === 'panda' || g === 'popstar' || g === 'escape') kind = g;
     } catch (e) {}
 
     bridge.init(kind).then(() => {
@@ -47,7 +48,7 @@ export class GameEntry extends Component {
         const root = new LNode();
         root.node.name = 'lc_' + kind;
         addToStage(root);
-        const impl: any = kind === 'panda' ? new PandaGame(root) : new PopStarGame(root);
+        const impl: any = kind === 'panda' ? new PandaGame(root) : (kind === 'escape' ? new EscapeGame(root) : new PopStarGame(root));
         this.impl = impl;
         (window as any).__cocosGame = impl;
         bridge.game = {
@@ -55,8 +56,10 @@ export class GameEntry extends Component {
           resume: function () { impl.resume(); },
           useProp: function (n: string) { impl.useProp(n); },
           setSound: function (on: boolean) { impl.setSound(on); },
-          key: function (e: any) { impl.key(e); },
-          cmd: function (n: string, a: any) { impl.cmd(n, a); }
+          key: function (e: any) { if (impl.key) impl.key(e); },
+          cmd: function (n: string, a: any) { impl.cmd(n, a); },
+          handleBack: function () { return impl.handleBack ? !!impl.handleBack() : false; },
+          isPaused: function () { return impl.isPaused ? !!impl.isPaused() : false; }
         };
       } catch (err: any) {
         console.error('[GameEntry] create game failed', err);
