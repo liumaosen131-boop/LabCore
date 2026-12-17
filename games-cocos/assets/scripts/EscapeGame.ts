@@ -1519,11 +1519,11 @@ export class EscapeGame {
     let k = 0;
     if (t < 0.07) { k = 0; this.roomShakeT = Math.max(this.roomShakeT, 0.07); }
     else if (t < 0.19) k = (t - 0.07) / 0.12;
-    else if (t < 0.52) k = 1;
-    else if (t < 0.68) k = 1 - (t - 0.52) / 0.16;
+    else if (t < 0.74) k = 1;
+    else if (t < 0.90) k = 1 - (t - 0.74) / 0.16;
     else k = 0;
     this._setHatch(k);
-    if (t >= 0.68) {
+    if (t >= 0.90) {
       this.hatchT = -1;
       this._setHatch(0);
       if (this.hatchQueue > 0 && this.state === 'playing') {
