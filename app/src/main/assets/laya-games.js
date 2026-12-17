@@ -13,7 +13,7 @@
       '.g-page-premium{position:fixed;inset:0;z-index:900;background:#070a1c;overflow:hidden;max-width:none!important;margin:0!important;display:block!important;padding:0!important;height:100%!important}',
       '.g-laya-host{position:absolute;inset:0;overflow:hidden;background:#070a1c}',
       '.g-laya-host canvas{position:absolute!important;left:0!important;top:0!important;display:block;touch-action:none}',
-      '.g-ptop{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 10px 14px;background:linear-gradient(180deg,rgba(4,7,22,.86),rgba(4,7,22,.45) 62%,rgba(4,7,22,0));pointer-events:none}',
+      '.g-ptop{position:absolute;left:0;right:0;top:0;z-index:20;display:flex;align-items:center;gap:6px;padding:calc(6px + var(--sat, env(safe-area-inset-top, 0px))) 10px 14px;background:linear-gradient(180deg,rgba(4,7,22,.86),rgba(4,7,22,.45) 62%,rgba(4,7,22,0));pointer-events:none}',
       '.g-ptop>*{pointer-events:auto}',
       '.g-pbtn{flex:0 0 auto;height:34px;min-width:34px;padding:0 9px;border-radius:11px;border:1px solid rgba(255,255,255,.22);background:rgba(16,22,58,.62);color:#eef4ff;font:700 13px/1 inherit;display:inline-flex;align-items:center;justify-content:center;gap:2px;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
       '.g-pbtn:active{transform:scale(.95);background:rgba(40,52,110,.8)}',
@@ -22,15 +22,18 @@
       '.g-ptitle small{display:block;font-size:10px;color:rgba(215,228,255,.82);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}',
       '.g-phud{display:flex;align-items:center;gap:5px;flex:0 0 auto}',
       '.g-pscore{font-size:11px;color:rgba(215,228,255,.86);white-space:nowrap;margin-right:2px}.g-pscore b{color:#ffe36e;font-size:16px;text-shadow:0 1px 6px rgba(0,0,0,.45)}',
-      '.g-pbottom{position:absolute;left:0;right:0;bottom:0;z-index:20;display:flex;flex-direction:column;gap:6px;padding:10px 12px calc(9px + env(safe-area-inset-bottom));pointer-events:none;background:linear-gradient(0deg,rgba(4,7,22,.82),rgba(4,7,22,.34) 55%,rgba(4,7,22,0))}',
+      '.g-pbottom{position:absolute;left:0;right:0;bottom:0;z-index:20;display:flex;flex-direction:column;gap:6px;padding:10px 12px calc(9px + var(--sab, env(safe-area-inset-bottom, 0px)));pointer-events:none;background:linear-gradient(0deg,rgba(4,7,22,.82),rgba(4,7,22,.34) 55%,rgba(4,7,22,0))}',
       '.g-pbottom>*{pointer-events:auto}',
       '.g-pbottom .g-props{min-height:0;gap:6px}',
       '.g-pbottom .g-propbtn{background:rgba(16,22,58,.72);border-color:rgba(255,255,255,.2);color:#eaf1ff;padding:7px 10px;border-radius:11px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}',
       '.g-pbottom .g-propbtn em{color:#ffe36e}.g-pbottom .g-propbtn small{color:rgba(200,214,244,.72)}',
       '.g-pbottom .g-propbtn.active{border-color:#ffd75e;background:rgba(255,215,94,.2);box-shadow:0 0 0 2px rgba(255,215,94,.28)}',
-      '.g-pcontrols{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:440px;width:100%;margin:0 auto}',
-      '.g-jumpbtn{height:54px;border-radius:16px;border:1px solid rgba(210,255,225,.38);background:linear-gradient(180deg,rgba(58,150,108,.92),rgba(26,96,78,.95));box-shadow:0 5px 0 rgba(8,42,38,.85),0 8px 18px rgba(0,0,0,.32);color:#fff;font:800 16px/1 inherit;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}',
+      '.g-pbottom .g-controls{display:grid;gap:10px;width:100%;max-width:440px;margin:0 auto}',
+      '.g-pbottom .g-controls.panda3{grid-template-columns:1fr 1.08fr 1fr}',
+      '.g-jumpbtn{height:54px;border-radius:16px;border:1px solid rgba(210,255,225,.38);background:linear-gradient(180deg,rgba(58,150,108,.92),rgba(26,96,78,.95));box-shadow:0 5px 0 rgba(8,42,38,.85),0 8px 18px rgba(0,0,0,.32);color:#fff;font:800 16px/1 inherit;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}',
+      '.g-jumpbtn.down{background:linear-gradient(180deg,#ff9b45,#e5483a);border-color:rgba(255,224,186,.55);box-shadow:0 5px 0 rgba(112,24,18,.9),0 8px 18px rgba(0,0,0,.32);font-size:15px}',
       '.g-jumpbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(8,42,38,.85),0 4px 10px rgba(0,0,0,.3);filter:brightness(1.08)}',
+      '.g-jumpbtn.down:active{box-shadow:0 2px 0 rgba(112,24,18,.9),0 4px 10px rgba(0,0,0,.3)}',
       '.g-overlay{z-index:40}',
       '.g-ovpremium{background:linear-gradient(180deg,rgba(24,30,74,.97),rgba(10,14,44,.98));border:1px solid rgba(255,255,255,.18);color:#eef3ff;box-shadow:0 18px 48px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.16);border-radius:22px;padding:18px 16px 16px;max-width:318px}',
       '.g-ovpremium h3{margin:4px 0 4px;font-size:20px;color:#fff;letter-spacing:.5px}',
@@ -58,6 +61,36 @@
 
   /* ---------- LayaAir 3 运行时懒加载（只加载一次） ---------- */
   var layaPromise = null;
+  var origBodyStyle = null;   // Laya 初始化前 body 的原始内联样式（Laya 会写入 overflow:hidden 等）
+  function safeInsets() {
+    var sat = 0, sab = 0;
+    try {
+      var cs = getComputedStyle(document.documentElement);
+      sat = parseFloat(cs.getPropertyValue('--sat')) || 0;
+      sab = parseFloat(cs.getPropertyValue('--sab')) || 0;
+    } catch (e) {}
+    return { sat: Math.max(0, sat), sab: Math.max(0, sab) };
+  }
+  function lockBodyByGame() {
+    if (origBodyStyle === null) origBodyStyle = document.body.getAttribute('style') || '';
+    document.body.style.overflow = 'hidden';
+    document.body.style.userSelect = 'none';
+    try { document.body.style.webkitUserSelect = 'none'; } catch (e) {}
+  }
+  function restoreBodyByGame() {
+    // 退出游戏/返回大厅时必须还原：否则 Android 系统返回手势退出后整页无法滚动
+    try {
+      if (origBodyStyle !== null) {
+        if (origBodyStyle) document.body.setAttribute('style', origBodyStyle);
+        else document.body.removeAttribute('style');
+      } else {
+        document.body.style.removeProperty('overflow');
+        document.body.style.removeProperty('user-select');
+        document.body.style.removeProperty('-webkit-user-select');
+      }
+    } catch (e) {}
+    origBodyStyle = null;
+  }
   function loadLaya() {
     if (layaPromise) return layaPromise;
     layaPromise = new Promise(function (res, rej) {
@@ -75,6 +108,7 @@
           Laya = window.Laya;
           Laya.Config.useRetinalCanvas = true;
           var W = window.innerWidth, H = window.innerHeight;
+          if (origBodyStyle === null) origBodyStyle = document.body.getAttribute('style') || '';
           Laya.init({ designWidth: W, designHeight: H, scaleMode: 'full', screenMode: 'none', backgroundColor: '#070a1c', isAntialias: true }).then(function () {
             res(Laya);
           }).catch(rej);
@@ -87,6 +121,7 @@
 
   var layaCanvasEl = null;
   function initCanvasInto(host) {
+    lockBodyByGame();
     // LayaAir 3 实际渲染画布是 #layaCanvas（挂在 #layaContainer 下）；Browser.canvas.source 只是 2D 辅助画布
     var cv = layaCanvasEl || document.getElementById('layaCanvas') || document.querySelector('#layaContainer canvas');
     if (cv) {
@@ -209,6 +244,7 @@
   function PopStarGame(root, api, host) {
     this.root = root; this.api = api; this.host = host;
     this.W = window.innerWidth; this.H = window.innerHeight;
+    var si = safeInsets(); this.sat = si.sat; this.sab = si.sab;
     this.state = 'loading'; this.paused = false; this.destroyed = false;
     this.busy = false; this.pendingProp = '';
     this.sel = null; this.selKey = '';
@@ -222,11 +258,11 @@
   PopStarGame.prototype.targetFor = function (lv) { return 1000 + (lv - 1) * 600; };
 
   PopStarGame.prototype.computeLayout = function () {
-    var W = this.W, H = this.H;
+    var W = this.W, H = this.H, sat = this.sat || 0, sab = this.sab || 0;
     var cell = Math.max(24, Math.min(40, (Math.min(W, 430) - 14) / 10));
     var bw = cell * 10;
     var bx = Math.round((W - bw) / 2);
-    var topSafe = 54, bottomReserve = 56;
+    var topSafe = 54 + sat, bottomReserve = 56 + sab;
     var boardTop = topSafe + 64;
     var panelX = Math.max(8, Math.round(W * 0.028)), panelW = W - panelX * 2;
     var panelBottom = H - bottomReserve - 6;
@@ -236,9 +272,9 @@
     var panelH = Math.max(54, panelBottom - panelY);
     var showBubble = panelH >= 200;
     this.layout = {
-      cell: cell, bw: bw, bx: bx, by: boardTop,
+      cell: cell, bw: bw, bx: bx, by: boardTop, sat: sat, sab: sab,
       panelX: panelX, panelY: panelY, panelW: panelW, panelH: panelH,
-      barX: bx, barY: 92, barW: W - bx * 2, barH: 14,
+      barX: bx, barY: 92 + sat, barW: W - bx * 2, barH: 14,
       showBubble: showBubble,
       bubbleX: panelX + 116, bubbleY: panelY + 68, bubbleW: panelW - 128, bubbleH: panelH - 68 - 40
     };
@@ -310,12 +346,13 @@
     this.fxLayer = new Laya.Sprite(); this.root.addChild(this.fxLayer);
     this.hudLayer = new Laya.Sprite(); this.root.addChild(this.hudLayer);
 
-    // HUD：关卡徽章、目标、进度条
-    this.pill = mkSprite(T.pill, 96, 28); this.pill.pos(L.bx, 56); this.hudLayer.addChild(this.pill);
+    // HUD：关卡徽章、目标、进度条（跟随顶部安全区下移）
+    var sat = L.sat || 0;
+    this.pill = mkSprite(T.pill, 96, 28); this.pill.pos(L.bx, 56 + sat); this.hudLayer.addChild(this.pill);
     this.lvText = mkText('第 1 关', 15, '#fff3c4', true);
-    this.lvText.align = 'center'; this.lvText.width = 96; this.lvText.pos(L.bx, 61); this.hudLayer.addChild(this.lvText);
+    this.lvText.align = 'center'; this.lvText.width = 96; this.lvText.pos(L.bx, 61 + sat); this.hudLayer.addChild(this.lvText);
     this.targetText = mkText('目标 1000', 13, '#ffe0a0', true);
-    this.targetText.align = 'right'; this.targetText.width = 160; this.targetText.pos(W - L.bx - 160, 61); this.hudLayer.addChild(this.targetText);
+    this.targetText.align = 'right'; this.targetText.width = 160; this.targetText.pos(W - L.bx - 160, 61 + sat); this.hudLayer.addChild(this.targetText);
 
     this.barBg = mkSprite(T.barBg, L.barW, L.barH); this.barBg.pos(L.barX, L.barY); this.hudLayer.addChild(this.barBg);
     this.barFill = new Laya.Sprite(); this.barFill.pos(L.barX, L.barY); this.hudLayer.addChild(this.barFill);
@@ -1047,11 +1084,12 @@
   };
 
   /* ============================================================
-     游戏二：熊猫爬竹子（4 根竹竿之间左右来回跳跃，躲虫吃笋）
+     游戏二：熊猫爬竹子（经典 3 根大竹竿之间来回跳跃 + 下滑踩虫）
      ============================================================ */
   function PandaGame(root, api, host) {
     this.root = root; this.api = api; this.host = host;
     this.W = window.innerWidth; this.H = window.innerHeight;
+    var si = safeInsets(); this.sat = si.sat; this.sab = si.sab;
     this.state = 'loading'; this.paused = false; this.destroyed = false;
     this.t = 0; this.last = performance.now();
     this.anims = []; this.particles = []; this.floaters = []; this.timers = [];
@@ -1060,7 +1098,8 @@
     this.scrollDist = 0; this.bonusScore = 0; this.lives = 3; this.maxLives = 3;
     this.prevBest = 0; this.nextMile = 100;
     this.shieldOn = false; this.shieldT = 0; this.invincibleT = 0;
-    this.stalk = 1; this.jump = null; this.jumped = null; this.jumpDur = 0.32; this.jumpH = 74; this.queuedDir = 0;
+    this.stalk = 1; this.jump = null; this.jumpDur = 0.32; this.jumpH = 74; this.queuedDir = 0;
+    this.stomp = null; this.stompCd = 0; this.landT = 0; this.combo = 0; this.comboT = 0;
     this.shakeT = 0; this.shakeDur = 0; this.flashT = 0; this.squashT = 0;
     this.hudAcc = 0; this.walkT = 0; this.walkFlip = false; this.deadT = 0;
     this.baseSpeed = 165; this.maxSpeed = 290;
@@ -1069,14 +1108,16 @@
   }
 
   PandaGame.prototype._computeLayout = function () {
-    var W = this.W, H = this.H;
-    this.areaTop = 56 + 42;
-    var stalkW = Math.max(46, Math.min(62, W * 0.15));
+    var W = this.W, H = this.H, sat = this.sat || 0, sab = this.sab || 0;
+    // 3 根占满画面的粗壮亮绿竹竿（对照经典版：3 根竹竿 + 高对比背景）
+    this.stalkCountN = 3;
+    this.areaTop = 56 + sat + 48;
+    var stalkW = Math.max(66, Math.min(88, W * 0.205));
     this.stalkW = stalkW;
-    this.tileH = Math.round(stalkW * 320 / 96);
-    this.stalkX = [W * 0.14, W * 0.38, W * 0.62, W * 0.86];
-    this.pandaY = H - 122 - 48;
-    this.pandaSize = 88;
+    this.tileH = Math.round(stalkW * 340 / 96);
+    this.stalkX = [W * 0.18, W * 0.5, W * 0.82];
+    this.pandaY = H - sab - 178;
+    this.pandaSize = Math.max(94, Math.min(108, Math.round(W * 0.25)));
   };
 
   PandaGame.prototype._load = function () {
@@ -1085,9 +1126,10 @@
     var L = this._computeLayout;
     var items = [];
     function add(key, url) { items.push({ key: key, url: url }); }
-    add('bg', K.getURL('panda_bg_' + W + '_' + H, function () { return K.makePandaBgURL(W, H, dpr); }));
-    add('far', K.getURL('panda_far', K.makeFarBambooURL));
-    add('stalk', K.getURL('panda_stalk', K.makeStalkURL));
+    add('bg', K.getURL('panda_bg_v4_' + W + '_' + H, function () { return K.makePandaBgURL(W, H, dpr); }));
+    add('far', K.getURL('panda_far_v4', K.makeFarBambooURL));
+    add('stalk', K.getURL('panda_stalk_v4', K.makeStalkURL));
+    add('glow', K.getURL('panda_glow_v4', K.makeStalkGlowURL));
     add('pandaA', K.getURL('panda_pose_a', function () { return K.makePandaURL('a'); }));
     add('pandaB', K.getURL('panda_pose_b', function () { return K.makePandaURL('b'); }));
     add('pandaJump', K.getURL('panda_pose_jump', function () { return K.makePandaURL('jump'); }));
@@ -1146,20 +1188,24 @@
     this.farSprites = [];
     for (var f = 0; f < farCount; f++) {
       var fs = mkSprite(T.far, W, farH);
-      fs.alpha = 0.62;
+      fs.alpha = 0.42;
       this.farLayer.addChild(fs); this.farSprites.push(fs);
     }
-    // 4 根竹竿（每根多段竖向平铺）
+    // 当前竹竿的柔光提示条（在竹竿层后面，让“在哪根竹竿”一眼可见）
+    this.stalkGlow = mkSprite(T.glow, this.stalkW + 34, H);
+    this.stalkGlow.x = this.stalkX[1] - (this.stalkW + 34) / 2; this.stalkGlow.y = 0;
+    this.stalkGlow.alpha = 0.9;
+    this.stalkLayer.addChild(this.stalkGlow);
+    // 3 根粗壮大竹竿（每根多段竖向平铺）
     var tileH = this.tileH;
     this.stalkCount = Math.ceil(H / tileH) + 2;
     this.stalkSpan = this.stalkCount * tileH;
     this.stalkSprites = [];
-    for (var i = 0; i < 4; i++) {
+    for (var i = 0; i < 3; i++) {
       var col = [];
       for (var j = 0; j < this.stalkCount; j++) {
         var ss = mkSprite(T.stalk, this.stalkW, tileH);
         ss.pos(this.stalkX[i] - this.stalkW / 2, j * tileH - tileH);
-        ss.alpha = i % 2 === 0 ? 1 : 0.96;
         this.stalkLayer.addChild(ss); col.push(ss);
       }
       this.stalkSprites.push(col);
@@ -1182,23 +1228,25 @@
     this.pandaLayer.addChild(this.panda);
     this.px = this.stalkX[1]; this.py = this.pandaY;
 
-    // 画布内 HUD 条（生命 / 护盾 / 速度）
-    var strip = mkSprite(T.hudStrip, W - 20, 34); strip.pos(10, 56); this.hudLayer.addChild(strip);
+    // 画布内 HUD 条（生命 / 护盾 / 速度，按系统状态栏安全区下移）
+    var sat = this.sat || 0;
+    var strip = mkSprite(T.hudStrip, W - 20, 34); strip.pos(10, 56 + sat); this.hudLayer.addChild(strip);
     this.heartSprites = [];
     for (var h = 0; h < 3; h++) {
       var hs = mkCentered(T.heart, 24, 24);
-      hs.pos(24 + h * 28, 73);
+      hs.pos(24 + h * 28, 73 + sat);
       this.hudLayer.addChild(hs); this.heartSprites.push(hs);
     }
-    this.shieldIcon = mkCentered(T.bubble, 24, 24); this.shieldIcon.pos(122, 73); this.shieldIcon.visible = false; this.hudLayer.addChild(this.shieldIcon);
-    this.shieldText = mkText('', 11, '#b6f8ff', true); this.shieldText.pos(137, 66); this.shieldText.width = 72; this.shieldText.visible = false; this.hudLayer.addChild(this.shieldText);
-    this.speedText = mkText('速度 ×1.0', 11, '#d9ffe8', true); this.speedText.align = 'right'; this.speedText.width = 88; this.speedText.pos(W - 22 - 88, 66); this.hudLayer.addChild(this.speedText);
+    this.shieldIcon = mkCentered(T.bubble, 24, 24); this.shieldIcon.pos(122, 73 + sat); this.shieldIcon.visible = false; this.hudLayer.addChild(this.shieldIcon);
+    this.shieldText = mkText('', 11, '#b6f8ff', true); this.shieldText.pos(137, 66 + sat); this.shieldText.width = 72; this.shieldText.visible = false; this.hudLayer.addChild(this.shieldText);
+    this.speedText = mkText('速度 ×1.0', 11, '#d9ffe8', true); this.speedText.align = 'right'; this.speedText.width = 88; this.speedText.pos(W - 22 - 88, 66 + sat); this.hudLayer.addChild(this.speedText);
+    this.comboText = mkText('', 13, '#ffe36e', true); this.comboText.align = 'center'; this.comboText.width = W - 40; this.comboText.pos(20, 94 + sat); this.comboText.alpha = 0; this.hintLayer.addChild(this.comboText);
 
     // 开场提示条
-    this.graceText = mkText('左右跳跃躲虫子，吃竹笋加分', 13, '#f2fff7', true);
+    this.graceText = mkText('左右跳竹竿躲虫，向下踩虫得分', 13, '#f2fff7', true);
     this.graceText.align = 'center'; this.graceText.width = W - 40;
     this.graceText.stroke = 3; this.graceText.strokeColor = 'rgba(6,34,26,.85)';
-    this.graceText.pos(20, 100); this.graceText.alpha = 0; this.hintLayer.addChild(this.graceText);
+    this.graceText.pos(20, 116 + sat); this.graceText.alpha = 0; this.hintLayer.addChild(this.graceText);
 
     // DOM 底部跳跃按钮
     this._buildControls();
@@ -1210,16 +1258,20 @@
   PandaGame.prototype._buildControls = function () {
     var ctl = document.getElementById('gControls');
     if (!ctl) return;
+    ctl.className = 'g-controls panda3';
     ctl.innerHTML =
-      '<button class="g-jumpbtn" id="gPandaLeft" type="button"><span style="font-size:18px">◀</span>向左跳</button>' +
-      '<button class="g-jumpbtn" id="gPandaRight" type="button">向右跳<span style="font-size:18px">▶</span></button>';
+      '<button class="g-jumpbtn" id="gPandaLeft" type="button"><span style="font-size:17px">◀</span>左跳</button>' +
+      '<button class="g-jumpbtn down" id="gPandaDown" type="button"><span style="font-size:17px">▼</span>踩虫</button>' +
+      '<button class="g-jumpbtn" id="gPandaRight" type="button">右跳<span style="font-size:17px">▶</span></button>';
     var self = this;
     this._onLeftBtn = function (e) { if (e && e.cancelable) e.preventDefault(); self._inputDir(-1); };
     this._onRightBtn = function (e) { if (e && e.cancelable) e.preventDefault(); self._inputDir(1); };
-    var lb = document.getElementById('gPandaLeft'), rb = document.getElementById('gPandaRight');
+    this._onDownBtn = function (e) { if (e && e.cancelable) e.preventDefault(); self._stomp(); };
+    var lb = document.getElementById('gPandaLeft'), rb = document.getElementById('gPandaRight'), db = document.getElementById('gPandaDown');
     if (lb) lb.addEventListener('pointerdown', this._onLeftBtn, { passive: false });
     if (rb) rb.addEventListener('pointerdown', this._onRightBtn, { passive: false });
-    this.btnL = lb; this.btnR = rb;
+    if (db) db.addEventListener('pointerdown', this._onDownBtn, { passive: false });
+    this.btnL = lb; this.btnR = rb; this.btnD = db;
   };
 
   PandaGame.prototype._bindInput = function () {
@@ -1244,6 +1296,8 @@
       self._pd = null;
       if (Math.abs(dx) >= 22 && Math.abs(dx) > Math.abs(dy) * 0.65) {
         self._inputDir(dx > 0 ? 1 : -1);
+      } else if (dy >= 24 && Math.abs(dy) > Math.abs(dx) * 0.7) {
+        self._stomp();
       } else if (Math.abs(dx) < 14 && Math.abs(dy) < 14 && dt < 420) {
         self._inputDir(x < self.W / 2 ? -1 : 1);
       }
@@ -1271,16 +1325,16 @@
       '<div class="g-ovcard g-ovpremium">' +
       '<div class="g-ovemoji">🐼</div>' +
       '<h3>熊猫爬竹子</h3>' +
-      '<p class="g-ovlead">在 4 根竹竿之间左右来回跳跃，一边往上爬，一边躲开竹竿上的虫子！</p>' +
+      '<p class="g-ovlead">在 3 根大竹竿之间左右跳跃，一边往上爬，一边躲开虫子；向下滑还能把虫子踩掉！</p>' +
       '<div class="g-ovlist">' +
-      '<div><i>⬅️➡️</i><span>点下方「向左跳 / 向右跳」，也可以左右滑动或点屏幕两侧</span></div>' +
-      '<div><i>🐞</i><span>甲虫会顺着竹竿滑下来，落到没有虫子的竹竿上；跳在空中还能越过虫子</span></div>' +
-      '<div><i>🎍</i><span>竹笋 +15、金笋 +60、竹叶 +25，爱心回复生命；共有 3 条命</span></div>' +
+      '<div><i>⬅️➡️</i><span>点下方「左跳 / 右跳」，也可以左右滑动或点屏幕两侧换竹竿</span></div>' +
+      '<div><i>⬇️🐞</i><span>虫子顺着竹竿滑下来时，点「踩虫」或向下滑，熊猫会下扑把虫子压掉；跳起来落下也能踩虫</span></div>' +
+      '<div><i>🎍</i><span>竹笋 +15、金笋 +60、竹叶 +25，爱心回复生命；共有 3 条命，连踩虫子有连击加分</span></div>' +
       '</div>' +
       '<div class="g-ovbtns"><button class="btn primary g-bigbtn" id="gPandaStart">开始爬竹子 ›</button></div>' +
       '</div>'
     );
-    var sub = document.getElementById('gPsub'); if (sub) sub.textContent = '左右跳跃 · 躲虫吃笋 · 3 条命';
+    var sub = document.getElementById('gPsub'); if (sub) sub.textContent = '3 根大竹竿 · 左右跳 + 下压踩虫 · 3 条命';
     var btn = document.getElementById('gPandaStart');
     if (btn) btn.onclick = function () { self._startRun(); };
   };
@@ -1314,13 +1368,15 @@
     this.waspTimer = 8.5; this.noWasp = true;
     this.shieldOn = false; this.shieldT = 0; this.invincibleT = 0;
     this.stalk = 1; this.jump = null; this.jumpDur = 0.32; this.queuedDir = 0; this.lastDir = 1;
+    this.stomp = null; this.stompCd = 0; this.landT = 0; this.combo = 0; this.comboT = 0;
     this.px = this.stalkX[1]; this.py = this.pandaY;
     this.panda.x = this.px; this.panda.y = this.py; this.panda.rotation = 0;
     this.panda.scaleX = 1; this.panda.scaleY = 1; this.panda.alpha = 1; this.panda.texture = this.tex.pandaA;
     this.shieldSprite.visible = false;
     this.shakeT = 0; this.flashT = 0; this.squashT = 0; this.deadT = 0; this.hudAcc = 1; this.walkT = 0; this.walkFlip = false;
     this.graceT = 2.4;
-    this.graceText.alpha = 1; this.graceText.text = '左右跳跃躲虫子，吃竹笋加分';
+    this.graceText.alpha = 1; this.graceText.text = '左右跳竹竿躲虫，向下踩虫得分';
+    if (this.comboText) { this.comboText.alpha = 0; this.comboText.text = ''; }
     addAnim(this, this.graceText, { alpha: 0 }, 0.5, 'inQuad', 2.1);
     this.state = 'playing'; this.paused = false;
     this._refreshHud();
@@ -1341,6 +1397,12 @@
     var sub = document.getElementById('gPsub');
     if (sub) sub.textContent = '已爬升 ' + climb + ' 米 · 最高 ' + Math.max(this.prevBest, score) + ' 分';
     this.speedText.text = '速度 ×' + (v / this.baseSpeed).toFixed(1);
+    if (this.comboText) {
+      if (this.combo >= 2 && this.comboT > 0) {
+        this.comboText.text = '踩虫连击 ×' + this.combo + '！';
+        this.comboText.alpha = Math.min(1, 0.55 + 0.45 * Math.abs(Math.sin(this.t * 7)));
+      } else this.comboText.alpha = 0;
+    }
     for (var i = 0; i < this.heartSprites.length; i++) {
       var hs = this.heartSprites[i];
       hs.alpha = i < this.lives ? 1 : 0.2;
@@ -1360,7 +1422,7 @@
       this.queuedDir = dir;
       return;
     }
-    if (target < 0 || target > 3) {
+    if (target < 0 || target > 2) {
       this.sound.bump();
       this.shakeT = Math.max(this.shakeT, 0.08); this.shakeDur = 0.08;
       addFloater(this, dir < 0 ? '已到最左竹竿' : '已到最右竹竿', this.px, this.py - 56, { size: 13, color: '#ffe6b0', width: 180, life: 0.55, vy: -34 });
@@ -1372,11 +1434,13 @@
 
   PandaGame.prototype._startJump = function (dir) {
     var target = this.stalk + dir;
-    if (target < 0 || target > 3) return;
+    if (target < 0 || target > 2) return;
     this.lastDir = dir;
     this.jump = { dir: dir, fromX: this.px, toX: this.stalkX[target], t: 0 };
     this.stalk = target;
     this.queuedDir = 0;
+    this.stomp = null;
+    this.landT = 0;
     this.squashT = 0;
     this.sound.jump();
     // 起跳尘土
@@ -1385,18 +1449,64 @@
     }
   };
 
+  // 经典“下滑/下压踩虫”：熊猫沿当前竹竿快速下扑，命中范围内的虫子直接压掉
+  PandaGame.prototype._stomp = function () {
+    if (this.destroyed || this.paused || this.state !== 'playing') return;
+    this.sound.unlock();
+    if (this.jump || this.stomp || this.stompCd > 0) return;
+    this.stomp = { t: 0, dur: 0.34 };
+    this.stompCd = 0.56;
+    this.lastDir = this.lastDir || 1;
+    this.sound.jump();
+    // 下扑尘土
+    for (var i = 0; i < 3; i++) {
+      addParticle(this, this.tex.dust, this.px + K.rand(-14, 14), this.pandaY - 20, { size: K.rand(9, 16), vx: K.rand(-45, 45), vy: K.rand(-60, -10), ay: 40, life: K.rand(0.2, 0.36), vr: 0, shrink: false });
+    }
+    // 有虫子就在附近（上方来袭或脚下）时立即压掉，手感更跟手
+    var bestIdx = -1, bestDy = 1e9;
+    for (var k = 0; k < this.bugs.length; k++) {
+      var b = this.bugs[k];
+      if (b.type === 'c' || b.stalk !== this.stalk) continue;
+      var dy = b.y - this.pandaY;
+      if (dy >= -125 && dy <= 170) {
+        var ad = Math.abs(dy);
+        if (ad < bestDy) { bestDy = ad; bestIdx = k; }
+      }
+    }
+    if (bestIdx >= 0) {
+      this._stompBug(this.bugs[bestIdx], bestIdx);
+    } else {
+      addFloater(this, '下压闪避', this.px, this.pandaY + 60, { size: 12, color: '#ffe6b0', width: 120, life: 0.4, vy: -20 });
+    }
+  };
+
+  PandaGame.prototype._stompBug = function (bug, idx) {
+    var bx = bug.x, by = bug.y;
+    var pts = 20 + Math.min(30, this.combo * 5);
+    this.combo++; this.comboT = 2.6;
+    this.bonusScore += pts;
+    for (var i = 0; i < 12; i++) {
+      addParticle(this, i % 3 === 0 ? this.tex.leafP : this.tex.dust, bx, by, { size: K.rand(10, 22), vx: K.rand(-210, 210), vy: K.rand(-240, -10), ay: 150, life: K.rand(0.35, 0.68), vr: K.rand(-6, 6) });
+    }
+    this._clearEntity(this.bugs, idx);
+    this.squashT = 0.85; this.shakeT = 0.14; this.shakeDur = 0.14;
+    this.sound.boom(); this.sound.pick(1.35);
+    addFloater(this, '踩虫 +' + pts + (this.combo >= 2 ? '  连击×' + this.combo : ''), bx, by - 12, { size: this.combo >= 2 ? 21 : 19, color: '#ffe36e', width: 260 });
+    this._refreshHud();
+  };
+
   PandaGame.prototype._spawnBug = function (type, stalk) {
     var T = this.tex;
-    var b = { type: type, stalk: stalk, x: this.stalkX[stalk], y: -70 + K.rand(-14, 14), phase: K.rand(0, 6.28) };
+    var b = { type: type, stalk: stalk, x: this.stalkX[stalk], y: -74 + K.rand(-14, 14), phase: K.rand(0, 6.28) };
     if (type === 'c') {
       b.y = this.pandaY - K.rand(2, 18);
       b.baseY = b.y;
       b.vx = (Math.random() < 0.5 ? 1 : -1) * K.rand(105, 135);
-      b.x = b.vx > 0 ? -36 : this.W + 36;
+      b.x = b.vx > 0 ? -40 : this.W + 40;
       b.stalk = -1;
-      b.sprite = mkCentered(T.bugC, 46, 46);
+      b.sprite = mkCentered(T.bugC, 54, 54);
     } else {
-      b.sprite = mkCentered(type === 'b' ? T.bugB : T.bugA, 48, 60);
+      b.sprite = mkCentered(type === 'b' ? T.bugB : T.bugA, 58, 72);
       b.rotAmp = K.rand(-0.07, 0.07);
     }
     b.sprite.pos(b.x, b.y);
@@ -1407,10 +1517,10 @@
 
   PandaGame.prototype._spawnRow = function (diff) {
     var n = 1;
-    if (diff > 0.08 && Math.random() < 0.34 + 0.26 * diff) n = 2;
-    // 最多 2 只，至少留 2 根安全竹竿
-    var order = [0, 1, 2, 3];
-    for (var i = 3; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
+    if (diff > 0.08 && Math.random() < 0.32 + 0.26 * diff) n = 2;
+    // 3 根竹竿：最多占 2 根，始终留 1 根安全竹竿
+    var order = [0, 1, 2];
+    for (var i = 2; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var tmp = order[i]; order[i] = order[j]; order[j] = tmp; }
     for (var k = 0; k < n; k++) {
       var type = Math.random() < 0.22 + 0.38 * diff ? 'b' : 'a';
       this._spawnBug(type, order[k]);
@@ -1418,7 +1528,7 @@
   };
 
   PandaGame.prototype._spawnPickup = function () {
-    var stalk = K.rnd(0, 3), tries = 0;
+    var stalk = K.rnd(0, 2), tries = 0;
     while (tries < 4) {
       var blocked = false;
       for (var i = 0; i < this.bugs.length; i++) {
@@ -1426,7 +1536,7 @@
         if (b.type !== 'c' && b.stalk === stalk && b.y > -130 && b.y < 60) { blocked = true; break; }
       }
       if (!blocked) break;
-      stalk = (stalk + 1) % 4; tries++;
+      stalk = (stalk + 1) % 3; tries++;
     }
     var r = Math.random(), type;
     if (r < 0.56) type = 'shoot';
@@ -1502,7 +1612,7 @@
     if (this.state === 'over') return;
     this.state = 'over';
     this.deadT = 0;
-    this.queuedDir = 0; this.jump = null;
+    this.queuedDir = 0; this.jump = null; this.stomp = null; this.stompCd = 0; this.landT = 0;
     this.px = this.stalkX[this.stalk]; this.py = this.pandaY;
     this.panda.x = this.px; this.panda.y = this.py;
     this.sound.hit(); this.sound.stopMusic();
@@ -1518,7 +1628,7 @@
   PandaGame.prototype._showOver = function () {
     var score = this._score(), climb = Math.floor(this._climbM());
     var best = Math.max(this.prevBest, score), isNew = score > this.prevBest && score > 0;
-    var tip = climb < 80 ? '虫子滑到面前时再跳到空竹竿上，别急着连跳。' : (climb < 200 ? '一次跳两根竹竿时可以用「向左/向右」连续预输入。' : '速度很快了，提前观察上方哪根竹竿是空的。');
+    var tip = climb < 80 ? '虫子滑到面前时，点「踩虫」或向下滑把它压掉；也可以跳到空竹竿。' : (climb < 200 ? '连续踩虫会累积连击加分，下落时踩到虫子也能压掉。' : '速度很快了，提前观察上方哪根竹竿是空的。');
     this._overlay(
       '<div class="g-ovcard g-ovpremium">' +
       '<div class="g-ovemoji">' + (isNew ? '🏆' : '🐼') + '</div>' +
@@ -1572,6 +1682,7 @@
     if (e.type !== 'keydown') return;
     if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') { if (!e.repeat) this._inputDir(-1); if (e.preventDefault) e.preventDefault(); return; }
     if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') { if (!e.repeat) this._inputDir(1); if (e.preventDefault) e.preventDefault(); return; }
+    if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') { if (!e.repeat) this._stomp(); if (e.preventDefault) e.preventDefault(); return; }
     if (e.key === ' ' || e.key === 'Enter') {
       if (e.preventDefault) e.preventDefault();
       if (this.state === 'intro') this._startRun();
@@ -1596,6 +1707,9 @@
       this.scrollDist += v * dt;
       if (this.graceT > 0) this.graceT -= dt;
       if (this.invincibleT > 0) this.invincibleT -= dt;
+      if (this.stompCd > 0) this.stompCd -= dt;
+      if (this.landT > 0) this.landT -= dt;
+      if (this.comboT > 0) { this.comboT -= dt; if (this.comboT <= 0) this.combo = 0; }
       if (this.shieldOn) {
         this.shieldT -= dt;
         if (this.shieldT <= 0) {
@@ -1630,7 +1744,7 @@
           var wasp = this._spawnBug('c', 0);
           this.waspTimer = K.rand(9.0, 12.5);
           this.sound.bump();
-          addFloater(this, '🐝 黄蜂来了！', W / 2, 112, { size: 17, color: '#ffe08a', width: 240, life: 1.1, vy: -20 });
+          addFloater(this, '🐝 黄蜂来了！', W / 2, 112 + (this.sat || 0), { size: 17, color: '#ffe08a', width: 240, life: 1.1, vy: -20 });
         }
       }
       // 跳跃
@@ -1643,15 +1757,22 @@
         this.panda.rotation = -this.jump.dir * 0.16 * Math.sin(Math.PI * p);
         if (p >= 1) {
           this.px = this.jump.toX; this.py = this.pandaY;
-          this.jump = null; this.squashT = 1;
+          this.jump = null; this.squashT = 1; this.landT = 0.18;
           this.sound.land();
           for (var d = 0; d < 4; d++) addParticle(this, this.tex.dust, this.px + K.rand(-14, 14), this.pandaY + 34, { size: K.rand(10, 18), vx: K.rand(-55, 55), vy: K.rand(-35, 5), ay: -10, life: K.rand(0.22, 0.4), vr: 0, shrink: false });
           if (this.queuedDir) {
             var qd = this.queuedDir; this.queuedDir = 0;
             var nt = this.stalk + qd;
-            if (nt >= 0 && nt <= 3) this._startJump(qd);
+            if (nt >= 0 && nt <= 2) this._startJump(qd);
           }
         }
+      } else if (this.stomp) {
+        this.stomp.t += dt / this.stomp.dur;
+        var stp = Math.min(1, this.stomp.t);
+        this.px = this.stalkX[this.stalk];
+        this.py = this.pandaY + 66 * Math.sin(Math.PI * stp);
+        this.panda.rotation = 0;
+        if (stp >= 1) { this.stomp = null; this.py = this.pandaY; this.squashT = 1; }
       } else {
         this.px = this.stalkX[this.stalk];
         this.py = this.pandaY;
@@ -1668,6 +1789,9 @@
       if (this.jump) {
         this.panda.texture = this.tex.pandaJump;
         sx = s * 0.93; sy = s * 1.07;
+      } else if (this.stomp) {
+        this.panda.texture = this.tex.pandaJump;
+        sx = s * 0.96; sy = s * 1.08;
       } else if (playing) {
         // 待机小弹跳
         var bob = Math.sin(this.t * 11) * 0.012;
@@ -1681,7 +1805,7 @@
       this.panda.scaleX = (face < 0 ? -1 : 1) * sx / s;
       this.panda.scaleY = sy / s;
       this.panda.x = this.px;
-      this.panda.y = this.py + (this.jump ? 0 : Math.sin(this.t * 11) * 1.2);
+      this.panda.y = this.py + (this.jump || this.stomp ? 0 : Math.sin(this.t * 11) * 1.2);
       if (this.squashT > 0) this.squashT = Math.max(0, this.squashT - dt * 8);
       if (this.invincibleT > 0) {
         this.panda.alpha = 0.45 + 0.45 * Math.abs(Math.sin(this.t * 28));
@@ -1701,11 +1825,16 @@
     // 竹竿滚动
     var scroll = this.scrollDist;
     var span = this.stalkSpan, tileH = this.tileH;
-    for (var c = 0; c < 4; c++) {
+    for (var c = 0; c < 3; c++) {
       for (var j = 0; j < this.stalkSprites[c].length; j++) {
         var ssy = ((j * tileH + scroll) % span) - tileH;
         this.stalkSprites[c][j].y = ssy;
       }
+    }
+    if (this.stalkGlow) {
+      var gcx = this.stalkX[this.stalk];
+      this.stalkGlow.x = gcx - (this.stalkW + 34) / 2;
+      this.stalkGlow.alpha = 0.72 + 0.22 * Math.sin(this.t * 3.2);
     }
     // 远景视差
     var farScroll = scroll * 0.35;
@@ -1725,6 +1854,7 @@
 
     // 虫子更新 + 碰撞
     var pandaCy = this.py + 2;
+    var stompWindow = !!this.stomp || this.landT > 0 || (this.jump && this.jump.t > 0.56);
     for (var bi = this.bugs.length - 1; bi >= 0; bi--) {
       var b = this.bugs[bi];
       if (b.type === 'c') {
@@ -1745,9 +1875,14 @@
         // 跳在空中（离地超过 22px）时不会撞到竹竿上的甲虫：鼓励用跳跃越过虫子
         if (b.type !== 'c' && this.jump && this.py < this.pandaY - 22) continue;
         var dx = this.px - b.x, dy = pandaCy - b.y;
-        var rx = b.type === 'c' ? 32 : 29, ry = b.type === 'c' ? 31 : 35;
+        var rx = b.type === 'c' ? 34 : 33, ry = b.type === 'c' ? 33 : 41;
         // 椭圆碰撞（稍偏宽松，手感更公平）
         if ((dx * dx) / ((rx + 17) * (rx + 17)) + (dy * dy) / ((ry + 18) * (ry + 18)) < 1) {
+          if (b.type !== 'c' && stompWindow) {
+            // 下压/下落踩虫：直接压掉
+            this._stompBug(b, bi);
+            continue;
+          }
           this._hitBug(b, bi);
           if (this.state !== 'playing') break;
         }
@@ -1885,6 +2020,7 @@
       if (active === this.impl) active = null;
       this.impl = null;
     }
+    restoreBodyByGame();
   };
 
   window.LCEngineGames = {
@@ -1894,6 +2030,7 @@
       c._init();
       return c;
     },
-    _active: function () { return active; }
+    _active: function () { return active; },
+    _restoreBody: restoreBodyByGame
   };
 })();

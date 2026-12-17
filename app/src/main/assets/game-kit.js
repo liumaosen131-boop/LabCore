@@ -287,76 +287,73 @@
      熊猫爬竹子美术
      ============================================================ */
   LCK.makePandaBgURL = function (W, H, dpr) {
+    // 低饱和灰绿远山 + 薄雾：把前景的亮绿大竹竿衬得清清楚楚
     var c = LCK.canvas(W, H, dpr, function (x) {
       var g = x.createLinearGradient(0, 0, 0, H);
-      g.addColorStop(0, '#082a33'); g.addColorStop(0.32, '#0f4a4a'); g.addColorStop(0.68, '#23745d'); g.addColorStop(1, '#4a9b76');
+      g.addColorStop(0, '#2d4144'); g.addColorStop(0.35, '#3f5a57'); g.addColorStop(0.7, '#5b766d'); g.addColorStop(1, '#789184');
       x.fillStyle = g; x.fillRect(0, 0, W, H);
-      // 晨阳光晕
-      var sx = W * 0.78, sy = H * 0.16;
-      var sg = x.createRadialGradient(sx, sy, 4, sx, sy, W * 0.75);
-      sg.addColorStop(0, 'rgba(255,244,190,.55)'); sg.addColorStop(0.25, 'rgba(255,225,150,.22)'); sg.addColorStop(1, 'rgba(255,220,140,0)');
+      // 顶部薄雾光
+      var sg = x.createRadialGradient(W * 0.5, H * 0.1, 10, W * 0.5, H * 0.1, W * 0.95);
+      sg.addColorStop(0, 'rgba(225,238,214,.34)'); sg.addColorStop(0.45, 'rgba(205,226,200,.12)'); sg.addColorStop(1, 'rgba(200,225,195,0)');
       x.fillStyle = sg; x.fillRect(0, 0, W, H);
-      // 斜射光柱
-      x.save(); x.globalCompositeOperation = 'lighter';
-      for (var i = 0; i < 4; i++) {
-        var lg = x.createLinearGradient(W * 0.8, 0, W * (0.1 + i * 0.12), H * 0.8);
-        lg.addColorStop(0, 'rgba(255,240,175,.12)'); lg.addColorStop(1, 'rgba(255,240,175,0)');
-        x.fillStyle = lg;
-        x.beginPath();
-        x.moveTo(W * (0.55 + i * 0.1), 0); x.lineTo(W * (0.7 + i * 0.1), 0);
-        x.lineTo(W * (0.12 + i * 0.16), H); x.lineTo(W * (-0.02 + i * 0.16), H);
-        x.closePath(); x.fill();
+      // 雾带
+      function mist(y, h, a) {
+        var mg = x.createLinearGradient(0, y - h, 0, y + h);
+        mg.addColorStop(0, 'rgba(210,228,214,0)'); mg.addColorStop(0.5, 'rgba(214,231,218,' + a + ')'); mg.addColorStop(1, 'rgba(210,228,214,0)');
+        x.fillStyle = mg; x.fillRect(0, y - h, W, h * 2);
       }
-      x.restore();
-      // 远山层次
+      mist(H * 0.26, H * 0.09, 0.18); mist(H * 0.58, H * 0.1, 0.16); mist(H * 0.84, H * 0.1, 0.14);
+      // 远山
       function hill(yBase, amp, color, alpha) {
         x.fillStyle = LCK.rgba(color, alpha);
-        x.beginPath(); x.moveTo(0, H);
-        x.lineTo(0, yBase);
+        x.beginPath(); x.moveTo(0, H); x.lineTo(0, yBase);
         for (var k = 0; k <= 6; k++) {
           var x1 = W * (k / 6), x2 = W * ((k + 1) / 6), mx = (x1 + x2) / 2;
-          x.quadraticCurveTo(mx, yBase - amp * (0.5 + (k % 3) * 0.35), x2, yBase + (k % 2) * amp * 0.25);
+          x.quadraticCurveTo(mx, yBase - amp * (0.45 + (k % 3) * 0.3), x2, yBase + (k % 2) * amp * 0.22);
         }
         x.lineTo(W, H); x.closePath(); x.fill();
       }
-      hill(H * 0.6, 60, '#0c3d3c', 0.55);
-      hill(H * 0.72, 48, '#0a3235', 0.65);
-      hill(H * 0.85, 38, '#07262c', 0.75);
-      // 萤火光点
-      var seed = 7761;
-      function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
-      for (var j = 0; j < 34; j++) {
-        var fx = rnd() * W, fy = rnd() * H, fr = 1 + rnd() * 2.4;
-        var fg = x.createRadialGradient(fx, fy, 0, fx, fy, fr * 3.4);
-        fg.addColorStop(0, 'rgba(255,248,170,.95)'); fg.addColorStop(0.35, 'rgba(255,236,130,.45)'); fg.addColorStop(1, 'rgba(255,230,120,0)');
-        x.fillStyle = fg; x.beginPath(); x.arc(fx, fy, fr * 3.4, 0, Math.PI * 2); x.fill();
-      }
-      // 暗角
-      var vg = x.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.3, W / 2, H / 2, Math.max(W, H) * 0.75);
-      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,15,18,.45)');
+      hill(H * 0.66, 54, '#2c4546', 0.48);
+      hill(H * 0.78, 42, '#263e40', 0.55);
+      hill(H * 0.9, 34, '#1e3538', 0.65);
+      // 极淡的远景竹影（不抢前景）
+      x.save();
+      var far = [[W * 0.07, 5], [W * 0.3, 4], [W * 0.5, 6], [W * 0.69, 4], [W * 0.93, 5]];
+      far.forEach(function (f, idx) {
+        x.fillStyle = 'rgba(28,58,54,.16)';
+        x.fillRect(f[0] - f[1] / 2, 0, f[1], H);
+        for (var yy = 60 + idx * 23; yy < H; yy += 120) {
+          x.fillStyle = 'rgba(24,52,48,.14)';
+          x.fillRect(f[0] - f[1] / 2 - 2, yy, f[1] + 4, 3);
+        }
+      });
+      x.restore();
+      // 柔和暗角
+      var vg = x.createRadialGradient(W / 2, H * 0.45, Math.min(W, H) * 0.32, W / 2, H / 2, Math.max(W, H) * 0.78);
+      vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,18,20,.4)');
       x.fillStyle = vg; x.fillRect(0, 0, W, H);
     });
     return LCK.toURL(c);
   };
 
   LCK.makeFarBambooURL = function () {
+    // 远景竹影：低对比灰绿色，只铺氛围
     var c = LCK.canvas(512, 256, 1, function (x) {
       x.clearRect(0, 0, 512, 256);
-      var stalks = [[40, 8, 0.55], [118, 6, 0.42], [205, 9, 0.5], [300, 7, 0.4], [392, 8, 0.52], [468, 6, 0.4]];
-      stalks.forEach(function (s, i) {
+      var stalks = [[40, 7, 0.38], [118, 5, 0.3], [205, 8, 0.36], [300, 6, 0.3], [392, 7, 0.36], [468, 5, 0.3]];
+      stalks.forEach(function (s) {
         var sx = s[0], w = s[1], a = s[2];
         var g = x.createLinearGradient(sx - w, 0, sx + w, 0);
-        g.addColorStop(0, 'rgba(6,46,40,' + (a * 0.85) + ')'); g.addColorStop(0.45, 'rgba(36,104,78,' + a + ')'); g.addColorStop(1, 'rgba(5,38,34,' + (a * 0.9) + ')');
+        g.addColorStop(0, 'rgba(18,44,42,' + (a * 0.7) + ')'); g.addColorStop(0.5, 'rgba(48,84,76,' + a + ')'); g.addColorStop(1, 'rgba(16,40,38,' + (a * 0.75) + ')');
         x.fillStyle = g; x.fillRect(sx - w / 2, 0, w, 256);
-        for (var y = 30 + i * 9; y < 256; y += 74) {
-          x.fillStyle = 'rgba(4,34,30,.35)'; x.fillRect(sx - w / 2 - 1, y, w + 2, 2.5);
+        for (var y = 40; y < 256; y += 78) {
+          x.fillStyle = 'rgba(12,34,32,.28)'; x.fillRect(sx - w / 2 - 1, y, w + 2, 2.5);
         }
-        // 远处竹叶
-        x.fillStyle = 'rgba(10,62,48,' + (a * 0.85) + ')';
-        for (var l = 0; l < 5; l++) {
-          var ly = 24 + l * 46 + i * 11, dir = l % 2 ? 1 : -1;
-          x.save(); x.translate(sx, ly); x.rotate(dir * 0.55);
-          x.beginPath(); x.ellipse(dir * 15, 0, 17, 4.2, 0, 0, Math.PI * 2); x.fill();
+        x.fillStyle = 'rgba(26,56,50,' + (a * 0.7) + ')';
+        for (var l = 0; l < 4; l++) {
+          var ly = 30 + l * 58, dir = l % 2 ? 1 : -1;
+          x.save(); x.translate(sx, ly); x.rotate(dir * 0.6);
+          x.beginPath(); x.ellipse(dir * 16, 0, 18, 4.2, 0, 0, Math.PI * 2); x.fill();
           x.restore();
         }
       });
@@ -365,51 +362,92 @@
   };
 
   LCK.makeStalkURL = function () {
-    var c = LCK.canvas(96, 320, 1, function (x) {
-      x.clearRect(0, 0, 96, 320);
-      // 竹节 (每 80px 一节，图案可竖向平铺)
-      for (var y = 0; y < 320; y += 80) {
-        // 叶片（错开在竹节附近，不跨出上下边缘）
-        var dir = (y / 80) % 2 === 0 ? 1 : -1;
+    // 明亮的粗壮竹竿（96×340 可竖向平铺）：深色描边 + 亮黄绿高光 + 粗竹节环 + 鲜叶
+    var W = 96, H = 340;
+    var c = LCK.canvas(W, H, 1, function (x) {
+      x.clearRect(0, 0, W, H);
+      // 竿身投影（贴在竿右侧，与背景拉开层次）
+      x.save();
+      x.fillStyle = 'rgba(8,24,16,.34)';
+      LCK.rrect(x, 15, -4, 78, H + 8, 12); x.fill();
+      x.restore();
+      // 竹叶（先画，压在竹竿后面作轮廓识别）
+      function leaf(cx, cy, dir, scale, alpha) {
         x.save();
-        x.translate(dir > 0 ? 62 : 34, y + 36);
-        x.rotate(dir > 0 ? 0.38 : Math.PI - 0.38);
-        var lg = x.createLinearGradient(0, -6, 34, 6);
-        lg.addColorStop(0, '#2c8f4c'); lg.addColorStop(0.55, '#63cf76'); lg.addColorStop(1, '#9be88f');
-        x.fillStyle = lg;
-        x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(16, -11, 34, -2); x.quadraticCurveTo(17, 9, 0, 0); x.fill();
-        x.strokeStyle = 'rgba(18,84,42,.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(2, 0); x.lineTo(30, -1); x.stroke();
-        // 第二片小叶
-        x.save(); x.translate(10, 0); x.rotate(dir > 0 ? 0.55 : -0.55);
-        var lg2 = x.createLinearGradient(0, -5, 24, 5);
-        lg2.addColorStop(0, '#3aa157'); lg2.addColorStop(1, '#b6f29a');
-        x.fillStyle = lg2;
-        x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(12, -8, 25, -1); x.quadraticCurveTo(12, 6, 0, 0); x.fill();
-        x.restore();
+        x.translate(cx, cy);
+        x.rotate(dir > 0 ? 0.44 : Math.PI - 0.44);
+        x.scale(scale, scale);
+        var lg = x.createLinearGradient(0, -8, 46, 8);
+        lg.addColorStop(0, '#3fae3c'); lg.addColorStop(0.5, '#8fe04d'); lg.addColorStop(1, '#e1ff9a');
+        x.fillStyle = lg; x.strokeStyle = '#1a5a24'; x.lineWidth = 2.4; x.lineJoin = 'round';
+        x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(22, -15, 46, -3); x.quadraticCurveTo(23, 12, 0, 0); x.closePath(); x.fill(); x.stroke();
+        x.strokeStyle = 'rgba(24,90,34,.75)'; x.lineWidth = 1.8;
+        x.beginPath(); x.moveTo(4, 0); x.lineTo(40, -2); x.stroke();
         x.restore();
       }
-      // 竹竿本体
-      var g = x.createLinearGradient(20, 0, 76, 0);
-      g.addColorStop(0, '#17552b'); g.addColorStop(0.18, '#2f9145'); g.addColorStop(0.42, '#79d86b'); g.addColorStop(0.55, '#b9f192'); g.addColorStop(0.72, '#4eb359'); g.addColorStop(1, '#124423');
+
+      // 竿身：粗描边 + 鲜亮黄绿渐变
+      var bx = 8, bw = 80;
+      x.save();
+      x.shadowColor = 'rgba(6,26,14,.55)'; x.shadowBlur = 10; x.shadowOffsetY = 3;
+      x.fillStyle = '#134a1c'; LCK.rrect(x, bx, -8, bw, H + 16, 13); x.fill();
+      x.restore();
+      var g = x.createLinearGradient(bx, 0, bx + bw, 0);
+      g.addColorStop(0, '#1f6a26');
+      g.addColorStop(0.12, '#48a83a');
+      g.addColorStop(0.3, '#9be24f');
+      g.addColorStop(0.44, '#e6ff9f');
+      g.addColorStop(0.56, '#b4ee5d');
+      g.addColorStop(0.76, '#5fbe3d');
+      g.addColorStop(0.92, '#2b7f2c');
+      g.addColorStop(1, '#17521f');
       x.fillStyle = g;
-      LCK.rrect(x, 20, 0, 56, 320, 7); x.fill();
-      // 细纹
-      for (var s = 0; s < 10; s++) {
-        x.fillStyle = 'rgba(8,52,24,' + (0.05 + (s % 3) * 0.03) + ')';
-        x.fillRect(24 + s * 5, 0, 1.4, 320);
+      LCK.rrect(x, bx + 3, -8, bw - 6, H + 16, 10); x.fill();
+      // 竖向纤维细纹
+      for (var s = 0; s < 12; s++) {
+        x.fillStyle = 'rgba(14,74,24,' + (0.04 + (s % 4) * 0.025) + ')';
+        x.fillRect(16 + s * 5.6, 0, 1.3, H);
       }
-      // 竹节横环
-      for (var ny = 40; ny < 320; ny += 80) {
-        x.fillStyle = 'rgba(8,48,22,.75)';
-        LCK.rrect(x, 18, ny - 4, 60, 8, 4); x.fill();
-        x.fillStyle = 'rgba(226,255,190,.55)';
-        LCK.rrect(x, 22, ny - 7, 52, 4, 2); x.fill();
-        x.fillStyle = 'rgba(255,255,255,.28)';
-        x.fillRect(30, ny - 2, 20, 2);
-        // 节处小凸环
-        x.strokeStyle = 'rgba(12,62,28,.8)'; x.lineWidth = 2;
-        x.beginPath(); x.moveTo(19, ny + 4); x.quadraticCurveTo(48, ny + 9, 77, ny + 4); x.stroke();
+      // 竹节环（每 85px 一个，粗且亮，像经典版一样一眼看出是竹子）
+      for (var ny = 42.5; ny < H; ny += 85) {
+        // 隆起
+        x.fillStyle = 'rgba(12,62,20,.86)';
+        LCK.rrect(x, 4, ny - 6, 88, 12, 6); x.fill();
+        // 亮面
+        var ng = x.createLinearGradient(0, ny - 5, 0, ny + 5);
+        ng.addColorStop(0, 'rgba(246,255,205,.96)'); ng.addColorStop(0.45, 'rgba(180,235,95,.9)'); ng.addColorStop(1, 'rgba(34,104,34,.9)');
+        x.fillStyle = ng;
+        LCK.rrect(x, 8, ny - 4, 80, 7, 3.5); x.fill();
+        x.fillStyle = 'rgba(255,255,235,.72)';
+        x.fillRect(24, ny - 3, 26, 2.2);
+        x.fillStyle = 'rgba(10,52,18,.55)';
+        x.fillRect(8, ny + 5, 80, 2.4);
       }
+      // 高光条（贯穿竿身左侧）
+      var hg = x.createLinearGradient(0, 0, 0, H);
+      hg.addColorStop(0, 'rgba(255,255,230,0)'); hg.addColorStop(0.25, 'rgba(255,255,225,.5)'); hg.addColorStop(0.5, 'rgba(255,255,230,.2)'); hg.addColorStop(0.75, 'rgba(255,255,225,.5)'); hg.addColorStop(1, 'rgba(255,255,230,0)');
+      x.fillStyle = hg;
+      LCK.rrect(x, 27, 0, 8, H, 4); x.fill();
+      // 小亮点
+      for (var d = 70; d < H; d += 85) {
+        x.fillStyle = 'rgba(255,255,235,.6)';
+        x.beginPath(); x.arc(31, d, 2.4, 0, Math.PI * 2); x.fill();
+      }
+    });
+    return LCK.toURL(c);
+  };
+
+  LCK.makeStalkGlowURL = function () {
+    // 当前竹竿的柔光提示（垫在竹竿后面）
+    var c = LCK.canvas(64, 256, 1, function (x) {
+      x.clearRect(0, 0, 64, 256);
+      var lg = x.createLinearGradient(0, 0, 64, 0);
+      lg.addColorStop(0, 'rgba(255,246,150,0)');
+      lg.addColorStop(0.28, 'rgba(255,246,150,.26)');
+      lg.addColorStop(0.5, 'rgba(255,255,210,.58)');
+      lg.addColorStop(0.72, 'rgba(255,246,150,.26)');
+      lg.addColorStop(1, 'rgba(255,246,150,0)');
+      x.fillStyle = lg; x.fillRect(0, 0, 64, 256);
     });
     return LCK.toURL(c);
   };
