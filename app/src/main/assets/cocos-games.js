@@ -32,7 +32,7 @@
       '.g-pbottom .g-propbtn.active{border-color:#ffd75e;background:rgba(255,215,94,.2);box-shadow:0 0 0 2px rgba(255,215,94,.28)}',
       '.g-pbottom .g-controls{display:grid;gap:10px;width:100%;max-width:440px;margin:0 auto}',
       '.g-pbottom .g-controls.panda3{grid-template-columns:1fr 1.08fr 1fr}',
-      '.g-jumpbtn{height:54px;border-radius:16px;border:1px solid rgba(210,255,225,.38);background:linear-gradient(180deg,rgba(58,150,108,.92),rgba(26,96,78,.95));box-shadow:0 5px 0 rgba(8,42,38,.85),0 8px 18px rgba(0,0,0,.32);color:#fff;font:800 16px/1 inherit;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;cursor:pointer}',
+      '.g-jumpbtn{height:54px;border-radius:16px;border:1px solid rgba(210,255,225,.38);background:linear-gradient(180deg,rgba(58,150,108,.92),rgba(26,96,78,.95));box-shadow:0 5px 0 rgba(8,42,38,.85),0 8px 18px rgba(0,0,0,.32);color:#fff;font:800 16px/1 inherit;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-user-drag:none;user-drag:none;cursor:pointer}',
       '.g-jumpbtn.down{background:linear-gradient(180deg,#ff9b45,#e5483a);border-color:rgba(255,224,186,.55);box-shadow:0 5px 0 rgba(112,24,18,.9),0 8px 18px rgba(0,0,0,.32);font-size:15px}',
       '.g-jumpbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(8,42,38,.85),0 4px 10px rgba(0,0,0,.3);filter:brightness(1.08)}',
       '.g-jumpbtn.down:active{box-shadow:0 2px 0 rgba(112,24,18,.9),0 4px 10px rgba(0,0,0,.3)}',
@@ -232,15 +232,32 @@
       if (ctl) {
         ctl.className = 'g-controls panda3';
         ctl.innerHTML =
-          '<button class="g-jumpbtn" id="gPandaLeft" type="button"><span style="font-size:17px">◀</span>左跳</button>' +
-          '<button class="g-jumpbtn down" id="gPandaDown" type="button"><span style="font-size:17px">▼</span>下滑</button>' +
-          '<button class="g-jumpbtn" id="gPandaRight" type="button">右跳<span style="font-size:17px">▶</span></button>';
+          '<button class="g-jumpbtn" id="gPandaLeft" type="button" draggable="false"><span style="font-size:17px">◀</span>左跳</button>' +
+          '<button class="g-jumpbtn down" id="gPandaDown" type="button" draggable="false"><span style="font-size:17px">▼</span>下滑</button>' +
+          '<button class="g-jumpbtn" id="gPandaRight" type="button" draggable="false">右跳<span style="font-size:17px">▶</span></button>';
+        // 长按保护：Android WebView 长按按钮会触发系统“选择/复制/拖拽副本”的幽灵效果并打断操作，
+        // 这里在控制区内屏蔽 touchstart 默认行为 + 右键菜单/选择/拖拽事件。
+        var blockEv = function (e) { if (e && e.cancelable) e.preventDefault(); return false; };
+        ['contextmenu', 'selectstart', 'dragstart'].forEach(function (evb) {
+          ctl.addEventListener(evb, blockEv, { passive: false });
+          self._btnBindings.push([ctl, blockEv, evb]);
+        });
+        ctl.addEventListener('touchstart', blockEv, { passive: false, capture: true });
+        self._btnBindings.push([ctl, blockEv, 'touchstart', true]);
+        // 同一条指令 110ms 内去重：防止个别机型长按时重复派发 pointerdown 导致连跳/重复触发
+        var lastCmd = '', lastT = 0;
+        var fire = function (cmd) {
+          var now = Date.now();
+          if (cmd === lastCmd && now - lastT < 110) return;
+          lastCmd = cmd; lastT = now;
+          self.cmd(cmd);
+        };
         var bind = function (id, cmd, upCmd) {
           var el = document.getElementById(id);
           if (!el) return;
           var dn = function (e) {
             if (e && e.cancelable) e.preventDefault();
-            self.cmd(cmd);
+            fire(cmd);
           };
           el.addEventListener('pointerdown', dn, { passive: false });
           self._btnBindings.push([el, dn]);
@@ -370,7 +387,7 @@
     if (this._onMsg) { try { window.removeEventListener('message', this._onMsg); } catch (e0) {} this._onMsg = null; }
     for (var i = 0; i < this._btnBindings.length; i++) {
       var bb = this._btnBindings[i];
-      try { bb[0].removeEventListener(bb[2] || 'pointerdown', bb[1]); } catch (e1) {}
+      try { bb[0].removeEventListener(bb[2] || 'pointerdown', bb[1], !!bb[3]); } catch (e1) {}
     }
     this._btnBindings = [];
     if (this.iframe) {

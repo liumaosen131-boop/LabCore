@@ -41,8 +41,10 @@ export class PandaGame {
   comboT = 0;
   prevBest = 0;
   lastTickSec = -1;
-  // 熊猫状态
+  // 熊猫状态（3 根竹竿 × 左右两侧 = 6 个可攀爬位置，lane: 0=P0左 1=P0右 2=P1左 3=P1右 4=P2左 5=P2右）
+  lane = 3;
   col = 1;
+  side = 1;
   px = 0;
   py = 0;
   prevPy = 0;
@@ -211,17 +213,18 @@ export class PandaGame {
     this.timeText.pos(W - 56, this.hudY - 1);
     this.hudLayer.addChild(this.timeText);
 
-    this.hintText = mkText('按住 ▼ 下滑撞虫 +5 · ◀ ▶ 跳竹竿 · 金太阳 +25 秒', 13, '#fffbe0', true);
+    this.hintText = mkText('按住 ▼ 下滑撞虫 +5 · ◀ ▶ 竹竿两侧跳跃换边 · 金太阳 +25 秒', 13, '#fffbe0', true);
     this.hintText.align = 'center'; this.hintText.width = W - 20;
     this.hintText.stroke = 3; this.hintText.strokeColor = 'rgba(18,38,12,.9)';
     this.hintText.pos(10, this.topY + this.pandaH * 0.5 + 10);
     this.hintText.alpha = 0;
     this.hintLayer.addChild(this.hintText);
 
-    this.col = 1;
-    this.px = this.stalkX[1] + this.pandaOff;
+    this._setLane(3);
+    this.px = this._pandaX();
     this.py = Math.min(this.botY, Math.max(this.topY, H * 0.44));
     this.panda.pos(this.px, this.py);
+    this.panda.scaleX = 1;
 
     this._bindInput();
     this._refreshHud();
@@ -265,13 +268,24 @@ export class PandaGame {
     });
   }
 
+  _setLane(n: number): void {
+    this.lane = Math.max(0, Math.min(5, n));
+    this.col = Math.floor(this.lane / 2);
+    this.side = (this.lane % 2 === 0) ? -1 : 1;
+  }
+  _pandaX(): number { return this.stalkX[this.col] + this.side * this.pandaOff; }
+  _laneX(n: number): number {
+    const c = Math.floor(n / 2), sd = (n % 2 === 0) ? -1 : 1;
+    return this.stalkX[c] + sd * this.pandaOff;
+  }
+
   _overlay(html: string): void { bridge.post({ t: 'overlay', html: html }); }
   _hideOverlay(): void { bridge.post({ t: 'hideOverlay' }); }
 
   _showIntro(): void {
     this.state = 'intro';
     bridge.post({ t: 'meta', canPause: false });
-    bridge.post({ t: 'hud', score: 0, sub: '60 秒挑战 · 下滑撞虫 +5 · 金太阳 +25 秒' });
+    bridge.post({ t: 'hud', score: 0, sub: '60 秒挑战 · 竹竿两侧可爬 · 下滑撞虫 +5' });
     this._overlay(
       '<div class="g-ovcard g-ovpremium">' +
       '<div class="g-ovemoji">🐼</div>' +
@@ -279,7 +293,7 @@ export class PandaGame {
       '<p class="g-ovlead">经典玩法复刻：60 秒倒计时，熊猫抱着竹竿往上爬，虫子从下面爬上来，按住「下滑」冲下去把它们全撞飞！</p>' +
       '<div class="g-ovlist">' +
       '<div><i>⬇️🐞</i><span>按住「▼ 下滑」（或向下滑屏 / 按 ↓ 键）快速滑下去，滑过的虫子全撞飞，每只 <b>+5 分</b></span></div>' +
-      '<div><i>⬅️➡️</i><span>「◀ 左跳 / 右跳 ▶」（或左右滑屏 / 方向键）在 3 根竹竿间跳跃换竿</span></div>' +
+      '<div><i>⬅️➡️</i><span>「◀ 左跳 / 右跳 ▶」（或左右滑屏 / 方向键）在 3 根竹竿的左右两侧（共 6 个位置）间跳跃换边换竿，每根竹竿两边都能爬</span></div>' +
       '<div><i>💥</i><span>没下滑时撞到虫子会被打落一段（不扣分、不结束），松手后自动再往上爬</span></div>' +
       '<div><i>🌻</i><span>吃到金太阳花 <b>倒计时 +25 秒</b>，时间到结算本局得分</span></div>' +
       '</div>' +
@@ -310,8 +324,8 @@ export class PandaGame {
     this.lastTickSec = -1;
     this.prevBest = 0;
     try { this.prevBest = this.api.best('panda') || 0; } catch (e) {}
-    this.col = 1;
-    this.px = this.stalkX[1] + this.pandaOff;
+    this._setLane(3);
+    this.px = this._pandaX();
     this.py = Math.min(this.botY, Math.max(this.topY, this.H * 0.44));
     this.prevPy = this.py;
     this.jump = null; this.queuedDir = 0;
@@ -347,10 +361,10 @@ export class PandaGame {
   _inputDir(dir: number): void {
     if (this.destroyed || this.paused || this.state !== 'playing') return;
     this.sound.unlock();
-    const target = this.col + dir;
+    const target = this.lane + dir;
     if (this.jump) { this.queuedDir = dir; return; }
     if (this.stunT > 0) return;
-    if (target < 0 || target > 2) {
+    if (target < 0 || target > 5) {
       this.sound.bump();
       const self = this;
       addAnim(this, this.panda, { rotation: dir * 0.16 }, 0.06, 'outQuad', 0, function () { addAnim(self, self.panda, { rotation: 0 }, 0.12, 'outBack'); });
@@ -360,12 +374,12 @@ export class PandaGame {
   }
 
   _startJump(dir: number): void {
-    const target = this.col + dir;
-    if (target < 0 || target > 2) return;
-    const fromX = this.stalkX[this.col] + this.pandaOff;
-    const toX = this.stalkX[target] + this.pandaOff;
+    const target = this.lane + dir;
+    if (target < 0 || target > 5) return;
+    const fromX = this.px;
+    const toX = this._laneX(target);
     this.jump = { dir: dir, fromX: fromX, toX: toX, t: 0 };
-    this.col = target;
+    this._setLane(target);
     this.queuedDir = 0;
     this.slideT = 0;
     this.sound.poleJump();
@@ -392,7 +406,7 @@ export class PandaGame {
   _spawnBug(type?: string, forceCol?: number, forceSide?: number): any {
     const T = this.tex;
     let col = forceCol == null ? K.rnd(0, 2) : forceCol;
-    let side = forceSide == null ? (Math.random() < 0.68 ? 1 : -1) : forceSide;
+    let side = forceSide == null ? (Math.random() < 0.5 ? 1 : -1) : forceSide;
     // 避免同竿同侧底部重叠
     for (let tries = 0; tries < 6; tries++) {
       let busy = false;
@@ -657,7 +671,7 @@ export class PandaGame {
     }
 
     // ---- 跳跃 ----
-    const targetX = this.stalkX[this.col] + this.pandaOff;
+    const targetX = this._pandaX();
     if (this.jump) {
       if (playing) this.jump.t += dt / this.jumpDur;
       const p = Math.min(1, this.jump.t);
@@ -670,8 +684,8 @@ export class PandaGame {
         for (let d = 0; d < 3; d++) addParticle(this, this.tex.dust, this.px + K.rand(-10, 10), this.py + this.pandaH * 0.34, { size: K.rand(9, 15), vx: K.rand(-45, 45), vy: K.rand(-30, 5), ay: 40, life: K.rand(0.2, 0.34), vr: 0, shrink: false });
         if (this.queuedDir) {
           const qd = this.queuedDir; this.queuedDir = 0;
-          const nt = this.col + qd;
-          if (nt >= 0 && nt <= 2 && this.stunT <= 0) this._startJump(qd);
+          const nt = this.lane + qd;
+          if (nt >= 0 && nt <= 5 && this.stunT <= 0) this._startJump(qd);
         }
       }
     } else {
@@ -701,7 +715,8 @@ export class PandaGame {
     } else {
       this.panda.rotation = sliding ? Math.sin(this.t * 24) * 0.05 : 0;
     }
-    this.panda.scaleX = sx; this.panda.scaleY = sy;
+    const face = this.side < 0 ? -1 : 1;
+    this.panda.scaleX = sx * face; this.panda.scaleY = sy;
     if (this.invT > 0 && playing) this.panda.alpha = 0.45 + 0.45 * Math.abs(Math.sin(this.t * 26));
     else this.panda.alpha = 1;
     if (this.shieldOn) {
@@ -717,15 +732,15 @@ export class PandaGame {
     if (playing) {
       this.spawnT -= dt;
       while (this.spawnT <= 0) {
-        const gap = K.lerp(1.05, 0.54, progress) * K.rand(0.86, 1.16);
+        const gap = K.lerp(0.96, 0.50, progress) * K.rand(0.86, 1.16);
         this.spawnT += gap;
         this._spawnBug();
         const r = Math.random();
-        if (r < 0.16 + 0.26 * progress) {
+        if (r < 0.18 + 0.28 * progress) {
           // 额外再来一只（换竿/换侧）
           const c1 = this.bugs[this.bugs.length - 1].col;
           const c2 = (c1 + 1 + K.rnd(0, 1)) % 3;
-          this._spawnBug(null, c2, Math.random() < 0.65 ? 1 : -1);
+          this._spawnBug(undefined, c2, Math.random() < 0.5 ? 1 : -1);
         }
       }
       this.sunT -= dt;
@@ -765,13 +780,13 @@ export class PandaGame {
       if (sliding && b.col === this.col) {
         const lo = Math.min(this.prevPy, this.py) - (pandaHalfH + b.h * 0.42);
         const hi = Math.max(this.prevPy, this.py) + (pandaHalfH + b.h * 0.42);
-        if (b.y >= lo && b.y <= hi && Math.abs(b.x - this.px) < this.poleW * 1.15) {
+        if (b.y >= lo && b.y <= hi && Math.abs(b.x - this.stalkX[this.col]) < this.poleW * 1.08) {
           this._squashBug(b);
           continue;
         }
       }
-      // 非下滑状态的碰撞（只有熊猫所在一侧的虫子会撞到）
-      if (!this.jump && this.invT <= 0 && this.stunT <= 0 && b.col === this.col && b.side > 0) {
+      // 非下滑状态的碰撞（熊猫在竹竿哪一侧，就只有同竿同侧的虫子会撞到）
+      if (!this.jump && this.invT <= 0 && this.stunT <= 0 && b.col === this.col && b.side === this.side) {
         const dx = Math.abs(b.x - this.px);
         const dy = Math.abs(b.y - this.py);
         if (dx < pandaHalfW + b.w * 0.28 && dy < pandaHalfH + b.h * 0.34) {

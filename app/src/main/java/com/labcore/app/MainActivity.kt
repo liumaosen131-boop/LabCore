@@ -58,6 +58,9 @@ class MainActivity : Activity() {
         web = WebView(this)
         web.setBackgroundColor(Color.parseColor("#F3F6FA"))
         web.overScrollMode = View.OVER_SCROLL_NEVER
+        // 屏蔽系统长按菜单/长按拖拽（小游戏里长按按钮会弹出“复制/拖拽副本”的幽灵效果并打断操作）
+        web.isLongClickable = false
+        web.setOnLongClickListener { true }
 
         with(web.settings) {
             javaScriptEnabled = true
