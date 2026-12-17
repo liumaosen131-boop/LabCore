@@ -1,17 +1,18 @@
 /**
  * EscapeGame.ts — 密室出逃拯救国王（Cocos Creator 3.8.6 · 内置 2D 物理 Box2D）
  *
- * 按原版实机录屏还原的核心机制（不包含红包/转盘/客服等外围系统）：
- *  1. 上方密室：石头堆在顶部木板（储石槽）上，木板右侧留出竖向溜槽；消除下方方块时整间密室震动、
- *     国王抬盾放行，新石头从顶部成批落下，顺着右侧溜槽滚落到棋盘上；
- *  2. 下方棋盘：10×10 灰色圆角方块（绿/橙「+」），每块存活方块都有静态碰撞体，石头会真实地压在方块上、
- *     堆叠、滚动；点击「同色且上下左右相连 ≥3 块」消除后，对应碰撞体关闭形成空洞，石头从洞里掉下去；
- *  3. 石头销毁计数：从棋盘底部掉出，或撞上国王盾牌、左侧尖刺、机关地板，都会碎裂并计入「消除X块石头：x/N」；
- *  4. 道具：延时（+15 秒）/ 炸弹（3×3）/ 换一换（重排并保证有解），次数用完看本地模拟广告补充；
+ * 玩法：
+ *  1. 下方 10×10 棋盘：标准「滑动交换三消」——按住一个方块向上/下/左/右滑动到相邻方块交换，
+ *     交换后横/竖连成 ≥3 个同色方块即消除（4 种颜色：绿/橙/蓝/紫），凑不成三连自动换回原位；
+ *     消除后方块下落补位、顶部补充新方块，可连锁消除；棋盘始终保证有可走步，无解自动重排。
+ *  2. 上方物理密室：开局储石槽里堆满大块岩石（直径 ≈ 棋盘格 1.2 倍），全部是动态刚体（重力/碰撞/挤压）。
+ *     每次三消成功 → 密室震动、木板中间两块「抽离」打开机关口 → 石头真实滚落进密室，互相挤压碰撞；
+ *     顶部同时按批次补石（目标 60/90/120/150）。
+ *  3. 石头掉进尖刺坑 / 撞上左侧壁刺 / 被国王盾牌挡住 / 落到国王平台，都会碎裂并计入「已消除石头」。
+ *  4. 道具：延时（+15 秒）/ 炸弹（3×3）/ 换一换（重排并保证有解），次数用完看本地模拟广告补充。
  *  5. 4 关（60/90/120/150 块），排行榜 / 累计石头数用 sys.localStorage 存本机。
  *
- * 约束：全部节点 / UI / 美术由代码动态创建（Graphics + Label），无外网资源；
- *      物理使用 RigidBody2D / BoxCollider2D / CircleCollider2D + 传感器区域。
+ * 约束：全部节点 / UI / 美术由代码动态创建（Graphics + Label），无外网资源。
  */
 import {
   Node, UITransform, Graphics, Label, Color, Layers, Vec2, Size,
@@ -24,19 +25,26 @@ import { bridge, api } from './GameBridge';
 const UI_LAYER = Layers.Enum.UI_2D;
 const COLS = 10;
 const ROWS = 10;
-const MIN_GROUP = 3;            // 同色相连 ≥3 可消除（可调）
+const NUM_COLORS = 4;
+const TILE_COLORS = [
+  { fill: '#58c84a', dark: '#2f8a2e', fx: '#5fd24f' },   // 绿
+  { fill: '#f08a3c', dark: '#a9521c', fx: '#ff9a4a' },   // 橙
+  { fill: '#3f93e6', dark: '#1f5aa6', fx: '#6ab6ff' },   // 蓝
+  { fill: '#9b63e8', dark: '#5a2f9c', fx: '#b98cff' },   // 紫
+];
 const STORE_KEY = 'lc_escape_v1';
-const MAX_ACTIVE_STONES = 56;   // 同屏动态刚体上限，其余排队/进对象池复用
-const MAX_SPAWN_RATE = 16;      // 每秒最多从顶部放出的石头数
-/** Cocos 2D 物理换算：1 物理单位 = 32 像素；RigidBody2D.linearVelocity 为物理单位（米/秒） */
+const MAX_ACTIVE_STONES = 72;   // 同屏动态刚体上限，其余进对象池复用
+const SPAWN_RATE = 24;          // 顶部补石速度（块/秒）
+/** Cocos 2D 物理换算：1 物理单位 = 32 像素；RigidBody2D.linearVelocity 单位为米/秒 */
 const PHYSICS_PTM = 32;
+const MAX_SPEED_PX = 900;       // 石头限速（像素/秒），防穿木板
 
-// 关卡配置：目标石头数 / 额外多放的石头（保证目标一定能达成）/ 倒计时(秒) / 开局预挖空洞 / 名称
+// 关卡配置：目标石头数 / 额外多放的石头（保证目标一定能达成）/ 倒计时(秒) / 名称
 const LEVELS = [
-  { target: 60,  bonus: 10, time: 100, holes: 0,  name: '石室初醒' },
-  { target: 90,  bonus: 12, time: 120, holes: 8,  name: '机关长廊' },
-  { target: 120, bonus: 14, time: 140, holes: 14, name: '尖刺史室' },
-  { target: 150, bonus: 16, time: 160, holes: 20, name: '王座密室' },
+  { target: 60,  bonus: 10, time: 100, name: '石室初醒' },
+  { target: 90,  bonus: 12, time: 120, name: '机关长廊' },
+  { target: 120, bonus: 14, time: 140, name: '尖刺史室' },
+  { target: 150, bonus: 16, time: 160, name: '王座密室' },
 ];
 
 interface Stone {
@@ -50,13 +58,32 @@ interface Stone {
   killBy: string;
 }
 
+interface Tile {
+  node: Node;
+  g: Graphics;
+  color: number;
+  x: number;
+  y: number;
+}
+
 interface TileFx {
   x: number;
   y: number;
   size: number;
   color: string;
-  t: number;     // 从 -delay 开始计时
+  t: number;
   dur: number;
+}
+
+interface MoveAnim {
+  tile: Tile;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  dur?: number;
+  delay?: number;
+  scale?: boolean;
 }
 
 export class EscapeGame {
@@ -77,10 +104,10 @@ export class EscapeGame {
 
   // ---------- 本地存档 ----------
   stats: any = {
-    maxClearedLevel: 0,      // 已通关的最高关卡（1~4，0=还没通关）
-    totalStones: 0,          // 累计消除石头数
-    bestRunStones: 0,        // 单次游玩最多消除石头数
-    recent: [] as any[],     // 最近成绩
+    maxClearedLevel: 0,
+    totalStones: 0,
+    bestRunStones: 0,
+    recent: [] as any[],
     props: { time: 2, bomb: 2, shuffle: 2 },
   };
 
@@ -92,23 +119,29 @@ export class EscapeGame {
   destroyedCount = 0;      // 本关已消除石头（核心目标计数）
   runStones = 0;           // 本次游玩（跨关累计）消除石头
   totalStonesInLevel = 70;
-  reserve = 0;             // 尚未放出到世界的石头数
-  spawnQueue = 0;          // 已预约、等待从顶部放出的石头数
+  reserve = 0;             // 还没从顶部放进来的石头（预备队）
+  spawnQueue = 0;          // 已排好队、等待从顶部落下的石头
   spawnAcc = 0;
-  initialBatch = 38;       // 开局先放进储石槽的石头数
-  spawnPerTile = 0.75;     // 每消除一格方块平均放行的石头数（按可消除格子数分摊剩余预备石头）
-  createdCount = 0;        // 已创建的石头刚体节点总数（≤ MAX_ACTIVE_STONES）
+  pileMax = 52;            // 储石槽一次能堆满的石头数（按几何容量算）
+  initialPile = 52;        // 开局先堆进储石槽的石头数
+  spawnPerTile = 0.5;      // 每次消除方块额外补石系数
+  createdCount = 0;
   recorded = false;
   bombMode = false;
   clearedTiles = 0;
+  chain = 0;
 
-  // 棋盘：0=绿 1=橙 -1=已消除
-  grid: number[] = new Array(COLS * ROWS).fill(-1);
-  tileCols: any[] = new Array(COLS * ROWS).fill(null);
+  // 棋盘数据（标准三消：始终满盘，格子颜色 0..3）
+  grid: number[] = new Array(COLS * ROWS).fill(0);
+  tileAt: (Tile | null)[] = new Array(COLS * ROWS).fill(null);
+  tilePool: Tile[] = [];
+  boardBusy = false;
+  anim: { kind: string; t: number; dur: number; moves: MoveAnim[]; cb: (() => void) | null; ease: string } | null = null;
+  drag: { idx: number; x: number; y: number } | null = null;
 
   // 几何布局（全部按竖屏实际像素计算，左上角为原点、y 向下）
   geo: any = {};
-  stoneRadius = 6;
+  stoneRadius = 18;
 
   // 节点
   menuRoot: Node | null = null;
@@ -117,9 +150,13 @@ export class EscapeGame {
   bgGfx: Graphics | null = null;
   roomVisual: Node | null = null;
   roomGfx: Graphics | null = null;
+  slatLayer: Node | null = null;
+  slatNodeA: Node | null = null;
+  slatNodeB: Node | null = null;
   kingNode: Node | null = null;
   shieldNode: Node | null = null;
   boardGfx: Graphics | null = null;
+  tileLayer: Node | null = null;
   stoneLayer: Node | null = null;
   fxGfx: Graphics | null = null;
   uiGfx: Graphics | null = null;
@@ -127,15 +164,21 @@ export class EscapeGame {
   // 物理对象
   stones: Stone[] = [];
   pool: Stone[] = [];
-  spikeSensor: any = null;
-  floorSensor: any = null;
-  bottomSensor: any = null;
+  pitSensor: any = null;
+  wallSpikeSensor: any = null;
+  platSensor: any = null;
   shieldBody: any = null;
+  slatColA: any = null;
+  slatColB: any = null;
+  hatchOpen = false;
 
   // 机关 / 表现状态
   roomShakeT = 0;
   kingPulseT = 0;
   kingBaseAngle = -7;
+  hatchT = -1;             // <0 关闭待机；>=0 正在抽离开关动画
+  hatchQueue = 0;
+  hatchK = 0;
 
   // HUD / 文本引用
   targetLabel: any = null;
@@ -163,6 +206,7 @@ export class EscapeGame {
 
   // 输入
   private _offDown: (() => void) | null = null;
+  private _offMove: (() => void) | null = null;
   private _offUp: (() => void) | null = null;
 
   // 音效
@@ -185,7 +229,6 @@ export class EscapeGame {
     } catch (e) {}
     this._bindInput();
     this._buildMenu();
-    // 场景与入口场景都准备好了，通知外层隐藏 loading
     bridge.post({ t: 'ready' });
   }
 
@@ -362,11 +405,23 @@ export class EscapeGame {
   }
 
   /* ============================================================
-     输入绑定
+     输入绑定（按下 / 拖动 / 抬起 —— 支持滑动交换）
      ============================================================ */
   private _bindInput(): void {
     this._offDown = onPointer('down', (x: number, y: number) => this._onDown(x, y));
-    this._offUp = onPointer('up', () => {});
+    this._offMove = onPointer('move', (x: number, y: number) => this._onMove(x, y));
+    this._offUp = onPointer('up', () => { this.drag = null; });
+  }
+  private _boardCellAt(x: number, y: number): number {
+    const b = this.geo.board;
+    if (!b) return -1;
+    if (x < b.x || x > b.x + b.size || y < b.y || y > b.y + b.size) return -1;
+    const col = Math.floor((x - b.x) / (b.cell + b.gap));
+    const row = Math.floor((y - b.y) / (b.cell + b.gap));
+    if (col < 0 || col >= COLS || row < 0 || row >= ROWS) return -1;
+    if (x > b.x + col * (b.cell + b.gap) + b.cell) return -1;
+    if (y > b.y + row * (b.cell + b.gap) + b.cell) return -1;
+    return row * COLS + col;
   }
   private _onDown(x: number, y: number): void {
     if (this.destroyed) return;
@@ -403,21 +458,41 @@ export class EscapeGame {
         if (this._inRect(x, y, this.propRects[i])) { this._onPropTap(this.propRects[i].key); return; }
       }
       // 棋盘
-      const b = this.geo.board;
-      if (x >= b.x && x <= b.x + b.size && y >= b.y && y <= b.y + b.size) {
-        const col = Math.floor((x - b.x) / (b.cell + b.gap));
-        const row = Math.floor((y - b.y) / (b.cell + b.gap));
-        if (col >= 0 && col < COLS && row >= 0 && row < ROWS) {
-          const px = b.x + col * (b.cell + b.gap);
-          const py = b.y + row * (b.cell + b.gap);
-          if (x <= px + b.cell && y <= py + b.cell) this._onTileTap(row * COLS + col);
+      const idx = this._boardCellAt(x, y);
+      if (idx >= 0) {
+        if (this.bombMode) {
+          if (this.boardBusy) { this._toast('等方块落稳再放炸弹'); return; }
+          this.bombMode = false;
+          this._drawUi();
+          this._refreshPropLabels();
+          this._detonate(idx);
+          return;
         }
+        if (!this.boardBusy && !this.anim) this.drag = { idx: idx, x: x, y: y };
       }
+      return;
     }
+  }
+  private _onMove(x: number, y: number): void {
+    if (!this.drag) return;
+    if (this.view !== 'play' || this.state !== 'playing' || this.paused || this.modal) { this.drag = null; return; }
+    const b = this.geo.board;
+    const dx = x - this.drag.x, dy = y - this.drag.y;
+    const th = Math.max(11, b.cell * 0.34);
+    if (Math.abs(dx) < th && Math.abs(dy) < th) return;
+    const idx1 = this.drag.idx;
+    this.drag = null;
+    if (this.boardBusy || this.anim) return;
+    const r = Math.floor(idx1 / COLS), c = idx1 % COLS;
+    let r2 = r, c2 = c;
+    if (Math.abs(dx) >= Math.abs(dy)) c2 = c + (dx > 0 ? 1 : -1);
+    else r2 = r + (dy > 0 ? 1 : -1);
+    if (r2 < 0 || r2 >= ROWS || c2 < 0 || c2 >= COLS) return;
+    this._trySwap(idx1, r2 * COLS + c2);
   }
 
   /* ============================================================
-     主界面（极简：标题 / 王座国王 / 开始游戏 / 排行榜 / 玩法说明）
+     主界面（标题 / 王座国王 / 开始游戏 / 排行榜 / 玩法说明）
      ============================================================ */
   private _buildMenu(): void {
     this._closeModal();
@@ -425,12 +500,15 @@ export class EscapeGame {
     this._destroyNode(this.menuRoot);
     this.playRoot = null;
     this.menuRoot = null;
-    this.boardGfx = null; this.stoneLayer = null; this.fxGfx = null; this.uiGfx = null;
-    this.roomVisual = null; this.roomGfx = null; this.kingNode = null; this.shieldNode = null; this.bgGfx = null;
+    this.boardGfx = null; this.tileLayer = null; this.stoneLayer = null; this.fxGfx = null; this.uiGfx = null;
+    this.roomVisual = null; this.roomGfx = null; this.slatLayer = null; this.slatNodeA = null; this.slatNodeB = null;
+    this.kingNode = null; this.shieldNode = null; this.bgGfx = null;
     this.stones = []; this.pool = [];
-    this.tileCols = new Array(COLS * ROWS).fill(null);
+    this.tileAt = new Array(COLS * ROWS).fill(null); this.tilePool = [];
+    this.anim = null; this.drag = null; this.boardBusy = false;
     this.particles = []; this.rings = []; this.floaters = []; this.tileFx = [];
-    this.spikeSensor = null; this.floorSensor = null; this.bottomSensor = null; this.shieldBody = null;
+    this.pitSensor = null; this.wallSpikeSensor = null; this.platSensor = null; this.shieldBody = null;
+    this.slatColA = null; this.slatColB = null; this.hatchT = -1; this.hatchQueue = 0; this.hatchK = 0;
     this.view = 'menu';
     this.state = 'idle';
     this.paused = false;
@@ -442,7 +520,6 @@ export class EscapeGame {
     const W = this.W, H = this.H, sat = this.sat, sab = this.sab;
 
     const g = this._newGfx(m, 'menuBg');
-    // 深色城堡背景 + 砖墙纹理
     this._rect(g, 0, 0, W, H, '#1a1028');
     this._rect(g, 0, 0, W, H * 0.5, '#241637');
     this._rect(g, 0, H * 0.5, W, H * 0.5, '#170e24');
@@ -458,9 +535,9 @@ export class EscapeGame {
       }
     }
 
-    const title = this._label(m, '密室出逃拯救国王', Math.min(31, W * 0.082), '#ffe9a8', true, W / 2, sat + 112, W - 24, 'center', 4, '#3a1c08');
+    const title = this._label(m, '密室出逃拯救国王', Math.min(31, W * 0.082), '#ffe9a8', true, W / 2, sat + 104, W - 24, 'center', 4, '#3a1c08');
     title.label.lineHeight = Math.round(title.label.fontSize * 1.25);
-    this._label(m, '消除方块 · 放石滚落 · 救出国王', Math.min(13.5, W * 0.037), '#d9c8ff', false, W / 2, sat + 144, W - 24);
+    this._label(m, '滑动三消 · 机关放石 · 救出国王', Math.min(13.5, W * 0.037), '#d9c8ff', false, W / 2, sat + 136, W - 24);
 
     // 按钮区（从底部往上排，适配矮屏）
     const bw = Math.min(256, W - 64);
@@ -470,10 +547,31 @@ export class EscapeGame {
     const by3 = H - sab - 34 - bh * 3 - gap * 2;
     const by2 = by3 + bh + gap;
     const by1 = by2 + bh + gap;
-    const kingY = Math.max(sat + 255, (sat + 172 + by1 - 14) / 2);
-    const ks = Math.max(0.5, Math.min(1.0, (by1 - 18 - (sat + 170)) / 215, (W - 60) / 240));
+    const stageTop = sat + 164;
+    const stageBottom = by1 - 12;
+    const stageH = Math.max(180, stageBottom - stageTop);
+    const ks = Math.max(1.05, Math.min(2.35, (stageH - 46) / 128, (W - 96) / 150));
+    const feetY = stageBottom - 6;
+    const cy = feetY - 100 * ks;   // 王座中心
 
-    this._drawKingThrone(g, W / 2, kingY, ks);
+    // 王座背景
+    this._drawThroneBack(g, W / 2, cy, ks);
+
+    // Q 版国王（与关卡内同一套矢量绘制，独立节点便于缩放）
+    const kw = this._newNode('menuKing', m, W / 2, feetY);
+    const kg = this._newGfx(kw, 'menuKingG');
+    this._drawKingBody(kg, ks);
+
+    // 盾牌
+    const sw = this._newNode('menuShield', m, W / 2 + 35 * ks, feetY - 41 * ks);
+    sw.angle = this.kingBaseAngle;
+    sw.setScale(ks * 0.98, ks * 0.98, 1);
+    const sg = this._newGfx(sw, 'menuShieldG');
+    this._drawShieldShape(sg, 24, 62);
+
+    // 台阶
+    this._rr(g, W / 2 - 70 * ks, feetY - 3, 140 * ks, 13 * ks, 5 * ks, '#5a3a78', '#c9a6ff', 1.5);
+    this._rr(g, W / 2 - 86 * ks, feetY + 10 * ks, 172 * ks, 12 * ks, 5 * ks, '#452c5e', '#8f79c8', 1.5);
 
     const btnFill = (y: number, primary: boolean) => {
       if (primary) {
@@ -508,65 +606,35 @@ export class EscapeGame {
   }
 
   private _startFromMenu(): void {
-    const nextIdx = Math.min(LEVELS.length - 1, this.stats.maxClearedLevel || 0); // 0→第1关, 1→第2关 …
+    const nextIdx = Math.min(LEVELS.length - 1, this.stats.maxClearedLevel || 0);
     this.runStones = 0;
     this._startLevel(nextIdx);
   }
 
-  /** 主界面中间的王座国王占位图（纯 Graphics 绘制） */
-  private _drawKingThrone(g: Graphics, cx: number, cy: number, s: number): void {
-    const P = (lx: number, ly: number) => ({ x: cx + lx * s, y: cy + ly * s });
-    this._circle(g, cx, cy + 6 * s, 96 * s, '#ffcf5e', undefined, 0, 0.07);
-    this._circle(g, cx, cy + 6 * s, 70 * s, '#ffcf5e', undefined, 0, 0.08);
-    const back = P(0, -34);
-    this._rr(g, back.x - 44 * s, back.y - 46 * s, 88 * s, 108 * s, 16 * s, '#6b2d7a', '#f2c24d', 3 * s);
-    this._rr(g, back.x - 32 * s, back.y - 34 * s, 64 * s, 82 * s, 10 * s, '#8f3fa3', '#c98bff', 1.5 * s);
-    this._circle(g, back.x, back.y - 12 * s, 7 * s, '#ff5d7a', '#ffd1dc', 1.5 * s);
-    this._rr(g, back.x - 56 * s, back.y + 30 * s, 24 * s, 30 * s, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
-    this._rr(g, back.x + 32 * s, back.y + 30 * s, 24 * s, 30 * s, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
-    const body = P(0, 20);
-    this._rr(g, body.x - 25 * s, body.y - 16 * s, 50 * s, 56 * s, 14 * s, '#c73b3b', '#6d1818', 2 * s);
-    this._rect(g, body.x - 25 * s, body.y + 14 * s, 50 * s, 7 * s, '#f2c24d');
-    this._circle(g, body.x, body.y + 17.5 * s, 4 * s, '#fff0a0', '#8a5a12', 1 * s);
-    this._rr(g, body.x - 27 * s, body.y - 20 * s, 54 * s, 12 * s, 6 * s, '#f2f2f2', '#b8b8b8', 1.5 * s);
-    const head = P(0, -12);
-    this._circle(g, head.x, head.y, 18 * s, '#f4c79c', '#8a5a3a', 2 * s);
-    g.fillColor = this._col('#f7f7f7');
-    g.moveTo(head.x - 13 * s, -(head.y + 5 * s));
-    g.lineTo(head.x + 13 * s, -(head.y + 5 * s));
-    g.lineTo(head.x + 8 * s, -(head.y + 27 * s));
-    g.lineTo(head.x, -(head.y + 36 * s));
-    g.lineTo(head.x - 8 * s, -(head.y + 27 * s));
-    g.close(); g.fill();
-    this._circle(g, head.x - 6 * s, head.y - 2 * s, 2 * s, '#2a1a1a');
-    this._circle(g, head.x + 6 * s, head.y - 2 * s, 2 * s, '#2a1a1a');
-    this._circle(g, head.x - 11 * s, head.y + 4 * s, 2.6 * s, '#f39b9b', undefined, 0, 0.8);
-    this._circle(g, head.x + 11 * s, head.y + 4 * s, 2.6 * s, '#f39b9b', undefined, 0, 0.8);
-    const crownY = head.y - 16 * s;
-    g.fillColor = this._col('#ffd24d');
-    g.moveTo(head.x - 17 * s, -crownY);
-    g.lineTo(head.x - 18 * s, -(crownY - 18 * s));
-    g.lineTo(head.x - 8 * s, -(crownY - 9 * s));
-    g.lineTo(head.x, -(crownY - 22 * s));
-    g.lineTo(head.x + 8 * s, -(crownY - 9 * s));
-    g.lineTo(head.x + 18 * s, -(crownY - 18 * s));
-    g.lineTo(head.x + 17 * s, -crownY);
-    g.close(); g.fill();
-    g.lineWidth = 2 * s; g.strokeColor = this._col('#8a5a12');
-    g.moveTo(head.x - 17 * s, -crownY); g.lineTo(head.x - 18 * s, -(crownY - 18 * s)); g.lineTo(head.x - 8 * s, -(crownY - 9 * s)); g.lineTo(head.x, -(crownY - 22 * s)); g.lineTo(head.x + 8 * s, -(crownY - 9 * s)); g.lineTo(head.x + 18 * s, -(crownY - 18 * s)); g.lineTo(head.x + 17 * s, -crownY); g.stroke();
-    this._circle(g, head.x, crownY - 10 * s, 3 * s, '#ff4d6a');
-    // 右手举着的金盾
-    const sh = P(42, 18);
-    this._rr(g, sh.x - 13 * s, sh.y - 26 * s, 26 * s, 50 * s, 12 * s, '#f2c24d', '#8a5a12', 2.5 * s);
-    this._rr(g, sh.x - 8 * s, sh.y - 19 * s, 16 * s, 36 * s, 8 * s, '#e59a2c', '#fff0a0', 1.2 * s);
-    this._rect(g, sh.x - 2 * s, sh.y - 14 * s, 4 * s, 26 * s, '#fff0a0');
-    this._rect(g, sh.x - 8 * s, sh.y - 4 * s, 16 * s, 4 * s, '#fff0a0');
-    const step = P(0, 72);
-    this._rr(g, step.x - 64 * s, step.y, 128 * s, 14 * s, 5 * s, '#5a3a78', '#c9a6ff', 1.5 * s);
-    this._rr(g, step.x - 78 * s, step.y + 14 * s, 156 * s, 12 * s, 5 * s, '#452c5e', '#8f79c8', 1.5 * s);
-    for (let i = 0; i < 3; i++) {
-      this._circle(g, cx - (66 - i * 5) * s, cy + (58 - i * 4) * s, (9 - i) * s, '#9a9da6', '#55585f', 1.5);
-      this._circle(g, cx + (66 - i * 5) * s, cy + (58 - i * 4) * s, (9 - i) * s, '#9a9da6', '#55585f', 1.5);
+  /** 主界面王座背景（纯 Graphics） */
+  private _drawThroneBack(g: Graphics, cx: number, cy: number, s: number): void {
+    this._circle(g, cx, cy, 100 * s, '#ffcf5e', undefined, 0, 0.07);
+    this._circle(g, cx, cy, 72 * s, '#ffcf5e', undefined, 0, 0.08);
+    const bw = 88 * s, bh = 246 * s, top = cy - bh * 0.56;
+    this._rr(g, cx - bw / 2, top, bw, bh, 18 * s, '#6b2d7a', '#f2c24d', 3.2 * s);
+    this._rr(g, cx - bw / 2 + 11 * s, top + 11 * s, bw - 22 * s, bh - 22 * s, 12 * s, '#8f3fa3', '#c98bff', 1.6 * s);
+    // 椅背宝石与金纹
+    this._circle(g, cx, top + 34 * s, 8 * s, '#ff5d7a', '#ffd1dc', 1.6 * s);
+    this._circle(g, cx - 6 * s, top + 32 * s, 2.4 * s, '#ffffff', undefined, 0, 0.6);
+    g.lineWidth = 2.6 * s; g.strokeColor = this._col('#f2c24d', 0.85);
+    g.moveTo(cx, -(top + 44 * s)); g.lineTo(cx, -(top + bh * 0.55)); g.stroke();
+    // 扶手金球柱
+    this._rr(g, cx - bw / 2 - 16 * s, top + bh * 0.5, 18 * s, bh * 0.34, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
+    this._rr(g, cx + bw / 2 - 2 * s, top + bh * 0.5, 18 * s, bh * 0.34, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
+    this._circle(g, cx - bw / 2 - 7 * s, top + bh * 0.5, 10 * s, '#ffd75e', '#8a5a12', 2 * s);
+    this._circle(g, cx + bw / 2 + 7 * s, top + bh * 0.5, 10 * s, '#ffd75e', '#8a5a12', 2 * s);
+    // 顶端装饰尖
+    for (let i = -1; i <= 1; i++) {
+      const tx = cx + i * 30 * s, ty = top;
+      g.fillColor = this._col('#ffd24a'); g.strokeColor = this._col('#8a5a12'); g.lineWidth = 2 * s;
+      g.moveTo(tx - 11 * s, -ty); g.lineTo(tx, -(ty - 20 * s)); g.lineTo(tx + 11 * s, -ty); g.close();
+      g.fill(); g.stroke();
+      this._circle(g, tx, ty - 21 * s, 4 * s, '#ffe98a', '#8a5a12', 1.5 * s);
     }
   }
 
@@ -622,22 +690,21 @@ export class EscapeGame {
   private _modalHelp(): void {
     const W = this.W, H = this.H;
     const { root, g } = this._beginModal('help');
-    const cw = Math.min(342, W - 32), ch = Math.min(468, H - 150);
-    const cx = (W - cw) / 2, cy = Math.max(this.sat + 48, (H - ch) / 2 - 14);
+    const cw = Math.min(348, W - 28), ch = Math.min(500, H - 140);
+    const cx = (W - cw) / 2, cy = Math.max(this.sat + 44, (H - ch) / 2 - 14);
     this._rr(g, cx, cy, cw, ch, 20, '#2a1c44', '#ffcf5e', 2);
     this._rr(g, cx + 8, cy + 8, cw - 16, 42, 14, '#3a2a5e', undefined, 0, 0.7);
     this._label(root, '📖 玩法说明', 19, '#ffe9a8', true, W / 2, cy + 29, cw - 30);
     const lines = [
-      '① 点击 3 个及以上「上下左右相连」的同色「+」方块即可消除（白色闪白 → 旋转收缩 → 出现空洞）；',
-      '② 消除后方块碰撞体关闭，同时密室震动、国王抬盾放行，一批新石头从顶部木板落下，沿右侧豁口滚落到棋盘上；',
-      '③ 石头受真实重力下落、碰撞、滚动、堆叠；被消除的格子变成空洞，压在洞上的石头会掉下去；',
-      '④ 石头从棋盘底部掉出，或撞上国王盾牌、落入左侧尖刺 / 机关地板，都会碎裂并计入上方「已消除石头」；',
+      '① 滑动交换：按住一个方块，向上/下/左/右滑到相邻方块即交换位置；交换后横向或纵向连成 ≥3 个同色方块就消除，凑不成三连会自动换回原位；',
+      '② 棋盘有绿 / 橙 / 蓝 / 紫 4 种颜色；消除后上方方块下落补位、顶部补充新方块，可能连锁消除；没有可走步时自动重排；',
+      '③ 每次消除都会触发机关：密室震动，木板中间两块「抽离」打开机关口，储石槽里的石头真实滚落进密室，顶部同时分批补石；',
+      '④ 石头掉进尖刺坑、撞上左侧壁刺、被国王盾牌挡住或落到国王平台，都会碎裂并计入上方「已消除石头」；',
       '⑤ 倒计时内消除够目标石头数即「完美通关」并解锁下一关；超时或石头用尽则失败，可重试；',
-      '⑥ 道具：延时 +15 秒 / 炸弹（点棋盘炸掉周围 3×3）/ 换一换（重排剩余方块并保证有解）；次数用完可看「模拟广告」补充。',
-      '⑦ 棋盘没有可消除组合时会自动重排，不会卡死。'
+      '⑥ 道具：延时 +15 秒 / 炸弹（点棋盘炸掉周围 3×3）/ 换一换（重排棋盘并保证有解）；次数用完可看「模拟广告」补充。',
     ];
-    const body = this._label(root, lines.join('\n'), 12.4, '#e4dcff', false, W / 2, cy + 58 + (ch - 136) / 2, cw - 34, 'left', 0, '', true);
-    body.label.lineHeight = 20.5;
+    const body = this._label(root, lines.join('\n'), 12, '#e4dcff', false, W / 2, cy + 58 + (ch - 136) / 2, cw - 32, 'left', 0, '', true);
+    body.label.lineHeight = 19.5;
     const bw = Math.min(200, cw - 70), bh = 42;
     const bx = (W - bw) / 2, by = cy + ch - bh - 16;
     this._modalButton(root, g, '知道了', bx, by, bw, bh, true, () => this._closeModal());
@@ -733,6 +800,7 @@ export class EscapeGame {
   private _modalResult(win: boolean, reason?: string): void {
     const W = this.W, H = this.H;
     const { root, g } = this._beginModal('result', 0.72);
+    if (this.modal) { this.modal.win = !!win; this.modal.reason = reason || ''; }
     const cw = Math.min(330, W - 36), ch = win ? 330 : 292;
     const cx = (W - cw) / 2, cy = (H - ch) / 2 - 10;
     this._rr(g, cx, cy, cw, ch, 22, win ? '#2a2144' : '#2a1a2e', win ? '#ffd24d' : '#b06a6a', 2.5);
@@ -781,7 +849,7 @@ export class EscapeGame {
   }
 
   /* ============================================================
-     开始一关：搭建场景 + 物理机关 + 棋盘
+     开始一关：搭建场景 + 物理机关 + 三消棋盘
      ============================================================ */
   private _startLevel(idx: number): void {
     idx = Math.max(0, Math.min(LEVELS.length - 1, idx));
@@ -793,15 +861,20 @@ export class EscapeGame {
     this.elapsed = 0;
     this.destroyedCount = 0;
     this.totalStonesInLevel = cfg.target + cfg.bonus;
-    this.reserve = this.totalStonesInLevel;   // 预备队：一部分开局放出，其余在消除方块时成批放行
+    this.reserve = 0;
     this.spawnQueue = 0;
     this.spawnAcc = 0;
     this.createdCount = 0;
     this.recorded = false;
     this.bombMode = false;
     this.clearedTiles = 0;
+    this.chain = 0;
     this.roomShakeT = 0;
     this.kingPulseT = 0;
+    this.hatchT = -1;
+    this.hatchQueue = 0;
+    this.hatchK = 0;
+    this.hatchOpen = false;
     this.particles = [];
     this.rings = [];
     this.floaters = [];
@@ -811,11 +884,17 @@ export class EscapeGame {
     this._lastKillSfx = 0;
     this.stones = [];
     this.pool = [];
-    this.tileCols = new Array(COLS * ROWS).fill(null);
-    this.spikeSensor = null;
-    this.floorSensor = null;
-    this.bottomSensor = null;
+    this.tileAt = new Array(COLS * ROWS).fill(null);
+    this.tilePool = [];
+    this.anim = null;
+    this.drag = null;
+    this.boardBusy = false;
+    this.pitSensor = null;
+    this.wallSpikeSensor = null;
+    this.platSensor = null;
     this.shieldBody = null;
+    this.slatColA = null;
+    this.slatColB = null;
     this.targetLabel = null;
     this.timerLabel = null;
     this.propLabels = [];
@@ -829,8 +908,9 @@ export class EscapeGame {
 
     // 清理旧关卡节点
     this._destroyNode(this.playRoot);
-    this.boardGfx = null; this.stoneLayer = null; this.fxGfx = null; this.uiGfx = null;
-    this.roomVisual = null; this.roomGfx = null; this.kingNode = null; this.shieldNode = null; this.bgGfx = null;
+    this.boardGfx = null; this.tileLayer = null; this.stoneLayer = null; this.fxGfx = null; this.uiGfx = null;
+    this.roomVisual = null; this.roomGfx = null; this.slatLayer = null; this.slatNodeA = null; this.slatNodeB = null;
+    this.kingNode = null; this.shieldNode = null; this.bgGfx = null;
     if (this.menuRoot) this.menuRoot.active = false;
     this.view = 'play';
     this.state = 'playing';
@@ -843,7 +923,7 @@ export class EscapeGame {
 
     try {
       PhysicsSystem2D.instance.enable = true;
-      PhysicsSystem2D.instance.gravity = new Vec2(0, -1400);
+      PhysicsSystem2D.instance.gravity = new Vec2(0, -1500);
       PhysicsSystem2D.instance.allowSleep = true;
       PhysicsSystem2D.instance.autoSimulation = true;
       try { (PhysicsSystem2D.instance as any).fixedTimeStep = 1 / 60; } catch (e0) {}
@@ -852,18 +932,20 @@ export class EscapeGame {
     } catch (e) {}
 
     this._buildPlayGraphics(root);
-    this._buildBoardState(cfg);
-    // 按本关实际可消除格子数分摊剩余预备石头，保证 120/150 目标关也能把石头全部放出
-    const aliveStart = Math.max(1, this._aliveIdxs().length);
-    this.initialBatch = Math.min(this.totalStonesInLevel, this.geo.compact ? 30 : 38);
-    this.spawnPerTile = Math.max(0.75, (this.totalStonesInLevel - this.initialBatch) / aliveStart);
-    this._buildTileColliders();
+    this._createBoard();
+    this._renderAllTiles();
     this._buildPhysics();
-    this._redrawBoard();
     this._buildHud(root);
     this._drawFx();
-    // 开局先往储石槽里下一批石头（录屏里国王举盾后石头从顶部倾泻而下）
-    this._queueSpawn(this.initialBatch);
+
+    // 开局：储石槽堆满石头（顶部倾泻而下），其余作为预备队分批补充
+    this.pileMax = this.geo.pileMax;
+    this.initialPile = Math.min(this.totalStonesInLevel, this.pileMax);
+    this.reserve = this.totalStonesInLevel - this.initialPile;
+    this.spawnQueue = this.initialPile;
+    this.spawnAcc = 0;
+    this.spawnPerTile = 0.5;
+    this._setHatch(0);
     this._syncPhysics();
     this._refreshHud();
     this._postMeta();
@@ -875,7 +957,7 @@ export class EscapeGame {
   private _computeGeo(): void {
     const W = this.W, H = this.H, sat = this.sat, sab = this.sab;
     const compact = H < 760;
-    const uiTop = sat + (compact ? 48 : 54);      // 给外层顶栏（大厅/标题/暂停/音效）留出的高度
+    const uiTop = sat + (compact ? 48 : 54);
     const hudY = uiTop + 2;
     const hudH = compact ? 48 : 54;
     const propH = compact ? 42 : 48;
@@ -884,54 +966,83 @@ export class EscapeGame {
     const roomTop = hudY + hudH + 4;
     const gap = 3;
     const maxCellW = Math.floor((W - 16 - gap * (COLS - 1)) / COLS);
-    const minRoomH = compact ? 140 : 188;
     const boardBottom = propTop - 6;
-    const avail = boardBottom - roomTop - 8;
-    let cell = Math.floor((avail - minRoomH - gap * (ROWS - 1)) / ROWS);
-    cell = Math.max(18, Math.min(36, Math.min(maxCellW, cell)));
+    const wallT = 6;
+    const roomL = 6, roomR = W - 6, roomW = roomR - roomL;
+    const innerL = roomL + wallT, innerR = roomR - wallT, innerW = innerR - innerL;
+    const shelfT = 12, floorT = 12;
+    const avail = boardBottom - roomTop - 6;
+
+    // 自适应的棋盘格大小：优先保证上方密室能放下 50+ 块直径 1.2×格子的石头
+    let pick: any = null;
+    for (let cc = Math.min(maxCellW, 32); cc >= 18; cc--) {
+      const boardH = ROWS * cc + (ROWS - 1) * gap;
+      const roomH = avail - boardH;
+      if (roomH < 120) continue;
+      const chamberH = Math.max(86, Math.min(112, Math.round(cc * 3.2)));
+      const reservoirH = roomH - shelfT - floorT - chamberH;
+      const stoneD = cc * 1.2;
+      const rowsFit = Math.floor((reservoirH - stoneD) / (stoneD * 0.866)) + 1;
+      const perRow = Math.floor(innerW / stoneD);
+      const cap = rowsFit * perRow;
+      if (rowsFit >= 3 && cap >= 50) { pick = { cell: cc, chamberH: chamberH, stoneD: stoneD, cap: cap }; break; }
+    }
+    if (!pick) {
+      const cc = Math.max(18, Math.min(maxCellW, 24));
+      const boardH = ROWS * cc + (ROWS - 1) * gap;
+      const roomH = Math.max(150, avail - boardH);
+      const chamberH = 86;
+      const reservoirH = Math.max(60, roomH - shelfT - floorT - chamberH);
+      const stoneD = cc * 1.2;
+      const rowsFit = Math.max(3, Math.floor((reservoirH - stoneD) / (stoneD * 0.866)) + 1);
+      const perRow = Math.floor(innerW / stoneD);
+      pick = { cell: cc, chamberH: chamberH, stoneD: stoneD, cap: rowsFit * perRow };
+    }
+    const cell = pick.cell;
     const boardW = cell * COLS + gap * (COLS - 1);
     const boardLeft = (W - boardW) / 2;
     const boardTop = boardBottom - boardW;
     const roomBottom = boardTop - 6;
-    const roomL = 6, roomR = W - 6, roomW = roomR - roomL;
-    const wallT = 6;
-    const innerL = roomL + wallT, innerR = roomR - wallT, innerW = innerR - innerL;
-    const roomH = Math.max(120, roomBottom - roomTop);
-    const resH = Math.round(roomH * 0.40);
-    const shelfT = Math.max(8, Math.round(roomH * 0.058));
-    const floorT = shelfT;
-    const shelfY = roomTop + resH;
-    const floorY = roomBottom - floorT;
-    const chuteW = Math.round(Math.min(innerW * 0.23, Math.max(44, W * 0.205)));
-    const shelfRight = innerR - chuteW;
-    const chamberTop = shelfY + shelfT;
-    const chamberH = Math.max(30, floorY - chamberTop);
-    const hazardW = Math.round(Math.min(innerW * 0.15, Math.max(30, W * 0.10)));
-    const stoneR = Math.max(5.4, Math.min(8.2, W * 0.0205));
-    const shieldH = Math.max(34, Math.min(66, chamberH * 0.74));
-    const shieldW = Math.max(14, Math.min(22, W * 0.048));
-    const shieldX = shelfRight + 2;
+    const roomH = roomBottom - roomTop;
+    const chamberH = pick.chamberH;
+    const floorY = roomBottom - floorT;            // 房间地板顶面（尖刺坑 / 国王平台同一高度）
+    const chamberTop = floorY - chamberH;          // 密室顶部
+    const shelfY = chamberTop - shelfT;            // 木板顶面（储石槽底）
+    const resH = shelfY - roomTop;
+    const stoneR = pick.stoneD / 2;
+    const platformW = Math.max(76, Math.round(innerW * 0.27));
+    const platX = innerR - platformW;
+    const hatchW = Math.round(pick.stoneD * 2.1);
+    const slatW = Math.round(hatchW / 2);
+    const fixedW = (innerW - hatchW) / 2;
+    const spikeH = Math.max(13, Math.min(22, Math.round(chamberH * 0.2)));
+    const kingScale = (chamberH * 0.9) / 100;
+    const kingX = platX + platformW * 0.40;
+    const shieldH = Math.max(36, Math.min(64, chamberH * 0.62));
+    const shieldW = Math.max(16, Math.min(26, W * 0.052));
+    const shieldX = Math.min(innerR - shieldW / 2 - 4, kingX + 33 * kingScale + shieldW * 0.45);
     const shieldCY = floorY - shieldH / 2 + 2;
-    const kingX = shieldX - shieldW / 2 - 21;   // 国王紧贴盾牌左侧，像举盾站在木板右端
-    const tileSize = cell - Math.max(2, gap * 0.5);
+    const pileMax = Math.max(50, Math.min(58, pick.cap - 2));
 
     this.geo = {
       compact: compact, uiTop: uiTop, hudY: hudY, hudH: hudH,
       propH: propH, propTop: propTop, propBottom: propBottom,
       roomL: roomL, roomR: roomR, roomW: roomW, roomTop: roomTop, roomBottom: roomBottom, roomH: roomH,
       wallT: wallT, innerL: innerL, innerR: innerR, innerW: innerW,
-      resH: resH, shelfT: shelfT, floorT: floorT, shelfY: shelfY, shelfRight: shelfRight, floorY: floorY,
-      chuteW: chuteW, chamberTop: chamberTop, chamberH: chamberH, hazardW: hazardW,
-      stoneR: stoneR, tileSize: tileSize,
+      resH: resH, shelfT: shelfT, floorT: floorT, shelfY: shelfY, floorY: floorY,
+      chamberTop: chamberTop, chamberH: chamberH,
+      stoneR: stoneR, hatchW: hatchW, slatW: slatW, fixedW: fixedW,
+      platformW: platformW, platX: platX, spikeH: spikeH,
+      kingScale: kingScale, kingX: kingX,
       shieldX: shieldX, shieldY: shieldCY, shieldW: shieldW, shieldH: shieldH,
-      kingX: kingX,
+      pileMax: pileMax,
       board: { x: boardLeft, y: boardTop, cell: cell, gap: gap, size: boardW, bottom: boardBottom },
     };
     this.stoneRadius = stoneR;
   }
 
   /* ============================================================
-     场景美术（砖墙 / 木板 / 溜槽 / 尖刺 / 国王 / 盾牌）
+     场景美术（砖墙 / 木板 / 尖刺坑 / 国王 / 盾牌）
      ============================================================ */
   private _drawBrick(g: Graphics, x: number, y: number, w: number, h: number, bh: number): void {
     this._rect(g, x, y, w, h, '#472a33');
@@ -944,7 +1055,6 @@ export class EscapeGame {
       const off = row % 2 === 0 ? 0 : Math.round(bw * 0.5);
       for (let xx = x + off; xx < x + w - 2; xx += bw) {
         if (xx > x + 2) { g.moveTo(xx, -(yy - bh)); g.lineTo(xx, -yy); g.stroke(); }
-        // 少量亮砖，避免纯平
         if ((row * 7 + Math.round(xx - x)) % 5 === 0) {
           this._rect(g, xx + 1.5, yy - bh + 1.5, bw - 3, bh - 3, '#ffffff', undefined, 0, 0.035);
         }
@@ -960,167 +1070,340 @@ export class EscapeGame {
     const gy = y + h * 0.64;
     g.moveTo(x + 12, -gy); g.lineTo(x + w * 0.36, -(gy - 1)); g.lineTo(x + w * 0.62, -(gy + 1)); g.lineTo(x + w - 12, -gy);
     g.stroke();
-    // 木节
     const kx = x + w * 0.22, ky = y + h * 0.4;
     g.strokeColor = this._col('#9c6a2e', 0.65);
     g.circle(kx, -ky, Math.max(1.6, h * 0.13)); g.stroke();
-    // 两端铆钉
     this._circle(g, x + 6, y + h * 0.5, Math.max(1.4, h * 0.1), '#6f4319');
     this._circle(g, x + w - 6, y + h * 0.5, Math.max(1.4, h * 0.1), '#6f4319');
+  }
+
+  /** 可抽离木板的局部图形（本地坐标：中心为原点，y 向上） */
+  private _drawSlatFigure(g: Graphics, w: number, h: number): void {
+    g.clear();
+    g.fillColor = this._col('#2c1a0e', 0.5); g.roundRect(-w / 2, -h / 2 - 2.2, w, h, 3.5); g.fill();
+    g.fillColor = this._col('#d9a15c'); g.strokeColor = this._col('#7c4a1e'); g.lineWidth = 2;
+    g.roundRect(-w / 2, -h / 2, w, h, 3.5); g.fill(); g.stroke();
+    g.fillColor = this._col('#f0c384', 0.78); g.roundRect(-w / 2 + 2, h / 2 - 2 - h * 0.34, w - 4, h * 0.34, 2.4); g.fill();
+    // 木纹
+    g.lineWidth = 1.2; g.strokeColor = this._col('#a8712f', 0.75);
+    g.moveTo(-w * 0.28, -h * 0.08); g.lineTo(w * 0.12, -h * 0.14); g.lineTo(w * 0.3, -h * 0.06); g.stroke();
+    // 两端铆钉
+    g.fillColor = this._col('#6f4319');
+    g.circle(-w / 2 + 5, 0, 1.9); g.fill(); g.circle(w / 2 - 5, 0, 1.9); g.fill();
+    // 机关拉环（暗示可以抽离）
+    g.lineWidth = 1.8; g.strokeColor = this._col('#8a5a12');
+    g.circle(0, -h * 0.02, 3.2); g.stroke();
+  }
+
+  /** 棋盘背景（外框 + 每格暗底；方块由 tileLayer 逐块绘制） */
+  private _drawBoardBg(): void {
+    const g = this.boardGfx;
+    if (!g) return;
+    g.clear();
+    const b = this.geo.board;
+    this._rr(g, b.x - 5, b.y - 5, b.size + 10, b.size + 10, 12, '#c58a4a', '#7c4a1e', 2.2);
+    this._rr(g, b.x - 3, b.y - 3, b.size + 6, b.size + 6, 9, '#2f1c26');
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const x = b.x + c * (b.cell + b.gap), y = b.y + r * (b.cell + b.gap);
+        this._rr(g, x, y, b.cell, b.cell, 6, '#3a2634', '#1b0f16', 1, 0.95);
+      }
+    }
   }
 
   private _buildPlayGraphics(root: Node): void {
     const geo = this.geo, W = this.W, H = this.H;
     const bg = this._newGfx(root, 'playBg');
     this.bgGfx = bg;
-    this._rect(bg, 0, 0, W, H, '#201325');
+    this._rect(bg, 0, 0, W, H, '#1d1124');
+    this._rect(bg, 0, geo.roomTop, W, H - geo.roomTop, '#170e1e', undefined, 0, 0.6);
 
     // 房间视觉（整体抖动用独立节点，不影响物理碰撞体）
     const rv = this._newNode('roomVisual', root, 0, 0);
     this.roomVisual = rv;
     const g = this._newGfx(rv, 'roomGfx');
     this.roomGfx = g;
-    const { roomL, roomR, roomTop, roomBottom, wallT, innerL, innerR, shelfY, shelfT, shelfRight, floorY } = geo;
+    const { roomL, roomR, roomTop, roomBottom, innerL, innerR, shelfY, shelfT, floorY, floorT, chamberTop, platX, spikeH, floorT: ft } = geo;
 
     // 外框（金色木质边框）
     this._rr(g, roomL - 3, roomTop - 3, roomR - roomL + 6, roomBottom - roomTop + 6, 10, '#c58a4a', '#6b3d18', 2.4);
     this._rr(g, roomL - 1.5, roomTop - 1.5, roomR - roomL + 3, roomBottom - roomTop + 3, 8, '#e5b170', undefined, 0, 0.55);
     // 砖墙内壁
-    this._drawBrick(g, innerL, roomTop, innerR - innerL, roomBottom - roomTop, Math.max(12, Math.round(geo.roomH * 0.06)));
+    this._drawBrick(g, innerL, roomTop, innerR - innerL, roomBottom - roomTop, Math.max(12, Math.round(geo.roomH * 0.062)));
     // 储石槽略暗
     this._rect(g, innerL, roomTop, innerR - innerL, shelfY - roomTop, '#000000', undefined, 0, 0.16);
-    // 右侧竖向溜槽提示（略暗）
-    this._rect(g, shelfRight, roomTop, innerR - shelfRight, geo.board.y - roomTop, '#000000', undefined, 0, 0.10);
+    // 密室略暗
+    this._rect(g, innerL, chamberTop, innerR - innerL, floorY - chamberTop, '#000000', undefined, 0, 0.10);
     // 左上角金属闸条装饰
     this._rr(g, innerL + 1, roomTop + 2, 6, shelfY - roomTop - 2, 2, '#9aa2b0', '#4b525e', 1.2);
     this._rr(g, innerL + 2, roomTop + 4, 2, shelfY - roomTop - 8, 1, '#e3e9f2', undefined, 0, 0.6);
+    // 木板槽阴影
+    this._rect(g, innerL, shelfY + shelfT, innerR - innerL, 5, '#000000', undefined, 0, 0.26);
 
-    // 顶部木板（储石槽底，右侧留出豁口）
-    this._drawWoodPlank(g, innerL, shelfY, shelfRight - innerL, shelfT);
-    // 底部木板（国王站立，右侧同样留出豁口）
-    this._drawWoodPlank(g, innerL, floorY, shelfRight - innerL, geo.floorT);
-
-    // 左侧尖刺（从木板下到地板，朝右）
-    const spikeTop = geo.chamberTop + 3;
-    const spikeBottom = floorY - 2;
-    const n = 5;
-    for (let i = 0; i < n; i++) {
-      const sy = spikeTop + (i + 0.5) * ((spikeBottom - spikeTop) / n);
-      const len = geo.hazardW * 0.78;
-      const hb = Math.max(5, (spikeBottom - spikeTop) / n * 0.31);
-      this._rr(g, innerL, sy - hb * 0.62, 5, hb * 1.24, 1.5, '#e0a73c', '#7a4b12', 1);
+    // 左侧壁刺（朝右，贴着左墙）
+    const spTop = chamberTop + 6, spBot = floorY - 6;
+    const sn = 3;
+    for (let i = 0; i < sn; i++) {
+      const sy = spTop + (i + 0.5) * ((spBot - spTop) / sn);
+      const len = Math.min(22, geo.innerW * 0.065);
+      const hb = Math.max(5, (spBot - spTop) / sn * 0.28);
+      this._rr(g, innerL, sy - hb * 0.7, 4, hb * 1.4, 1.5, '#e0a73c', '#7a4b12', 1);
       g.fillColor = this._col('#f1ead8');
-      g.moveTo(innerL + 5, -(sy - hb));
-      g.lineTo(innerL + 5 + len, -sy);
-      g.lineTo(innerL + 5, -(sy + hb));
+      g.moveTo(innerL + 4, -(sy - hb));
+      g.lineTo(innerL + 4 + len, -sy);
+      g.lineTo(innerL + 4, -(sy + hb));
       g.close(); g.fill();
       g.lineWidth = 1.2; g.strokeColor = this._col('#6a5a46');
-      g.moveTo(innerL + 5, -(sy - hb)); g.lineTo(innerL + 5 + len, -sy); g.lineTo(innerL + 5, -(sy + hb)); g.stroke();
-      this._line(g, innerL + 7, sy - hb * 0.35, innerL + 5 + len * 0.72, sy - 0.5, '#ffffff', 1.2, 0.7);
+      g.moveTo(innerL + 4, -(sy - hb)); g.lineTo(innerL + 4 + len, -sy); g.lineTo(innerL + 4, -(sy + hb)); g.stroke();
+      this._line(g, innerL + 6, sy - hb * 0.3, innerL + 4 + len * 0.7, sy - 0.6, '#ffffff', 1.1, 0.65);
     }
+
+    // 底部尖刺坑（innerL..platX）
+    const pitW = platX - innerL;
+    this._rect(g, innerL, floorY - 4, pitW, floorT + 4, '#1b0f16');
+    this._rr(g, innerL, floorY - 2.5, pitW, 4.5, 1.5, '#7a4b12');  // 尖刺底座金条
+    const nSp = Math.max(4, Math.floor(pitW / (spikeH * 1.02)));
+    const spStep = pitW / nSp;
+    for (let i = 0; i < nSp; i++) {
+      const cx = innerL + (i + 0.5) * spStep;
+      const half = spStep * 0.42;
+      // 尖刺主体（三角）
+      g.fillColor = this._col('#ece5d4');
+      g.moveTo(cx - half, -floorY);
+      g.lineTo(cx, -(floorY - spikeH));
+      g.lineTo(cx + half, -floorY);
+      g.close(); g.fill();
+      // 右侧暗面（立体感）
+      g.fillColor = this._col('#b9b09c', 0.85);
+      g.moveTo(cx, -floorY); g.lineTo(cx, -(floorY - spikeH)); g.lineTo(cx + half, -floorY); g.close(); g.fill();
+      // 描边 + 高光
+      g.lineWidth = 1.1; g.strokeColor = this._col('#5e5343');
+      g.moveTo(cx - half, -floorY); g.lineTo(cx, -(floorY - spikeH)); g.lineTo(cx + half, -floorY); g.stroke();
+      this._line(g, cx - half * 0.42, floorY - spikeH * 0.28, cx - half * 0.1, floorY - spikeH * 0.8, '#ffffff', 1.1, 0.75);
+    }
+
+    // 国王平台（右侧木台）
+    this._drawWoodPlank(g, platX, floorY, innerR - platX, ft);
+
+    // 可抽离木板（两块，独立节点；默认在固定木板下层，抽离时滑进固定木板下面被遮住）
+    const slatLayer = this._newNode('slats', rv, 0, 0);
+    this.slatLayer = slatLayer;
+    const cyS = shelfY + shelfT / 2;
+    const baseAX = innerL + geo.fixedW + geo.slatW / 2;
+    const baseBX = innerL + geo.fixedW + geo.slatW * 1.5;
+    geo.slatBaseAX = baseAX; geo.slatBaseBX = baseBX;
+    this.slatNodeA = this._newNode('slatA', slatLayer, baseAX, cyS);
+    this._drawSlatFigure(this.slatNodeA.addComponent(Graphics), geo.slatW, shelfT);
+    this.slatNodeB = this._newNode('slatB', slatLayer, baseBX, cyS);
+    this._drawSlatFigure(this.slatNodeB.addComponent(Graphics), geo.slatW, shelfT);
+
+    // 固定木板（左 / 右，画在可抽离木板之上）
+    const pg = this._newGfx(rv, 'planksG');
+    this._drawWoodPlank(pg, innerL, shelfY, geo.fixedW, shelfT);
+    this._drawWoodPlank(pg, innerR - geo.fixedW, shelfY, geo.fixedW, shelfT);
 
     // 国王
     const king = this._newNode('king', rv, geo.kingX, floorY);
     this.kingNode = king;
     const kg = this._newGfx(king, 'kingG');
-    this._drawKingFigure(kg);
+    this._drawKingBody(kg, geo.kingScale);
 
     // 盾牌（独立节点，可倾斜抖动；物理碰撞体在 _buildPhysics 里单独建）
     const sh = this._newNode('shieldVis', rv, geo.shieldX, geo.shieldY);
     sh.angle = this.kingBaseAngle;
     this.shieldNode = sh;
     const sg = this._newGfx(sh, 'shieldG');
-    this._drawShieldFigure(sg);
+    this._drawShieldShape(sg, geo.shieldW + 6, geo.shieldH + 4);
 
-    // 棋盘
+    // 石头层（在房间之上）
+    this.stoneLayer = this._newNode('stones', root, 0, 0);
+
+    // 棋盘背景 + 方块层
     const bnode = this._newNode('board', root, 0, 0);
     this.boardGfx = this._newGfx(bnode, 'boardG');
+    this._drawBoardBg();
+    this.tileLayer = this._newNode('tiles', root, 0, 0);
 
-    // 石头层 / 特效层
-    this.stoneLayer = this._newNode('stones', root, 0, 0);
+    // 特效层
     this.fxGfx = this._newGfx(root, 'fxG');
   }
 
-  /** 国王（本地坐标：脚底为原点，y 向上） */
-  private _drawKingFigure(g: Graphics): void {
-    const geo = this.geo;
-    const s = Math.max(0.72, Math.min(1.02, geo.chamberH / 116));
-    const robeH = 42 * s;
-    // 阴影
-    this._circle(g, 0, 2, 20 * s, '#000000', undefined, 0, 0.26);
-    // 长袍（紫灰色 + 金边）
-    g.fillColor = this._col('#7f6aa8');
-    g.roundRect(-13 * s, 0, 26 * s, robeH, 9 * s); g.fill();
-    g.lineWidth = 1.6; g.strokeColor = this._col('#4a386f');
-    g.roundRect(-13 * s, 0, 26 * s, robeH, 9 * s); g.stroke();
-    g.fillColor = this._col('#f2c24d');
-    g.roundRect(-13 * s, robeH * 0.34, 26 * s, 5 * s, 2 * s); g.fill();
-    g.fillColor = this._col('#fff0a0');
-    g.circle(0, robeH * 0.34 + 2.5 * s, 2.8 * s); g.fill();
-    // 白毛领
-    g.fillColor = this._col('#f4f4f4');
-    g.roundRect(-14.5 * s, robeH - 5 * s, 29 * s, 8 * s, 4 * s); g.fill();
-    // 肩饰
-    g.fillColor = this._col('#e0a73c');
-    g.roundRect(-13.5 * s, robeH * 0.58, 6 * s, 10 * s, 2 * s); g.fill();
-    g.roundRect(7.5 * s, robeH * 0.58, 6 * s, 10 * s, 2 * s); g.fill();
-    // 头
-    const hy = robeH + 10 * s;
-    g.fillColor = this._col('#f4c79c');
-    g.circle(0, hy, 10.5 * s); g.fill();
-    g.lineWidth = 1.5; g.strokeColor = this._col('#8a5a3a');
-    g.circle(0, hy, 10.5 * s); g.stroke();
-    // 白胡子
-    g.fillColor = this._col('#f7f7f7');
-    g.moveTo(-8 * s, hy - 2 * s);
-    g.lineTo(8 * s, hy - 2 * s);
-    g.lineTo(5 * s, hy - 12 * s);
-    g.lineTo(0, hy - 19 * s);
-    g.lineTo(-5 * s, hy - 12 * s);
+  /** 卡通 Q 版国王（本地坐标：脚底为原点，y 向上；S 为缩放） */
+  private _drawKingBody(g: Graphics, S: number): void {
+    const OUT = '#3d2136';
+    const GOLD = '#ffd24a', GOLD_D = '#c8860e', GOLD_L = '#fff0a6';
+
+    // 落地阴影
+    g.fillColor = this._col('#000000', 0.26);
+    g.ellipse(0, 2.2 * S, 30 * S, 5.5 * S); g.fill();
+
+    // ===== 披风（身后）=====
+    g.fillColor = this._col('#8c2b62');
+    g.strokeColor = this._col('#4a1330');
+    g.lineWidth = 2.2 * S;
+    g.moveTo(-17 * S, 53 * S);
+    g.bezierCurveTo(-30 * S, 42 * S, -35 * S, 18 * S, -31 * S, 4.5 * S);
+    g.lineTo(31 * S, 4.5 * S);
+    g.bezierCurveTo(35 * S, 18 * S, 30 * S, 42 * S, 17 * S, 53 * S);
+    g.close(); g.fill(); g.stroke();
+    // 披风亮面
+    g.fillColor = this._col('#a84a80', 0.55);
+    g.moveTo(-17 * S, 50 * S);
+    g.bezierCurveTo(-27 * S, 40 * S, -31 * S, 20 * S, -28 * S, 9 * S);
+    g.lineTo(-21 * S, 9 * S);
+    g.bezierCurveTo(-23 * S, 22 * S, -21 * S, 38 * S, -13 * S, 49 * S);
     g.close(); g.fill();
-    // 眼睛 + 眉毛
-    g.fillColor = this._col('#2a1a1a');
-    g.circle(-3.6 * s, hy + 1.8 * s, 1.4 * s); g.fill();
-    g.circle(3.6 * s, hy + 1.8 * s, 1.4 * s); g.fill();
-    g.lineWidth = 1.4 * s; g.strokeColor = this._col('#5a3a24');
-    g.moveTo(-6 * s, hy + 4.4 * s); g.lineTo(-2 * s, hy + 3.6 * s); g.stroke();
-    g.moveTo(6 * s, hy + 4.4 * s); g.lineTo(2 * s, hy + 3.6 * s); g.stroke();
-    // 皇冠
-    const cy = hy + 8.2 * s;
-    g.fillColor = this._col('#ffd24d');
-    g.moveTo(-10 * s, cy); g.lineTo(-11 * s, cy + 13 * s); g.lineTo(-4.5 * s, cy + 7 * s); g.lineTo(0, cy + 16 * s);
-    g.lineTo(4.5 * s, cy + 7 * s); g.lineTo(11 * s, cy + 13 * s); g.lineTo(10 * s, cy); g.close(); g.fill();
-    g.lineWidth = 1.4 * s; g.strokeColor = this._col('#8a5a12');
-    g.moveTo(-10 * s, cy); g.lineTo(-11 * s, cy + 13 * s); g.lineTo(-4.5 * s, cy + 7 * s); g.lineTo(0, cy + 16 * s);
-    g.lineTo(4.5 * s, cy + 7 * s); g.lineTo(11 * s, cy + 13 * s); g.lineTo(10 * s, cy); g.stroke();
-    g.fillColor = this._col('#ff4d6a');
-    g.circle(0, cy + 4 * s, 2 * s); g.fill();
-    // 左臂
-    g.fillColor = this._col('#7f6aa8');
-    g.roundRect(-19 * s, robeH * 0.5, 8 * s, 15 * s, 4 * s); g.fill();
-    g.fillColor = this._col('#f4c79c');
-    g.circle(-17 * s, robeH * 0.48, 3.4 * s); g.fill();
+    // 披风金边
+    g.lineWidth = 2.6 * S; g.strokeColor = this._col(GOLD);
+    g.moveTo(-30 * S, 8.2 * S); g.lineTo(30 * S, 8.2 * S); g.stroke();
+
+    // ===== 鞋 =====
+    g.fillColor = this._col('#6b3d1f'); g.strokeColor = this._col('#3d2110'); g.lineWidth = 2 * S;
+    g.ellipse(-10 * S, 4.5 * S, 8.5 * S, 4.6 * S); g.fill(); g.stroke();
+    g.ellipse(10 * S, 4.5 * S, 8.5 * S, 4.6 * S); g.fill(); g.stroke();
+
+    // ===== 紫金长袍（钟形）=====
+    g.fillColor = this._col('#8a63d6'); g.strokeColor = this._col(OUT); g.lineWidth = 2.4 * S;
+    g.moveTo(-16 * S, 51 * S);
+    g.bezierCurveTo(-23 * S, 42 * S, -28 * S, 24 * S, -26 * S, 8 * S);
+    g.lineTo(26 * S, 8 * S);
+    g.bezierCurveTo(28 * S, 24 * S, 23 * S, 42 * S, 16 * S, 51 * S);
+    g.close(); g.fill(); g.stroke();
+    // 长袍右侧阴影
+    g.fillColor = this._col('#5b3ba8', 0.45);
+    g.moveTo(10 * S, 50 * S);
+    g.bezierCurveTo(18 * S, 38 * S, 21 * S, 22 * S, 21 * S, 8.5 * S);
+    g.lineTo(25.4 * S, 8.5 * S);
+    g.bezierCurveTo(27.2 * S, 24 * S, 22.6 * S, 41 * S, 15.4 * S, 50.4 * S);
+    g.close(); g.fill();
+    // 金下摆
+    g.fillColor = this._col(GOLD); g.strokeColor = this._col(GOLD_D); g.lineWidth = 1.6 * S;
+    g.roundRect(-25.6 * S, 7 * S, 51.2 * S, 5.2 * S, 2.2 * S); g.fill(); g.stroke();
+    // 中襟金条
+    g.roundRect(-2.4 * S, 12.2 * S, 4.8 * S, 36.5 * S, 2.2 * S); g.fill(); g.stroke();
+    // 金腰带 + 宝石
+    g.roundRect(-18.5 * S, 27 * S, 37 * S, 6 * S, 2.8 * S); g.fill(); g.stroke();
+    g.fillColor = this._col('#e63950'); g.strokeColor = this._col(GOLD_L); g.lineWidth = 1.4 * S;
+    g.circle(0, 30 * S, 3 * S); g.fill(); g.stroke();
+
+    // ===== 左臂（叉腰）=====
+    g.fillColor = this._col('#7a54c8'); g.strokeColor = this._col(OUT); g.lineWidth = 2.2 * S;
+    g.roundRect(-29 * S, 32 * S, 11 * S, 17 * S, 5.5 * S); g.fill(); g.stroke();
+    g.fillColor = this._col(GOLD); g.lineWidth = 1.4 * S; g.strokeColor = this._col(GOLD_D);
+    g.roundRect(-29 * S, 32 * S, 11 * S, 4.2 * S, 2 * S); g.fill(); g.stroke();
+    g.fillColor = this._col('#ffd9b3'); g.strokeColor = this._col(OUT); g.lineWidth = 2 * S;
+    g.circle(-23.5 * S, 31.5 * S, 4.6 * S); g.fill(); g.stroke();
+
+    // ===== 白毛领（披肩）=====
+    const fur = (cx: number, cy: number, r: number) => {
+      g.fillColor = this._col('#fbfbfd'); g.strokeColor = this._col('#b7b7cc'); g.lineWidth = 1.6 * S;
+      g.circle(cx * S, cy * S, r * S); g.fill(); g.stroke();
+    };
+    fur(-17, 50.5, 5.6); fur(17, 50.5, 5.6); fur(-10.5, 52.5, 6.4); fur(10.5, 52.5, 6.4); fur(0, 51, 6.8);
+
+    // ===== 头 =====
+    g.fillColor = this._col('#ffd9b3'); g.strokeColor = this._col(OUT); g.lineWidth = 2.4 * S;
+    g.circle(0, 68 * S, 17 * S); g.fill(); g.stroke();
+    // 耳朵
+    g.fillColor = this._col('#ffd0a4'); g.lineWidth = 2 * S;
+    g.circle(-17 * S, 67 * S, 3.6 * S); g.fill(); g.stroke();
+    g.circle(17 * S, 67 * S, 3.6 * S); g.fill(); g.stroke();
+    // 腮红
+    g.fillColor = this._col('#ff9e9e', 0.55);
+    g.circle(-11.2 * S, 62.5 * S, 3.4 * S); g.fill();
+    g.circle(11.2 * S, 62.5 * S, 3.4 * S); g.fill();
+
+    // ===== 大胡子（云朵状，盖住下半张脸）=====
+    const beard = (cx: number, cy: number, r: number) => {
+      g.fillColor = this._col('#ffffff'); g.strokeColor = this._col('#b7b7cc'); g.lineWidth = 1.8 * S;
+      g.circle(cx * S, cy * S, r * S); g.fill(); g.stroke();
+    };
+    beard(-10.5, 58.5, 6.4); beard(10.5, 58.5, 6.4); beard(-5.6, 55.6, 6.8); beard(5.6, 55.6, 6.8); beard(0, 52.4, 6.6);
+    g.fillColor = this._col('#ffffff');
+    g.circle(0, 59 * S, 8.6 * S); g.fill();
+    // 八字胡
+    g.fillColor = this._col('#ffffff'); g.strokeColor = this._col('#b7b7cc'); g.lineWidth = 1.8 * S;
+    g.ellipse(-5 * S, 63.8 * S, 5.2 * S, 3.4 * S); g.fill(); g.stroke();
+    g.ellipse(5 * S, 63.8 * S, 5.2 * S, 3.4 * S); g.fill(); g.stroke();
+
+    // ===== 眼睛、眉毛、鼻子 =====
+    g.fillColor = this._col('#2b1a12');
+    g.ellipse(-6.4 * S, 69.6 * S, 2.2 * S, 2.8 * S); g.fill();
+    g.ellipse(6.4 * S, 69.6 * S, 2.2 * S, 2.8 * S); g.fill();
+    g.fillColor = this._col('#ffffff');
+    g.circle(-5.8 * S, 70.6 * S, 0.9 * S); g.fill();
+    g.circle(7.0 * S, 70.6 * S, 0.9 * S); g.fill();
+    // 白眉毛
+    g.lineWidth = 2.6 * S; g.strokeColor = this._col('#f4f4f8');
+    g.moveTo(-9.6 * S, 73.4 * S); g.quadraticCurveTo(-6.4 * S, 75.6 * S, -3.2 * S, 73.8 * S); g.stroke();
+    g.moveTo(9.6 * S, 73.4 * S); g.quadraticCurveTo(6.4 * S, 75.6 * S, 3.2 * S, 73.8 * S); g.stroke();
+    // 鼻子
+    g.fillColor = this._col('#ffb38a'); g.strokeColor = this._col('#c9764e'); g.lineWidth = 1.4 * S;
+    g.circle(0, 66.4 * S, 3.0 * S); g.fill(); g.stroke();
+
+    // ===== 右臂（举盾，伸向画面右侧）=====
+    g.fillColor = this._col('#7a54c8'); g.strokeColor = this._col(OUT); g.lineWidth = 2.2 * S;
+    g.roundRect(14 * S, 35 * S, 17 * S, 9.5 * S, 4.5 * S); g.fill(); g.stroke();
+    g.fillColor = this._col(GOLD); g.strokeColor = this._col(GOLD_D); g.lineWidth = 1.4 * S;
+    g.roundRect(25 * S, 35 * S, 5.5 * S, 9.5 * S, 2.4 * S); g.fill(); g.stroke();
+    g.fillColor = this._col('#ffd9b3'); g.strokeColor = this._col(OUT); g.lineWidth = 2 * S;
+    g.circle(33 * S, 39.8 * S, 4.6 * S); g.fill(); g.stroke();
+
+    // ===== 金皇冠（三尖）=====
+    g.fillColor = this._col(GOLD); g.strokeColor = this._col(GOLD_D); g.lineWidth = 2.2 * S;
+    g.moveTo(-13.5 * S, 82 * S);
+    g.lineTo(-14.5 * S, 97 * S);
+    g.lineTo(-6.2 * S, 90 * S);
+    g.lineTo(0, 100 * S);
+    g.lineTo(6.2 * S, 90 * S);
+    g.lineTo(14.5 * S, 97 * S);
+    g.lineTo(13.5 * S, 82 * S);
+    g.close(); g.fill(); g.stroke();
+    // 冠带
+    g.roundRect(-13.8 * S, 79.6 * S, 27.6 * S, 6.4 * S, 2.4 * S); g.fill(); g.stroke();
+    g.fillColor = this._col(GOLD_L, 0.75); g.roundRect(-11 * S, 83.4 * S, 22 * S, 1.8 * S, 0.9 * S); g.fill();
+    // 宝石
+    g.fillColor = this._col('#e63950'); g.strokeColor = this._col(GOLD_L); g.lineWidth = 1.2 * S;
+    g.circle(0, 85.8 * S, 2.5 * S); g.fill(); g.stroke();
+    g.fillColor = this._col('#4aa3ff'); g.strokeColor = this._col('#cbe6ff'); g.lineWidth = 1.0 * S;
+    g.circle(-7.5 * S, 85.6 * S, 1.5 * S); g.fill(); g.stroke();
+    g.circle(7.5 * S, 85.6 * S, 1.5 * S); g.fill(); g.stroke();
+    // 尖顶小球
+    g.fillColor = this._col(GOLD_L); g.strokeColor = this._col(GOLD_D); g.lineWidth = 1.4 * S;
+    g.circle(-14.5 * S, 97 * S, 2.2 * S); g.fill(); g.stroke();
+    g.circle(0, 100 * S, 2.4 * S); g.fill(); g.stroke();
+    g.circle(14.5 * S, 97 * S, 2.2 * S); g.fill(); g.stroke();
   }
 
-  /** 金盾（本地坐标：中心为原点） */
-  private _drawShieldFigure(g: Graphics): void {
-    const h = this.geo.shieldH;
-    const w = Math.max(16, this.geo.shieldW + 6);
-    this._rr(g, -w / 2, -h / 2, w, h, 7, '#8a5a12');
-    this._rr(g, -w / 2 + 1.2, -h / 2 + 1.2, w - 2.4, h - 2.4, 6, '#f2c24d', '#8a5a12', 1.6);
-    this._rr(g, -w / 2 + 4, -h / 2 + 4, w - 8, h - 8, 4.5, '#e39a2e', '#fff0a0', 1.2);
-    this._rect(g, -1.8, -h / 2 + 7, 3.6, h - 14, '#fff0a0');
-    this._rect(g, -w / 2 + 4.6, -2.2, w - 9.2, 4.4, '#fff0a0');
-    this._circle(g, 0, 0, 3.4, '#ff5d7a', '#ffe1e8', 1);
-    this._rr(g, -w / 2 + 4, -h / 2 + 4, w - 8, h * 0.16, 4, '#ffffff', undefined, 0, 0.25);
+  /** 盾牌（本地坐标：中心为原点，y 向上） */
+  private _drawShieldShape(g: Graphics, w: number, h: number): void {
+    const r = w * 0.42;
+    // 外金边
+    g.fillColor = this._col('#c8860e'); g.strokeColor = this._col('#8a5a12'); g.lineWidth = 2;
+    g.roundRect(-w / 2, -h / 2, w, h, r); g.fill(); g.stroke();
+    g.fillColor = this._col('#ffd24a');
+    g.roundRect(-w / 2 + 1.8, -h / 2 + 1.8, w - 3.6, h - 3.6, r - 1.6); g.fill();
+    // 紫色盾面
+    g.fillColor = this._col('#6c40bd'); g.strokeColor = this._col('#ffec9e'); g.lineWidth = 1.4;
+    g.roundRect(-w / 2 + 5, -h / 2 + 5, w - 10, h - 10, Math.max(2, r - 3.6)); g.fill(); g.stroke();
+    // 金色十字
+    g.fillColor = this._col('#ffe08a');
+    g.roundRect(-1.9, -h / 2 + 8, 3.8, h - 16, 1.8); g.fill();
+    g.roundRect(-w / 2 + 6, -2.2, w - 12, 4.4, 2); g.fill();
+    // 中心宝石
+    g.fillColor = this._col('#e63950'); g.strokeColor = this._col('#ffd1dc'); g.lineWidth = 1.3;
+    g.circle(0, 0, Math.min(4.2, w * 0.22)); g.fill(); g.stroke();
+    // 高光
+    g.fillColor = this._col('#ffffff', 0.26);
+    g.roundRect(-w / 2 + 5.5, h / 2 - 5.5 - (h - 12) * 0.26, w - 11, (h - 12) * 0.26, 3); g.fill();
   }
 
   /* ============================================================
-     物理世界搭建（静态碰撞体 / 棋盘碰撞体 / 传感器 / 盾牌）
+     物理世界搭建（静态碰撞体 / 可抽离木板 / 传感器 / 盾牌）
      ============================================================ */
   private _addStaticBox(cx: number, cy: number, w: number, h: number, opt?: any): any {
     opt = opt || {};
-    const parent = opt.parent || this.playRoot!;
+    const parent = opt.parent || this.roomVisual || this.playRoot!;
     const n = new Node('static_' + (opt.name || 'box'));
     n.layer = UI_LAYER;
     n.setPosition(cx, -cy, 0);
@@ -1144,74 +1427,47 @@ export class EscapeGame {
 
   private _buildPhysics(): void {
     const geo = this.geo;
-    const { roomL, roomR, roomTop, roomBottom, wallT, innerL, innerR, shelfY, shelfT, shelfRight, floorY, floorT } = geo;
-    const bottomY = geo.board.bottom;
+    const { innerL, innerR, roomTop, roomBottom, shelfY, shelfT, floorY, floorT, chamberTop, platX, fixedW, slatW, spikeH } = geo;
 
-    // 左右厚墙（一直包到棋盘底部，防止石头从棋盘两侧漏出）+ 顶棚
-    this._addStaticBox(roomL + wallT / 2 - 3, (roomTop + bottomY + 30) / 2, wallT + 8, bottomY + 40 - roomTop, { name: 'wallL', friction: 0.12, restitution: 0.05 });
-    this._addStaticBox(roomR - wallT / 2 + 3, (roomTop + bottomY + 30) / 2, wallT + 8, bottomY + 40 - roomTop, { name: 'wallR', friction: 0.12, restitution: 0.05 });
-    this._addStaticBox(this.W / 2, roomTop - 5, innerR - innerL + 40, 12, { name: 'ceil', friction: 0.12, restitution: 0.04 });
+    // 左右厚墙 + 顶棚
+    this._addStaticBox(innerL - 5, (roomTop + roomBottom) / 2, 10, roomBottom - roomTop + 30, { name: 'wallL', friction: 0.12, restitution: 0.04 });
+    this._addStaticBox(innerR + 5, (roomTop + roomBottom) / 2, 10, roomBottom - roomTop + 30, { name: 'wallR', friction: 0.12, restitution: 0.04 });
+    this._addStaticBox(this.W / 2, roomTop - 6, innerR - innerL + 30, 10, { name: 'ceil', friction: 0.12, restitution: 0.03 });
 
-    // 顶部木板（储石槽底，右侧到 shelfRight 为止，右边就是竖向溜槽）
-    this._addStaticBox((innerL + shelfRight) / 2, shelfY + shelfT / 2, shelfRight - innerL, shelfT + 2, { name: 'shelf', friction: 0.2, restitution: 0.03 });
-    // 底部木板（国王站立）
-    this._addStaticBox((innerL + shelfRight) / 2, floorY + floorT / 2, shelfRight - innerL, floorT, { name: 'floor', friction: 0.16, restitution: 0.03 });
+    // 固定木板（左 / 右），储石槽的两侧底板
+    const cy = shelfY + shelfT / 2;
+    this._addStaticBox(innerL + fixedW / 2, cy, fixedW, shelfT + 4, { name: 'shelfL', friction: 0.22, restitution: 0.03 });
+    this._addStaticBox(innerR - fixedW / 2, cy, fixedW, shelfT + 4, { name: 'shelfR', friction: 0.22, restitution: 0.03 });
+    // 中间两块可抽离木板（关闭时有碰撞；抽离时关闭碰撞打开机关口）
+    const boxA = this._addStaticBox(innerL + fixedW + slatW / 2, cy, slatW + 1, shelfT + 4, { name: 'slatA', friction: 0.22, restitution: 0.03 });
+    const boxB = this._addStaticBox(innerL + fixedW + slatW * 1.5, cy, slatW + 1, shelfT + 4, { name: 'slatB', friction: 0.22, restitution: 0.03 });
+    this.slatColA = boxA.collider;
+    this.slatColB = boxB.collider;
 
-    // 左侧尖刺传感器（空中区域）
-    const spike = this._addStaticBox(innerL + geo.hazardW / 2, (geo.chamberTop + floorY) / 2, geo.hazardW, Math.max(10, floorY - geo.chamberTop), {
-      name: 'spikeSensor', sensor: true, contact: true, onContact: this._onHazardContact
+    // 地板（整条）
+    this._addStaticBox((innerL + innerR) / 2, floorY + floorT / 2, innerR - innerL, floorT + 4, { name: 'floor', friction: 0.18, restitution: 0.03 });
+
+    // 尖刺坑传感器（覆盖尖刺齿区域）
+    const pitW = platX - innerL;
+    this.pitSensor = this._addStaticBox(innerL + pitW / 2, floorY - spikeH * 0.4, pitW, spikeH + 10, {
+      name: 'pitSensor', sensor: true, contact: true, onContact: this._onHazardContact
     });
-    this.spikeSensor = spike;
 
-    // 机关地板传感器（石头掉到国王所在木板附近即碎）
-    const fl = this._addStaticBox((innerL + shelfRight - 4) / 2, floorY - 5, Math.max(8, shelfRight - 4 - innerL), 10, {
-      name: 'floorSensor', sensor: true, contact: true, onContact: this._onHazardContact
+    // 左侧壁刺传感器
+    this.wallSpikeSensor = this._addStaticBox(innerL + 10, (chamberTop + floorY) / 2, 20, Math.max(10, floorY - chamberTop - 4), {
+      name: 'wallSpikeSensor', sensor: true, contact: true, onContact: this._onHazardContact
     });
-    this.floorSensor = fl;
+
+    // 国王平台传感器（石头落到国王平台 / 盾牌区域即销毁计数）
+    const platW = innerR - platX;
+    this.platSensor = this._addStaticBox(platX + platW / 2, (chamberTop + floorY) / 2 + 2, platW + 2, floorY - chamberTop + 10, {
+      name: 'platformSensor', sensor: true, contact: true, onContact: this._onHazardContact
+    });
 
     // 国王盾牌（实体碰撞体，石头撞上即碎裂并计数）
-    const shield = this._addStaticBox(geo.shieldX, geo.shieldY, geo.shieldW, geo.shieldH, {
-      name: 'shield', angle: this.kingBaseAngle, friction: 0.05, restitution: 0.2, contact: true, onContact: this._onHazardContact
+    this.shieldBody = this._addStaticBox(geo.shieldX, geo.shieldY, geo.shieldW, geo.shieldH, {
+      name: 'shield', angle: this.kingBaseAngle, friction: 0.05, restitution: 0.25, contact: true, onContact: this._onHazardContact
     });
-    this.shieldBody = shield;
-
-    // 国王身体传感器（弹到国王身上的石头同样销毁计数，避免石头从国王身上穿过）
-    this._addStaticBox(geo.kingX, geo.floorY - 44, 46, 88, {
-      name: 'kingSensor', sensor: true, contact: true, onContact: this._onHazardContact
-    });
-
-    // 棋盘底部出口传感器（石头从棋盘底部掉出即计数；做厚一点防止高速穿透）
-    const bt = this._addStaticBox(this.W / 2, bottomY + 20, this.W - 4, 48, {
-      name: 'bottomSensor', sensor: true, contact: true, onContact: this._onHazardContact
-    });
-    this.bottomSensor = bt;
-  }
-
-  /** 给每个存活方块建静态碰撞体（石头会压在方块上，方块消除后关闭） */
-  private _buildTileColliders(): void {
-    const geo = this.geo, b = geo.board;
-    const boxNode = this._newNode('tilePhys', this.playRoot, 0, 0);
-    this.tileCols = new Array(COLS * ROWS).fill(null);
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const idx = r * COLS + c;
-        if (this.grid[idx] < 0) continue;
-        const p = this._cellCenter(idx);
-        const n = new Node('tile_' + idx);
-        n.layer = UI_LAYER;
-        n.setPosition(p.x, -p.y, 0);
-        boxNode.addChild(n);
-        const rb: any = n.addComponent(RigidBody2D);
-        rb.type = ERigidBody2DType.Static;
-        const col: any = n.addComponent(BoxCollider2D);
-        col.size = new Size(geo.tileSize, geo.tileSize);
-        col.offset = new Vec2(0, 0);
-        col.friction = 0.14;
-        col.restitution = 0.02;
-        try { if (col.apply) col.apply(); } catch (e) {}
-        this.tileCols[idx] = col;
-      }
-    }
   }
 
   /** 接触回调：只标记，真正的销毁回收放到 update 里做（避免物理 step 锁世界时删刚体） */
@@ -1224,7 +1480,54 @@ export class EscapeGame {
   }
 
   /* ============================================================
-     石头：对象池 + 刚体
+     机关木板：震动 → 抽离开口 → 保持 → 合拢
+     ============================================================ */
+  private _triggerHatch(): void {
+    if (this.hatchT >= 0) { if (this.hatchQueue < 4) this.hatchQueue++; return; }
+    this.hatchT = 0;
+    this._sStone();
+  }
+  private _setHatch(k: number): void {
+    const geo = this.geo;
+    if (!geo || geo.slatW == null) return;
+    k = Math.max(0, Math.min(1, k));
+    this.hatchK = k;
+    const wantOpen = k > 0.32;
+    if (wantOpen !== this.hatchOpen) {
+      this.hatchOpen = wantOpen;
+      const en = !wantOpen;
+      try { if (this.slatColA) this.slatColA.enabled = en; } catch (e) {}
+      try { if (this.slatColB) this.slatColB.enabled = en; } catch (e1) {}
+    }
+    const dx = geo.slatW * 0.94 * k;
+    try {
+      if (this.slatNodeA) this.slatNodeA.setPosition(geo.slatBaseAX - dx, -(geo.shelfY + geo.shelfT / 2), 0);
+      if (this.slatNodeB) this.slatNodeB.setPosition(geo.slatBaseBX + dx, -(geo.shelfY + geo.shelfT / 2), 0);
+    } catch (e2) {}
+  }
+  private _updateHatch(dt: number): void {
+    if (this.hatchT < 0) return;
+    this.hatchT += dt;
+    const t = this.hatchT;
+    let k = 0;
+    if (t < 0.07) { k = 0; this.roomShakeT = Math.max(this.roomShakeT, 0.07); }
+    else if (t < 0.19) k = (t - 0.07) / 0.12;
+    else if (t < 0.52) k = 1;
+    else if (t < 0.68) k = 1 - (t - 0.52) / 0.16;
+    else k = 0;
+    this._setHatch(k);
+    if (t >= 0.68) {
+      this.hatchT = -1;
+      this._setHatch(0);
+      if (this.hatchQueue > 0 && this.state === 'playing') {
+        this.hatchQueue--;
+        this._triggerHatch();
+      }
+    }
+  }
+
+  /* ============================================================
+     石头：对象池 + 动态刚体
      ============================================================ */
   private _createStone(): Stone {
     const r = this.stoneRadius;
@@ -1237,19 +1540,19 @@ export class EscapeGame {
     const rb: any = n.addComponent(RigidBody2D);
     rb.type = ERigidBody2DType.Dynamic;
     rb.gravityScale = 1;
-    rb.linearDamping = 0.12;
-    rb.angularDamping = 0.55;
+    rb.linearDamping = 0.22;
+    rb.angularDamping = 0.85;
     rb.fixedRotation = false;
     rb.bullet = false;
     rb.allowSleep = true;
     rb.enabledContactListener = true;
 
     const col: any = n.addComponent(CircleCollider2D);
-    col.radius = r * 0.94;
+    col.radius = r * 0.95;
     col.offset = new Vec2(0, 0);
-    col.friction = 0.3;
-    col.restitution = 0.08;
-    col.density = 1;
+    col.friction = 0.42;
+    col.restitution = 0.05;
+    col.density = 1.15;
     try { if (col.apply) col.apply(); } catch (e) {}
 
     n.active = false;
@@ -1259,62 +1562,55 @@ export class EscapeGame {
     return st;
   }
 
+  /** 大块岩石（本地坐标：中心为原点，y 向上） */
   private _drawStone(g: Graphics, r: number, seed: number): void {
-    const n = 9;
+    const n = 11;
     const pts: number[][] = [];
     for (let i = 0; i < n; i++) {
       const a = i / n * Math.PI * 2;
-      const rad = r * (0.86 + 0.09 * Math.sin(seed * 1.37 + i * 2.1));
+      const rad = r * (0.9 + 0.08 * Math.sin(seed * 1.37 + i * 2.1));
       pts.push([Math.cos(a) * rad, Math.sin(a) * rad]);
     }
+    // 底影
+    g.fillColor = this._col('#000000', 0.22);
+    g.ellipse(0, -r * 0.78, r * 0.82, r * 0.22); g.fill();
+    // 岩体
     g.fillColor = this._col('#8d909b');
     g.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
     g.close(); g.fill();
-    g.lineWidth = Math.max(1.1, r * 0.2); g.strokeColor = this._col('#44474f');
+    // 左上受光面
+    g.fillColor = this._col('#b7bbc6', 0.85);
+    g.moveTo(pts[6][0] * 0.9, pts[6][1] * 0.9);
+    g.lineTo(pts[7][0] * 0.88, pts[7][1] * 0.88);
+    g.lineTo(pts[8][0] * 0.86, pts[8][1] * 0.86);
+    g.lineTo(pts[9][0] * 0.86, pts[9][1] * 0.86);
+    g.lineTo(pts[10][0] * 0.88, pts[10][1] * 0.88);
+    g.lineTo(pts[0][0] * 0.9, pts[0][1] * 0.9);
+    g.lineTo(pts[1][0] * 0.74, pts[1][1] * 0.74);
+    g.lineTo(-r * 0.2, r * 0.35);
+    g.lineTo(-r * 0.42, r * 0.1);
+    g.close(); g.fill();
+    // 右下暗面
+    g.fillColor = this._col('#676a74', 0.65);
+    g.moveTo(r * 0.15, -r * 0.72);
+    g.lineTo(r * 0.72, -r * 0.42);
+    g.lineTo(r * 0.8, r * 0.08);
+    g.lineTo(r * 0.3, -r * 0.18);
+    g.close(); g.fill();
+    // 高光点
+    g.fillColor = this._col('#dfe3ec', 0.7);
+    g.circle(-r * 0.3, r * 0.36, r * 0.17); g.fill();
+    // 描边
+    g.lineWidth = Math.max(1.3, r * 0.12); g.strokeColor = this._col('#44474f');
     g.moveTo(pts[0][0], pts[0][1]);
     for (let i = 1; i < n; i++) g.lineTo(pts[i][0], pts[i][1]);
     g.close(); g.stroke();
-    // 高光 + 暗部
-    g.fillColor = this._col('#c6cad4', 0.85);
-    g.circle(-r * 0.28, r * 0.3, r * 0.34); g.fill();
-    g.fillColor = this._col('#6c6f79', 0.7);
-    g.circle(r * 0.33, -r * 0.33, r * 0.26); g.fill();
     // 橙色裂纹（跟录屏里的石头一致）
-    g.lineWidth = Math.max(0.9, r * 0.13); g.strokeColor = this._col('#e08a3c', 0.95);
+    g.lineWidth = Math.max(1.2, r * 0.1); g.strokeColor = this._col('#e08a3c', 0.95);
     g.moveTo(r * 0.08, r * 0.62); g.lineTo(r * 0.26, r * 0.14); g.lineTo(r * 0.04, -r * 0.16); g.lineTo(r * 0.22, -r * 0.52); g.stroke();
     if (seed % 2 === 0) { g.moveTo(-r * 0.52, -r * 0.12); g.lineTo(-r * 0.22, -r * 0.34); g.stroke(); }
-  }
-
-  /** 机关震动：给储石槽里的石头一个向右的推力，让它们往木板右端的溜槽滚动（消除方块 / 棋盘清空时调用） */
-  private _nudgeShelfStones(strong: boolean): void {
-    const geo = this.geo;
-    for (let i = 0; i < this.stones.length; i++) {
-      const st = this.stones[i];
-      if (!st || !st.inWorld || st.pendingKill) continue;
-      const pos = st.node.position;
-      const sy = -pos.y;
-      if (pos.x < geo.shelfRight - 2 && sy < geo.shelfY + 6 && sy > geo.roomTop - 2) {
-        try {
-          const b = st.body;
-          const lv = b.linearVelocity;
-          // 物理速度单位为米/秒：界面按像素/秒设计，需除以 32 换算
-          const curVxPx = lv ? lv.x * PHYSICS_PTM : 0;
-          const targetVxPx = strong ? 560 : (430 + Math.random() * 50);
-          if (curVxPx < targetVxPx) {
-            b.linearVelocity = new Vec2(targetVxPx / PHYSICS_PTM, lv ? lv.y : 0);
-            if (b.wakeUp) b.wakeUp();
-          }
-        } catch (e) {}
-      }
-    }
-  }
-
-  private _queueSpawn(n: number): void {
-    const take = Math.max(0, Math.min(Math.floor(n), this.reserve));
-    if (take <= 0) return;
-    this.reserve -= take;
-    this.spawnQueue += take;
+    else { g.moveTo(-r * 0.36, r * 0.3); g.lineTo(-r * 0.08, r * 0.1); g.stroke(); }
   }
 
   private _spawnOneFromTop(): boolean {
@@ -1325,9 +1621,9 @@ export class EscapeGame {
       st = this._createStone();
       this.createdCount++;
     }
-    const x1 = geo.innerL + r + 3, x2 = geo.shelfRight - r - 3;
+    const x1 = geo.innerL + r + 2, x2 = geo.innerR - r - 2;
     const x = x1 + Math.random() * Math.max(1, x2 - x1);
-    const y = geo.roomTop + r + 1 + Math.random() * 5;
+    const y = geo.roomTop + r + 1.5 + Math.random() * 3;
     st.pendingKill = false;
     st.killBy = '';
     st.inWorld = true;
@@ -1336,8 +1632,8 @@ export class EscapeGame {
       st.node.angle = Math.random() * 360;
       st.node.active = true;
       const b = st.body;
-      b.linearVelocity = new Vec2(((Math.random() - 0.5) * 26) / PHYSICS_PTM, 0);
-      b.angularVelocity = (Math.random() - 0.5) * 6;
+      b.linearVelocity = new Vec2(((Math.random() - 0.5) * 20) / PHYSICS_PTM, 0);
+      b.angularVelocity = (Math.random() - 0.5) * 2.2;
       if (b.wakeUp) b.wakeUp();
     } catch (e) {}
     this.stones.push(st);
@@ -1352,188 +1648,246 @@ export class EscapeGame {
   }
 
   /* ============================================================
-     棋盘 10×10
+     棋盘：标准滑动交换三消
      ============================================================ */
-  private _aliveIdxs(): number[] {
-    const out: number[] = [];
-    for (let i = 0; i < this.grid.length; i++) if (this.grid[i] >= 0) out.push(i);
-    return out;
-  }
-  private _buildBoardState(cfg: any): void {
-    const holes = cfg && cfg.holes ? cfg.holes : 0;
-    for (let attempt = 0; attempt < 60; attempt++) {
-      this.grid = new Array(COLS * ROWS);
-      for (let i = 0; i < COLS * ROWS; i++) this.grid[i] = Math.random() < 0.5 ? 0 : 1;
-      // 预挖空洞（高关卡的布局变化）
-      let h = 0, guard = 0;
-      while (h < holes && guard++ < 300) {
-        const idx = Math.floor(Math.random() * COLS * ROWS);
-        if (this.grid[idx] >= 0) { this.grid[idx] = -1; h++; }
-      }
-      let alive = 0;
-      for (let i = 0; i < this.grid.length; i++) if (this.grid[i] >= 0) alive++;
-      if (alive >= 50 && this._hasAnyGroup()) return;
-    }
-    // 兜底：保证一定存在三连
-    this.grid = new Array(COLS * ROWS);
-    for (let i = 0; i < COLS * ROWS; i++) this.grid[i] = i % 2;
-    this.grid[0] = this.grid[1] = this.grid[COLS] = 0;
-    if (!this._hasAnyGroup()) { this.grid[0] = this.grid[1] = this.grid[2] = 0; }
+  private _randColor(): number {
+    return Math.floor(Math.random() * NUM_COLORS);
   }
   private _cellCenter(idx: number): { x: number; y: number } {
     const b = this.geo.board;
     const r = Math.floor(idx / COLS), c = idx % COLS;
     return { x: b.x + c * (b.cell + b.gap) + b.cell / 2, y: b.y + r * (b.cell + b.gap) + b.cell / 2 };
   }
-  private _groupAt(idx: number): number[] {
-    const color = this.grid[idx];
-    if (color < 0) return [];
-    const seen: any = {};
-    const out: number[] = [];
-    const stack = [idx];
-    seen[idx] = true;
-    while (stack.length) {
-      const cur = stack.pop() as number;
-      out.push(cur);
-      const r = Math.floor(cur / COLS), c = cur % COLS;
-      const nb: number[] = [];
-      if (r > 0) nb.push(cur - COLS);
-      if (r < ROWS - 1) nb.push(cur + COLS);
-      if (c > 0) nb.push(cur - 1);
-      if (c < COLS - 1) nb.push(cur + 1);
-      for (let i = 0; i < nb.length; i++) {
-        const n = nb[i];
-        if (!seen[n] && this.grid[n] === color) { seen[n] = true; stack.push(n); }
+  /** 找出棋盘上所有横/竖 ≥3 连的格子下标 */
+  private _findMatches(): number[] {
+    const mark: any = {};
+    for (let r = 0; r < ROWS; r++) {
+      let start = 0;
+      for (let c = 1; c <= COLS; c++) {
+        const v0 = this.grid[r * COLS + start];
+        const same = c < COLS && v0 >= 0 && this.grid[r * COLS + c] === v0;
+        if (!same) {
+          const len = c - start;
+          if (len >= 3 && v0 >= 0) { for (let k = start; k < c; k++) mark[r * COLS + k] = true; }
+          start = c;
+        }
       }
     }
+    for (let c = 0; c < COLS; c++) {
+      let start = 0;
+      for (let r = 1; r <= ROWS; r++) {
+        const v0 = this.grid[start * COLS + c];
+        const same = r < ROWS && v0 >= 0 && this.grid[r * COLS + c] === v0;
+        if (!same) {
+          const len = r - start;
+          if (len >= 3 && v0 >= 0) { for (let k = start; k < r; k++) mark[k * COLS + c] = true; }
+          start = r;
+        }
+      }
+    }
+    const out: number[] = [];
+    for (const k in mark) if (mark[k]) out.push(Number(k));
     return out;
   }
-  private _hasAnyGroup(): boolean {
-    const seen: any = {};
-    for (let i = 0; i < this.grid.length; i++) {
-      if (this.grid[i] < 0 || seen[i]) continue;
-      const g = this._groupAt(i);
-      for (let j = 0; j < g.length; j++) seen[g[j]] = true;
-      if (g.length >= MIN_GROUP) return true;
+  /** 某个格子是否处于 ≥3 的横/竖连线中 */
+  private _wouldMatch(r: number, c: number): boolean {
+    const v = this.grid[r * COLS + c];
+    if (v < 0) return false;
+    let cnt = 1;
+    for (let k = c - 1; k >= 0 && this.grid[r * COLS + k] === v; k--) cnt++;
+    for (let k = c + 1; k < COLS && this.grid[r * COLS + k] === v; k++) cnt++;
+    if (cnt >= 3) return true;
+    cnt = 1;
+    for (let k = r - 1; k >= 0 && this.grid[k * COLS + c] === v; k--) cnt++;
+    for (let k = r + 1; k < ROWS && this.grid[k * COLS + c] === v; k++) cnt++;
+    return cnt >= 3;
+  }
+  /** 棋盘是否还有“可走步”（交换任意相邻两块后能形成三连） */
+  private _hasValidMove(): boolean {
+    for (let r = 0; r < ROWS; r++) {
+      for (let c = 0; c < COLS; c++) {
+        const i = r * COLS + c;
+        if (c + 1 < COLS) {
+          const j = i + 1;
+          const t = this.grid[i]; this.grid[i] = this.grid[j]; this.grid[j] = t;
+          const ok = this._wouldMatch(r, c) || this._wouldMatch(r, c + 1);
+          const t2 = this.grid[i]; this.grid[i] = this.grid[j]; this.grid[j] = t2;
+          if (ok) return true;
+        }
+        if (r + 1 < ROWS) {
+          const j = i + COLS;
+          const t = this.grid[i]; this.grid[i] = this.grid[j]; this.grid[j] = t;
+          const ok = this._wouldMatch(r, c) || this._wouldMatch(r + 1, c);
+          const t2 = this.grid[i]; this.grid[i] = this.grid[j]; this.grid[j] = t2;
+          if (ok) return true;
+        }
+      }
     }
     return false;
   }
-  private _shuffleRemaining(): boolean {
-    const idxs = this._aliveIdxs();
-    if (idxs.length < MIN_GROUP) return false;
-    for (let attempt = 0; attempt < 120; attempt++) {
-      const colors = idxs.map((i) => this.grid[i]);
-      for (let i = colors.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        const t = colors[i]; colors[i] = colors[j]; colors[j] = t;
+  /** 生成一个开局棋盘：4 色、无初始三连、保证有可走步 */
+  private _createBoard(): void {
+    this.grid = new Array(COLS * ROWS).fill(0);
+    for (let attempt = 0; attempt < 60; attempt++) {
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const banned: any = {};
+          if (c >= 2 && this.grid[r * COLS + c - 1] === this.grid[r * COLS + c - 2]) banned[this.grid[r * COLS + c - 1]] = true;
+          if (r >= 2 && this.grid[(r - 1) * COLS + c] === this.grid[(r - 2) * COLS + c]) banned[this.grid[(r - 1) * COLS + c]] = true;
+          const opts: number[] = [];
+          for (let k = 0; k < NUM_COLORS; k++) if (!banned[k]) opts.push(k);
+          this.grid[r * COLS + c] = opts[Math.floor(Math.random() * opts.length)];
+        }
       }
-      for (let k = 0; k < idxs.length; k++) this.grid[idxs[k]] = colors[k];
-      if (this._hasAnyGroup()) return true;
+      if (this._findMatches().length === 0 && this._hasValidMove()) return;
     }
-    // 保底：找一组相邻三连改成同色
+    // 兜底：手工构造一个一定成立的局面
+    for (let i = 0; i < COLS * ROWS; i++) this.grid[i] = (Math.floor(i / COLS) + (i % COLS) * 2) % NUM_COLORS;
+    this.grid[0] = 0; this.grid[1] = 1; this.grid[2] = 0; this.grid[COLS] = 0; this.grid[COLS + 1] = 0;
+    this.grid[2 * COLS + 1] = 1;
+  }
+
+  private _renderTile(t: Tile): void {
+    const g = t.g;
+    const s = this.geo.board.cell;
+    const c = TILE_COLORS[t.color];
+    g.clear();
+    // 底座（下沿深色 + 主体 + 高光）
+    g.fillColor = this._col('#6c819e', 0.9); g.roundRect(-s / 2, -s / 2 - 1.4, s, s, 6); g.fill();
+    g.fillColor = this._col('#b9c8db'); g.roundRect(-s / 2, -s / 2, s, s, 6); g.fill();
+    g.lineWidth = 1.4; g.strokeColor = this._col('#7d92ad'); g.roundRect(-s / 2, -s / 2, s, s, 6); g.stroke();
+    g.fillColor = this._col('#ffffff', 0.24); g.roundRect(-s / 2 + 2, s / 2 - 2 - s * 0.36, s - 4, s * 0.36, 4); g.fill();
+    // 彩色圆 + 「+」号
+    const rad = s * 0.40;
+    g.fillColor = this._col(c.fill); g.circle(0, 0, rad); g.fill();
+    g.lineWidth = Math.max(1.4, s * 0.055); g.strokeColor = this._col(c.dark); g.circle(0, 0, rad); g.stroke();
+    g.fillColor = this._col('#ffffff', 0.25); g.circle(-rad * 0.25, rad * 0.28, rad * 0.42); g.fill();
+    const pl = s * 0.42, pt = Math.max(2.2, s * 0.12);
+    g.fillColor = this._col('#ffffff', 0.96);
+    g.roundRect(-pl / 2, -pt / 2, pl, pt, pt / 2); g.fill();
+    g.roundRect(-pt / 2, -pl / 2, pt, pl, pt / 2); g.fill();
+  }
+  private _acquireTile(color: number): Tile {
+    let t: Tile | null = this.tilePool.length ? (this.tilePool.pop() as Tile) : null;
+    if (!t) {
+      const node = this._newNode('tile', this.tileLayer, 0, 0);
+      const g = node.addComponent(Graphics);
+      t = { node: node, g: g, color: color, x: 0, y: 0 };
+    } else {
+      t.color = color;
+      try { t.node.active = true; t.node.setScale(1, 1, 1); t.node.angle = 0; } catch (e) {}
+    }
+    this._renderTile(t);
+    return t;
+  }
+  private _releaseTile(t: Tile): void {
+    try { t.node.active = false; } catch (e) {}
+    this.tilePool.push(t);
+  }
+  private _renderAllTiles(): void {
+    for (let i = 0; i < this.tileAt.length; i++) {
+      const old = this.tileAt[i];
+      if (old) this._releaseTile(old);
+    }
+    this.tileAt = new Array(COLS * ROWS).fill(null);
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const t = this._acquireTile(this.grid[i]);
+      const p = this._cellCenter(i);
+      t.x = p.x; t.y = p.y;
+      try { t.node.setPosition(p.x, -p.y, 0); } catch (e) {}
+      this.tileAt[i] = t;
+    }
+  }
+
+  private _startAnim(kind: string, dur: number, moves: MoveAnim[], cb: (() => void) | null, ease: string): void {
+    this.anim = { kind: kind, t: 0, dur: Math.max(0.01, dur), moves: moves, cb: cb, ease: ease };
+  }
+  private _updateAnim(dt: number): void {
+    const a = this.anim;
+    if (!a) return;
+    a.t += dt;
+    const moves = a.moves;
+    for (let i = 0; i < moves.length; i++) {
+      const m = moves[i];
+      const d = m.dur || a.dur;
+      const k = Math.max(0, Math.min(1, (a.t - (m.delay || 0)) / d));
+      let e = k;
+      if (a.ease === 'outCubic') e = 1 - Math.pow(1 - k, 3);
+      else if (a.ease === 'inOut') e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      if (m.scale) {
+        const sc = 0.25 + 0.75 * e;
+        m.tile.x = m.x1; m.tile.y = m.y1;
+        try { m.tile.node.setPosition(m.x1, -m.y1, 0); m.tile.node.setScale(sc, sc, 1); } catch (err) {}
+      } else {
+        const x = m.x0 + (m.x1 - m.x0) * e;
+        const y = m.y0 + (m.y1 - m.y0) * e;
+        m.tile.x = x; m.tile.y = y;
+        try { m.tile.node.setPosition(x, -y, 0); } catch (err2) {}
+      }
+    }
+    if (a.t >= a.dur) {
+      for (let i = 0; i < moves.length; i++) {
+        const m = moves[i];
+        m.tile.x = m.x1; m.tile.y = m.y1;
+        try { m.tile.node.setPosition(m.x1, -m.y1, 0); if (m.scale) m.tile.node.setScale(1, 1, 1); } catch (e0) {}
+      }
+      this.anim = null;
+      if (a.cb) a.cb();
+    }
+  }
+
+  /** 玩家滑动交换两个相邻方块 */
+  private _trySwap(idx1: number, idx2: number): void {
+    if (this.boardBusy || this.anim || this.state !== 'playing' || this.paused || this.modal) return;
+    const t1 = this.tileAt[idx1], t2 = this.tileAt[idx2];
+    if (!t1 || !t2) return;
+    this.boardBusy = true;
+    this._soundUnlock();
+    const p1 = this._cellCenter(idx1), p2 = this._cellCenter(idx2);
+    const c1 = this.grid[idx1], c2 = this.grid[idx2];
+    // 逻辑交换
+    this.grid[idx1] = c2; this.grid[idx2] = c1;
+    this.tileAt[idx1] = t2; this.tileAt[idx2] = t1;
+    this._sfx(480, 0.05, 'triangle', 0.04);
+    this._startAnim('swap', 0.13, [
+      { tile: t1, x0: t1.x, y0: t1.y, x1: p2.x, y1: p2.y },
+      { tile: t2, x0: t2.x, y0: t2.y, x1: p1.x, y1: p1.y },
+    ], () => {
+      if (this.state !== 'playing') { this.boardBusy = false; return; }
+      const m = this._findMatches();
+      if (m.length) {
+        this.chain = 0;
+        this._resolveStep();
+      } else {
+        // 凑不成三连 → 换回原位
+        this.grid[idx1] = c1; this.grid[idx2] = c2;
+        this.tileAt[idx1] = t1; this.tileAt[idx2] = t2;
+        this._sfx(200, 0.08, 'square', 0.035);
+        this._startAnim('swap', 0.13, [
+          { tile: t1, x0: t1.x, y0: t1.y, x1: p1.x, y1: p1.y },
+          { tile: t2, x0: t2.x, y0: t2.y, x1: p2.x, y1: p2.y },
+        ], () => {
+          this.boardBusy = false;
+          this._addRing(p1.x, p1.y, this.geo.board.cell * 0.4, '#ffffff', 0.2);
+          this._addRing(p2.x, p2.y, this.geo.board.cell * 0.4, '#ffffff', 0.2);
+          this._toast('这一步凑不成三连，已换回原位');
+        }, 'inOut');
+      }
+    }, 'inOut');
+  }
+
+  /** 清除若干格子：特效 + 回收方块节点，返回清除数量 */
+  private _clearCells(idxs: number[]): number {
+    const cell = this.geo.board.cell;
+    let cleared = 0;
     for (let i = 0; i < idxs.length; i++) {
       const idx = idxs[i];
-      const c = idx % COLS, r = Math.floor(idx / COLS);
-      if (c < COLS - 2 && this.grid[idx + 1] >= 0 && this.grid[idx + 2] >= 0) {
-        const v = this.grid[idx]; this.grid[idx + 1] = v; this.grid[idx + 2] = v; return true;
-      }
-      if (r < ROWS - 2 && this.grid[idx + COLS] >= 0 && this.grid[idx + COLS * 2] >= 0) {
-        const v = this.grid[idx]; this.grid[idx + COLS] = v; this.grid[idx + COLS * 2] = v; return true;
-      }
-    }
-    return this._hasAnyGroup();
-  }
-
-  private _redrawBoard(): void {
-    if (!this.boardGfx) return;
-    const g = this.boardGfx;
-    const b = this.geo.board;
-    const cell = b.cell, gap = b.gap;
-    g.clear();
-    // 棋盘外框（木头 + 金边）
-    this._rr(g, b.x - 5, b.y - 5, b.size + 10, b.size + 10, 12, this.bombMode ? '#5a3420' : '#c58a4a', this.bombMode ? '#ffb04a' : '#7c4a1e', this.bombMode ? 2.6 : 2.2);
-    this._rr(g, b.x - 3, b.y - 3, b.size + 6, b.size + 6, 9, '#3a232b');
-    // 空洞处露出砖墙
-    g.lineWidth = 1;
-    g.strokeColor = this._col('#24131b', 0.85);
-    const bh = Math.max(11, Math.round(cell * 0.42));
-    let row = 0;
-    for (let yy = b.y + bh; yy < b.y + b.size; yy += bh, row++) {
-      g.moveTo(b.x - 2, -yy); g.lineTo(b.x + b.size + 2, -yy); g.stroke();
-      const step = Math.max(28, cell * 1.25);
-      for (let xx = b.x + (row % 2 === 0 ? 0 : step / 2); xx < b.x + b.size; xx += step) {
-        g.moveTo(xx, -(yy - bh)); g.lineTo(xx, -yy); g.stroke();
-      }
-    }
-    const radius = cell * 0.40;
-    const plusLen = cell * 0.42;
-    const plusTh = Math.max(2.4, cell * 0.13);
-    for (let r = 0; r < ROWS; r++) {
-      for (let c = 0; c < COLS; c++) {
-        const idx = r * COLS + c;
-        const val = this.grid[idx];
-        if (val < 0) continue;
-        const x = b.x + c * (cell + gap);
-        const y = b.y + r * (cell + gap);
-        // 灰蓝色方块底座（下沿深色 + 高光）
-        this._rr(g, x, y + 1.6, cell, cell, 6, '#6c819e', undefined, 0, 0.9);
-        this._rr(g, x, y, cell, cell, 6, '#b9c8db', '#7d92ad', 1.4);
-        this._rr(g, x + 2, y + 2, cell - 4, cell * 0.36, 4, '#ffffff', undefined, 0, 0.24);
-        const cx = x + cell / 2, cy = y + cell / 2;
-        const isGreen = val === 0;
-        const fill = isGreen ? '#58c84a' : '#f08a3c';
-        const dark = isGreen ? '#2f8a2e' : '#a9521c';
-        this._circle(g, cx, cy, radius, fill, dark, Math.max(1.4, cell * 0.055));
-        this._circle(g, cx - radius * 0.25, cy - radius * 0.3, radius * 0.42, '#ffffff', undefined, 0, 0.22);
-        const pcol = isGreen ? '#f4fff0' : '#fff7ec';
-        this._rr(g, cx - plusLen / 2, cy - plusTh / 2, plusLen, plusTh, plusTh / 2, pcol);
-        this._rr(g, cx - plusTh / 2, cy - plusLen / 2, plusTh, plusLen, plusTh / 2, pcol);
-      }
-    }
-  }
-
-  private _onTileTap(idx: number): void {
-    if (this.state !== 'playing' || this.paused || this.modal) return;
-    const val = this.grid[idx];
-    if (val < 0) return;
-    this._soundUnlock();
-    if (this.bombMode) {
-      this.bombMode = false;
-      this._explodeAt(idx);
-      this._drawUi();
-      this._refreshPropLabels();
-      return;
-    }
-    const group = this._groupAt(idx);
-    if (group.length < MIN_GROUP) {
-      const p = this._cellCenter(idx);
-      this._addRing(p.x, p.y, this.geo.board.cell * 0.42, '#ffffff', 0.25);
-      this._toast('至少连接 ' + MIN_GROUP + ' 个同色方块才能消除');
-      this._sfx(220, 0.07, 'square', 0.03);
-      return;
-    }
-    this._clearTiles(group);
-  }
-
-  /** 消除一组方块（或炸弹 3×3）：闪白/旋转收缩/粒子 + 震动 + 放石头 + 空洞 */
-  private _clearTiles(indices: number[]): number {
-    if (!indices.length || this.state !== 'playing') return 0;
-    this._soundUnlock();
-    const cell = this.geo.board.cell;
-    let sx = 0, sy = 0;
-    let cleared = 0;
-    for (let i = 0; i < indices.length; i++) {
-      const idx = indices[i];
       if (idx < 0 || idx >= COLS * ROWS) continue;
       const val = this.grid[idx];
-      if (val == null || val < 0) continue;
-      this.grid[idx] = -1;
-      const tc = this.tileCols[idx];
-      if (tc) { try { tc.enabled = false; } catch (e) {} }
+      if (val < 0) continue;
+      const t = this.tileAt[idx];
       const p = this._cellCenter(idx);
-      sx += p.x; sy += p.y;
-      const col = val === 0 ? '#5fd24f' : '#ff9a4a';
-      // 消除动画：白闪 → 旋转收缩的灰色圆环（对应录屏里的“旋转圆槽”）→ 空洞
+      const col = TILE_COLORS[val].fx;
       this.tileFx.push({ x: p.x, y: p.y, size: cell, color: col, t: -Math.min(0.08, cleared * 0.006), dur: 0.34 });
       for (let k = 0; k < 5; k++) {
         const a = Math.random() * Math.PI * 2;
@@ -1544,58 +1898,144 @@ export class EscapeGame {
           color: k % 3 === 0 ? '#ffffff' : col, square: false
         });
       }
+      if (t) this._releaseTile(t);
+      this.grid[idx] = -1;
+      this.tileAt[idx] = null;
       cleared++;
     }
-    if (!cleared) return 0;
-    this.clearedTiles += cleared;
-    sx /= cleared; sy /= cleared;
-    // 反馈：飘字 + 密室震动 + 国王抬盾 + 放行一批石头
-    this._addFloater('+' + cleared + ' 方块', sx, Math.max(this.geo.board.y + 12, sy - cell * 0.5), '#fff3b0', 15);
-    this._addFloater('机关震动 · 放石头！', this.W / 2, this.geo.shelfY - 10, '#ffd28a', 12.5);
-    this._addRing(this.W / 2, this.geo.shelfY + this.geo.shelfT / 2, this.geo.roomW * 0.34, '#ffd28a', 0.3);
-    this.roomShakeT = Math.max(this.roomShakeT, 0.2);
-    this.kingPulseT = Math.max(this.kingPulseT, 0.36);
-    this._queueSpawn(Math.max(2, Math.round(cleared * this.spawnPerTile)));
-    this._nudgeShelfStones(false);   // 机关震动：储石槽里的石头被震向右端豁口
-    this._sPop(cleared);
-    this._sStone();
-
-    // 不死局：没有可消除组合时自动重排；剩下 1~2 块收尾清掉
-    if (!this._hasAnyGroup()) {
-      const left = this._aliveIdxs();
-      if (left.length > 0 && left.length < MIN_GROUP) {
-        for (let i = 0; i < left.length; i++) {
-          const idx = left[i];
-          this.grid[idx] = -1;
-          const tc = this.tileCols[idx];
-          if (tc) { try { tc.enabled = false; } catch (e) {} }
-          const p = this._cellCenter(idx);
-          this.tileFx.push({ x: p.x, y: p.y, size: cell, color: '#c9d4e6', t: 0, dur: 0.3 });
-        }
-        this._queueSpawn(Math.max(2, Math.round(left.length * this.spawnPerTile)));
-        this._toast('收尾方块已清理');
-      } else if (left.length >= MIN_GROUP) {
-        this._shuffleRemaining();
-        this._toast('没有可消除组合，已自动重排');
-      }
-    }
-    this._redrawBoard();
-    this._refreshHud();
     return cleared;
   }
 
-  private _explodeAt(centerIdx: number): void {
-    const r0 = Math.floor(centerIdx / COLS), c0 = centerIdx % COLS;
+  /** 消除 → 方块下落补位 → 顶部补充 → 连锁判定（标准三消循环） */
+  private _resolveStep(): void {
+    if (this.state !== 'playing') { this.boardBusy = false; return; }
+    const m = this._findMatches();
+    if (!m.length) { this._endCascade(); return; }
+    this.chain++;
+    const n = this._clearCells(m);
+    if (!n) { this._endCascade(); return; }
+    this.clearedTiles += n;
+    this._onMatchCleared(n);
+    this._startAnim('wait', 0.07, [], () => {
+      if (this.state !== 'playing') { this.boardBusy = false; return; }
+      this._applyGravityAndRefill(() => { this._resolveStep(); });
+    }, 'linear');
+  }
+
+  private _applyGravityAndRefill(done: () => void): void {
+    const b = this.geo.board;
+    const step = b.cell + b.gap;
+    const moves: MoveAnim[] = [];
+    let total = 0.1;
+    for (let c = 0; c < COLS; c++) {
+      let write = ROWS - 1;
+      for (let r = ROWS - 1; r >= 0; r--) {
+        const idx = r * COLS + c;
+        if (this.grid[idx] >= 0) {
+          const t = this.tileAt[idx];
+          if (t && write !== r) {
+            this.grid[write * COLS + c] = this.grid[idx];
+            this.grid[idx] = -1;
+            this.tileAt[write * COLS + c] = t;
+            this.tileAt[idx] = null;
+            const p = this._cellCenter(write * COLS + c);
+            const dist = write - r;
+            const dur = 0.12 + Math.min(0.16, dist * 0.035);
+            moves.push({ tile: t, x0: t.x, y0: t.y, x1: p.x, y1: p.y, dur: dur, delay: 0 });
+            if (dur > total) total = dur;
+          }
+          write--;
+        }
+      }
+      // 顶部补充新方块（原地弹入，不越过棋盘上沿）
+      const count = write + 1;
+      for (let r = write; r >= 0; r--) {
+        const color = this._randColor();
+        const t = this._acquireTile(color);
+        const p = this._cellCenter(r * COLS + c);
+        this.grid[r * COLS + c] = color;
+        this.tileAt[r * COLS + c] = t;
+        const dur = 0.16 + Math.min(0.1, (write - r) * 0.02);
+        const delay = Math.min(0.1, (write - r) * 0.02);
+        moves.push({ tile: t, x0: p.x, y0: p.y, x1: p.x, y1: p.y, dur: dur, delay: delay, scale: true });
+        if (dur + delay > total) total = dur + delay;
+      }
+      if (count > 0 && moves.length === 0) total = 0.15;
+    }
+    if (!moves.length) { done(); return; }
+    this._startAnim('fall', total, moves, done, 'outCubic');
+  }
+
+  private _endCascade(): void {
+    if (this.state === 'playing' && !this._hasValidMove()) {
+      this._shuffleBoard();
+      this._toast('没有可走步，棋盘已自动重排');
+    }
+    this.boardBusy = false;
+    this._refreshHud();
+  }
+
+  /** 重排整个棋盘（保证无初始三连且一定有可走步） */
+  private _shuffleBoard(): void {
+    const colors: number[] = [];
+    for (let i = 0; i < COLS * ROWS; i++) colors.push(this.grid[i] >= 0 ? this.grid[i] : this._randColor());
+    let ok = false;
+    for (let attempt = 0; attempt < 100 && !ok; attempt++) {
+      for (let i = colors.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = colors[i]; colors[i] = colors[j]; colors[j] = t;
+      }
+      for (let i = 0; i < COLS * ROWS; i++) this.grid[i] = colors[i];
+      ok = this._findMatches().length === 0 && this._hasValidMove();
+    }
+    if (!ok) {
+      this._createBoard();
+      this._renderAllTiles();
+      return;
+    }
+    for (let i = 0; i < COLS * ROWS; i++) {
+      const t = this.tileAt[i];
+      if (t) { t.color = this.grid[i]; this._renderTile(t); }
+    }
+    const b = this.geo.board;
+    this._addRing(b.x + b.size / 2, b.y + b.size / 2, b.size * 0.52, '#9fd0ff', 0.32);
+  }
+
+  /** 消除后的统一反馈：飘字 / 震动 / 触发木板抽离机关 / 顶部按批补石 / 分数与进度 */
+  private _onMatchCleared(n: number): void {
+    const geo = this.geo;
+    this._addFloater('+' + n + ' 方块', this.W / 2, geo.board.y - 10, '#fff3b0', 15);
+    if (this.chain > 1) this._addFloater('连锁 ×' + this.chain + '！', this.W / 2, geo.board.y + 22, '#9fd0ff', 14);
+    this._addFloater('机关震动 · 木板抽离放石！', this.W / 2, geo.shelfY - 12, '#ffd28a', 12.5);
+    this._addRing(this.W / 2, geo.shelfY + geo.shelfT / 2, geo.roomW * 0.34, '#ffd28a', 0.3);
+    this.roomShakeT = Math.max(this.roomShakeT, 0.24);
+    this.kingPulseT = Math.max(this.kingPulseT, 0.36);
+    this._triggerHatch();
+    // 顶部补石：消除越多补得越多（不超过储石槽容量、不超预备队）
+    if (this.reserve > 0) {
+      const inflight = this.stones.length + this.spawnQueue;
+      const room = Math.max(0, this.pileMax - inflight);
+      const add = Math.min(this.reserve, room, Math.max(1, Math.round(n * this.spawnPerTile)));
+      if (add > 0) { this.reserve -= add; this.spawnQueue += add; }
+    }
+    this._sPop(n);
+    this._refreshHud();
+  }
+
+  /** 炸弹道具：炸掉 3×3 区域，然后进入正常的补位 / 连锁流程 */
+  private _detonate(idx: number): void {
+    if (this.state !== 'playing' || this.boardBusy || this.anim) return;
+    const r0 = Math.floor(idx / COLS), c0 = idx % COLS;
     const idxs: number[] = [];
     for (let dr = -1; dr <= 1; dr++) {
       for (let dc = -1; dc <= 1; dc++) {
         const rr = r0 + dr, cc = c0 + dc;
         if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue;
-        const idx = rr * COLS + cc;
-        if (this.grid[idx] >= 0) idxs.push(idx);
+        const i = rr * COLS + cc;
+        if (this.grid[i] >= 0) idxs.push(i);
       }
     }
-    const p = this._cellCenter(centerIdx);
+    const p = this._cellCenter(idx);
     for (let k = 0; k < 24; k++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 90 + Math.random() * 260;
@@ -1609,8 +2049,17 @@ export class EscapeGame {
     this._addFloater('💥 炸弹 3×3', p.x, p.y - 12, '#ffd28a', 15);
     this._sfx(120, 0.2, 'sawtooth', 0.07);
     this._sfx(70, 0.26, 'triangle', 0.06, 0.04);
-    this._clearTiles(idxs);
     this.roomShakeT = Math.max(this.roomShakeT, 0.3);
+    const n = this._clearCells(idxs);
+    if (!n) { this.boardBusy = false; return; }
+    this.boardBusy = true;
+    this.clearedTiles += n;
+    this.chain = 1;
+    this._onMatchCleared(n);
+    this._startAnim('wait', 0.07, [], () => {
+      if (this.state !== 'playing') { this.boardBusy = false; return; }
+      this._applyGravityAndRefill(() => { this._resolveStep(); });
+    }, 'linear');
   }
 
   /* ============================================================
@@ -1625,6 +2074,7 @@ export class EscapeGame {
       this._openModal('ad', { prop: key });
       return;
     }
+    if (this.boardBusy || this.anim) { this._toast('等方块落稳再用道具'); return; }
     this.stats.props[key] = n - 1;
     this._saveStats();
     this._activateProp(key);
@@ -1640,13 +2090,11 @@ export class EscapeGame {
       this._refreshHud();
     } else if (key === 'bomb') {
       this.bombMode = true;
-      this._redrawBoard();
       this._toast('炸弹已就绪：点棋盘任意位置炸掉周围 3×3');
       this._sfx(300, 0.1, 'square', 0.04);
     } else if (key === 'shuffle') {
-      this._shuffleRemaining();
-      this._redrawBoard();
-      this._toast('已重排剩余方块，保证有可消除组合');
+      this._shuffleBoard();
+      this._toast('已重排棋盘，保证有可走步');
       this._sfx(600, 0.09, 'triangle', 0.05); this._sfx(760, 0.1, 'triangle', 0.05, 0.07);
     }
     this._drawUi();
@@ -1695,7 +2143,6 @@ export class EscapeGame {
     this.backLabel = this._label(root, '‹ 主界面', geo.compact ? 10.5 : 11.5, '#ffe9c4', true, bk.x + bk.w / 2, bk.y + bk.h / 2 + 1, bk.w - 4);
     this.helpLabel = this._label(root, '?', 14.5, '#ffffff', true, hp.x + hp.w / 2, hp.y + hp.h / 2 + 1, hp.w - 4);
 
-    // 道具按钮文本
     const keys = ['time', 'bomb', 'shuffle'];
     const names = ['⏳ 延时', '💣 炸弹', '🔄 换一换'];
     this.propLabels = [];
@@ -1710,8 +2157,7 @@ export class EscapeGame {
       this.propLabels.push(this._label(root, names[i], geo.compact ? 13 : 14.5, '#ffffff', true, x + pw / 2 - 6, y + geo.propH / 2 - 1, pw - 20));
       this.propCountLabels.push(this._label(root, '', 10.5, '#ffe36e', true, x + pw - 30, y + 10, 46, 'right', 2, '#1a0d00'));
     }
-    // 临时提示文本（放在密室中央偏上）
-    this.toastLabel = this._label(root, '', 12.5, '#fff4c2', true, W / 2, geo.roomTop + geo.roomH * 0.56, W - 36, 'center', 3, '#2a0d00');
+    this.toastLabel = this._label(root, '', 12.5, '#fff4c2', true, W / 2, geo.roomTop + geo.roomH * 0.55, W - 36, 'center', 3, '#2a0d00');
     this.toastLabel.node.active = false;
 
     this._drawUi();
@@ -1731,14 +2177,12 @@ export class EscapeGame {
     // 顶部 HUD 底板
     this._rr(g, 4, geo.hudY - 1, W - 8, geo.hudH + 2, 12, '#120b20', '#4a3350', 1.3, 0.9);
 
-    // 返回 / 帮助 按钮
     const back = this.hudRects.back, help = this.hudRects.help;
     this._rr(g, back.x, back.y, back.w, back.h, 8, '#4a2f3f', '#f0b45a', 1.5);
     this._rr(g, help.x, help.y, help.w, help.h, 9, '#3b6ed6', '#bcd6ff', 1.5);
     if (this.backLabel) this.backLabel.label.string = '‹ 主界面';
     if (this.helpLabel) this.helpLabel.label.string = '?';
 
-    // 关卡进度 1-2-3-4
     const pillsW = 4 * 24 + 3 * 5;
     const px0 = (W - pillsW) / 2;
     for (let i = 0; i < 4; i++) {
@@ -1752,7 +2196,7 @@ export class EscapeGame {
       if (lab) lab.label.color = this._col(isCur ? '#3a1b00' : (isDone ? '#ffffff' : '#7d6ca6'));
     }
 
-    // 目标进度条（深色底 + 绿色进度 + 白字）
+    // 目标进度条
     const tr = this.hudRects.target;
     this._rr(g, tr.x, tr.y, tr.w, row2H, 9, '#1c1328', '#6a4c3a', 1.3);
     const k = Math.max(0, Math.min(1, this.destroyedCount / Math.max(1, this.target)));
@@ -1761,8 +2205,13 @@ export class EscapeGame {
       this._rr(g, tr.x + 2, tr.y + 2, fw, row2H - 4, 7, '#3fae62');
       this._rr(g, tr.x + 4, tr.y + 3, Math.max(4, fw - 4), (row2H - 4) * 0.42, 4, '#8ff0b0', undefined, 0, 0.45);
     }
-    // 计时器底
     this._rr(g, W - 66, row2Y, 60, row2H, 9, '#1c1328', '#6a4c3a', 1.3);
+
+    // 炸弹瞄准态：棋盘高亮描边
+    if (this.bombMode) {
+      const b = geo.board;
+      this._rr(g, b.x - 7, b.y - 7, b.size + 14, b.size + 14, 14, undefined, '#ffb04a', 3);
+    }
 
     // 道具栏
     for (let i = 0; i < this.propRects.length; i++) {
@@ -1779,7 +2228,6 @@ export class EscapeGame {
       }
       this._rr(g, r.x + 3, r.y + 2.5, r.w - 6, r.h * 0.34, 9, '#ffffff', undefined, 0, 0.14);
       if (cnt <= 0) this._rr(g, r.x, r.y, r.w, r.h, 14, '#000000', undefined, 0, 0.22);
-      // 视频广告角标（红底 + 白色播放三角）
       const bx = r.x + r.w - 24, by = r.y - 6;
       this._rr(g, bx, by, 26, 15, 7, '#e23d3d', '#ffffff', 1.2);
       g.fillColor = this._col('#ffffff');
@@ -1827,7 +2275,7 @@ export class EscapeGame {
 
   private _updateSpawn(dt: number): void {
     if (this.spawnQueue <= 0) { this.spawnAcc = 0; return; }
-    this.spawnAcc += dt * MAX_SPAWN_RATE;
+    this.spawnAcc += dt * SPAWN_RATE;
     let guard = 0;
     while (this.spawnAcc >= 1 && this.spawnQueue > 0 && guard < 4) {
       if (!this._spawnOneFromTop()) { this.spawnAcc = 0; break; }
@@ -1841,34 +2289,34 @@ export class EscapeGame {
   private _updateStones(dt: number): void {
     const geo = this.geo;
     const stones = this.stones;
+    const maxSp = MAX_SPEED_PX / PHYSICS_PTM;
     for (let i = stones.length - 1; i >= 0; i--) {
       const st = stones[i];
       if (!st || !st.inWorld) continue;
       if (st.pendingKill) {
         const pos = st.node.position;
         stones.splice(i, 1);
-        this._killStone(st, pos.x, -pos.y, st.killBy || 'fall');
+        this._killStone(st, this._clamp(pos.x, geo.innerL + 4, geo.innerR - 4), this._clamp(-pos.y, geo.roomTop + 6, geo.floorY - 4), st.killBy || 'pitSensor');
         if (this.state !== 'playing') return;
         continue;
       }
-      // 限速 + 防穿出兜底
+      // 限速（米/秒 → 按像素/秒上限换算）
       try {
         const b = st.body;
         const lv = b.linearVelocity;
         if (lv) {
-          // 换算成像素/秒再限速，避免高速穿墙/穿木板
-          const spPx = Math.sqrt(lv.x * lv.x + lv.y * lv.y) * PHYSICS_PTM;
-          if (spPx > 1500) {
-            const k = 1500 / spPx;
+          const sp = Math.sqrt(lv.x * lv.x + lv.y * lv.y);
+          if (sp > maxSp) {
+            const k = maxSp / sp;
             b.linearVelocity = new Vec2(lv.x * k, lv.y * k);
           }
         }
       } catch (e) {}
       const pos = st.node.position;
       const sy = -pos.y;
-      if (sy > geo.board.bottom + 44 || pos.x < geo.innerL - 28 || pos.x > geo.innerR + 28 || sy < geo.roomTop - 80) {
+      if (sy > geo.roomBottom + 30 || pos.x < geo.innerL - 30 || pos.x > geo.innerR + 30 || sy < geo.roomTop - 70) {
         stones.splice(i, 1);
-        this._killStone(st, this._clamp(pos.x, geo.innerL, geo.innerR), Math.min(sy, geo.board.bottom + 12), 'fall');
+        this._killStone(st, this._clamp(pos.x, geo.innerL + 4, geo.innerR - 4), this._clamp(sy, geo.roomTop + 6, geo.floorY - 4), 'fall');
         if (this.state !== 'playing') return;
       }
     }
@@ -1888,16 +2336,16 @@ export class EscapeGame {
         color: k % 3 === 0 ? '#ffd98a' : (k % 3 === 1 ? '#b9bcc4' : '#8f929c'), square: true
       });
     }
-    this._addRing(px, py, this.stoneRadius * 2.2, why === 'shield' ? '#ffe08a' : '#dfe6ef', 0.26);
+    const byShield = why === 'shield' || why === 'platformSensor';
+    this._addRing(px, py, this.stoneRadius * 1.5, byShield ? '#ffe08a' : '#dfe6ef', 0.26);
     const now = Date.now();
-    if (why === 'shield') {
+    if (byShield) {
       this.kingPulseT = Math.max(this.kingPulseT, 0.26);
       this._sShield();
     } else if (now - this._lastKillSfx > 90) {
       this._lastKillSfx = now;
       this._sStone();
     }
-    // 回收进对象池；若还有预备石头，后续由消除放行补充
     this._recycleStone(st);
     this._refreshHud();
     if (this.destroyedCount >= this.target && this.state === 'playing') {
@@ -1909,6 +2357,7 @@ export class EscapeGame {
     if (this.state !== 'playing') return;
     this.state = 'result';
     this.bombMode = false;
+    this.drag = null;
     this._saveAndRecord(true);
     this._sWin();
     for (let k = 0; k < 40; k++) {
@@ -1926,6 +2375,7 @@ export class EscapeGame {
     if (this.state !== 'playing') return;
     this.state = 'result';
     this.bombMode = false;
+    this.drag = null;
     this._saveAndRecord(false, false, reason);
     this._sFail();
     this._syncPhysics();
@@ -1979,7 +2429,6 @@ export class EscapeGame {
     if (!hasAny && !this.fxDirty) return;
     g.clear();
     this.fxDirty = hasAny;
-    // 方块消除动画：白闪 + 旋转收缩圆环（灰白/彩色）
     for (let i = 0; i < this.tileFx.length; i++) {
       const f = this.tileFx[i];
       if (f.t < 0) continue;
@@ -1990,14 +2439,12 @@ export class EscapeGame {
         g.roundRect(f.x - f.size / 2, -(f.y + f.size / 2), f.size, f.size, 6);
         g.fill();
       }
-      // 旋转的灰色“圆槽”双弧
       const rr = f.size * 0.33 * (1 - k * 0.35);
       const a0 = k * Math.PI * 5;
       g.lineWidth = Math.max(1.6, f.size * 0.085);
       g.strokeColor = this._col('#e7edf5', 1 - k);
       g.arc(f.x, -f.y, rr, a0, a0 + Math.PI * 1.05, false); g.stroke();
       g.arc(f.x, -f.y, rr, a0 + Math.PI, a0 + Math.PI * 2.05, false); g.stroke();
-      // 内圈彩色收缩
       g.lineWidth = Math.max(1.4, f.size * 0.06);
       g.strokeColor = this._col(f.color, 1 - k);
       g.circle(f.x, -f.y, f.size * 0.38 * (1 - k * 0.85));
@@ -2081,7 +2528,7 @@ export class EscapeGame {
       // 密室视觉抖动
       if (this.roomShakeT > 0) {
         this.roomShakeT -= dt;
-        const amp = Math.max(0, this.roomShakeT / 0.2) * 2.6;
+        const amp = Math.max(0, this.roomShakeT / 0.24) * 2.6;
         if (this.roomVisual) this.roomVisual.setPosition((Math.random() - 0.5) * amp, (Math.random() - 0.5) * amp, 0);
         if (this.roomShakeT <= 0 && this.roomVisual) this.roomVisual.setPosition(0, 0, 0);
       }
@@ -2114,20 +2561,23 @@ export class EscapeGame {
           this._refreshHud();
           this._fail('时间到了，国王还在密室等你…');
         } else {
+          // 三消动画推进（交换 / 下落 / 补位 / 连锁）
+          this._updateAnim(dt);
+          // 机关木板开合
+          this._updateHatch(dt);
+          // 自动补石：储石槽里的石头被消耗后自动从预备队补充
+          const inflight = this.stones.length + this.spawnQueue;
+          const keep = this.pileMax - 2;
+          if (this.reserve > 0 && inflight < keep) {
+            const add = Math.min(this.reserve, keep - inflight);
+            this.reserve -= add;
+            this.spawnQueue += add;
+          }
           this._updateSpawn(dt);
           this._updateStones(dt);
-          // 兜底：棋盘已经清空但还有石头卡在储石槽里 —— 机关持续振动把石头推入溜槽，避免卡关
-          if (this.state === 'playing' && this.destroyedCount < this.target) {
-            const anyTile = this.grid.some((v) => v >= 0);
-            if (!anyTile) {
-              // 棋盘清空后把剩余的预备石头全部放行，保证目标数量一定可以达成
-              if (this.reserve > 0) this._queueSpawn(this.reserve);
-              this._nudgeShelfStones(true);
-              this.roomShakeT = Math.max(this.roomShakeT, 0.08);
-              if (this.stones.length === 0 && this.spawnQueue === 0 && this.reserve === 0) {
-                this._fail('石头用完了，还差 ' + (this.target - this.destroyedCount) + ' 块');
-              }
-            }
+          // 兜底：石头全部用完还没达标 → 失败
+          if (this.state === 'playing' && this.destroyedCount < this.target && this.reserve <= 0 && this.spawnQueue <= 0 && this.stones.length === 0) {
+            this._fail('石头用完了，还差 ' + (this.target - this.destroyedCount) + ' 块');
           }
         }
       }
@@ -2144,6 +2594,7 @@ export class EscapeGame {
   pause(): void {
     if (this.paused) return;
     this.paused = true;
+    this.drag = null;
     this._syncPhysics();
   }
   resume(): void {
@@ -2180,13 +2631,14 @@ export class EscapeGame {
     this.destroyed = true;
     try { this._saveAndRecord(false, true); } catch (e) {}
     try { if (this._offDown) this._offDown(); } catch (e1) {}
+    try { if (this._offMove) this._offMove(); } catch (e1b) {}
     try { if (this._offUp) this._offUp(); } catch (e2) {}
-    this._offDown = null; this._offUp = null;
+    this._offDown = null; this._offMove = null; this._offUp = null;
     try { PhysicsSystem2D.instance.autoSimulation = false; } catch (e3) {}
     this._destroyNode(this.modalRoot); this.modalRoot = null; this.modal = null;
     this._destroyNode(this.playRoot); this.playRoot = null;
     this._destroyNode(this.menuRoot); this.menuRoot = null;
-    this.stones = []; this.pool = []; this.tileCols = [];
+    this.stones = []; this.pool = []; this.tileAt = []; this.tilePool = []; this.anim = null;
     this.particles = []; this.rings = []; this.floaters = []; this.tileFx = [];
     try { this.root.removeSelf(); } catch (e4) {}
   }
