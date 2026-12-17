@@ -547,15 +547,19 @@ export class EscapeGame {
     const by3 = H - sab - 34 - bh * 3 - gap * 2;
     const by2 = by3 + bh + gap;
     const by1 = by2 + bh + gap;
-    const stageTop = sat + 164;
-    const stageBottom = by1 - 12;
-    const stageH = Math.max(180, stageBottom - stageTop);
-    const ks = Math.max(1.05, Math.min(2.35, (stageH - 46) / 128, (W - 96) / 150));
-    const feetY = stageBottom - 6;
-    const cy = feetY - 100 * ks;   // 王座中心
+    // 舞台区：副标题以下、最上面那个按钮（by3）以上，保证王座/国王不压按钮
+    const stageTop = sat + 160;
+    const stageBottom = by3 - 10;
+    const stageH = Math.max(140, stageBottom - stageTop);
+    const stepH = 24;
+    const ks = Math.max(1.0, Math.min(2.5, (stageH - stepH - 8) / 142, (W - 64) / 112));
+    const feetY = stageBottom - stepH;
+    const crownTop = feetY - 100 * ks;
+    const throneTop = Math.max(stageTop + 20 * ks + 4, crownTop - 42 * ks);
+    const halfW = 41 * ks;
 
     // 王座背景
-    this._drawThroneBack(g, W / 2, cy, ks);
+    this._drawThroneBack(g, W / 2, throneTop, feetY + 4, halfW, Math.max(0.75, ks * 0.62));
 
     // Q 版国王（与关卡内同一套矢量绘制，独立节点便于缩放）
     const kw = this._newNode('menuKing', m, W / 2, feetY);
@@ -569,9 +573,10 @@ export class EscapeGame {
     const sg = this._newGfx(sw, 'menuShieldG');
     this._drawShieldShape(sg, 24, 62);
 
-    // 台阶
-    this._rr(g, W / 2 - 70 * ks, feetY - 3, 140 * ks, 13 * ks, 5 * ks, '#5a3a78', '#c9a6ff', 1.5);
-    this._rr(g, W / 2 - 86 * ks, feetY + 10 * ks, 172 * ks, 12 * ks, 5 * ks, '#452c5e', '#8f79c8', 1.5);
+    // 台阶（限制宽度不超出屏幕）
+    const stw1 = Math.min(W - 60, 132 * ks), stw2 = Math.min(W - 32, 164 * ks);
+    this._rr(g, W / 2 - stw1 / 2, feetY - 3, stw1, 13, 5, '#5a3a78', '#c9a6ff', 1.5);
+    this._rr(g, W / 2 - stw2 / 2, feetY + 10, stw2, 12, 5, '#452c5e', '#8f79c8', 1.5);
 
     const btnFill = (y: number, primary: boolean) => {
       if (primary) {
@@ -611,30 +616,32 @@ export class EscapeGame {
     this._startLevel(nextIdx);
   }
 
-  /** 主界面王座背景（纯 Graphics） */
-  private _drawThroneBack(g: Graphics, cx: number, cy: number, s: number): void {
-    this._circle(g, cx, cy, 100 * s, '#ffcf5e', undefined, 0, 0.07);
-    this._circle(g, cx, cy, 72 * s, '#ffcf5e', undefined, 0, 0.08);
-    const bw = 88 * s, bh = 246 * s, top = cy - bh * 0.56;
-    this._rr(g, cx - bw / 2, top, bw, bh, 18 * s, '#6b2d7a', '#f2c24d', 3.2 * s);
-    this._rr(g, cx - bw / 2 + 11 * s, top + 11 * s, bw - 22 * s, bh - 22 * s, 12 * s, '#8f3fa3', '#c98bff', 1.6 * s);
+  /** 主界面王座背景（纯 Graphics）：topY/bottomY 为椅背上下边界 */
+  private _drawThroneBack(g: Graphics, cx: number, topY: number, bottomY: number, halfW: number, s: number): void {
+    const bw = halfW * 2, bh = bottomY - topY;
+    const cy = (topY + bottomY) / 2;
+    this._circle(g, cx, cy, Math.max(70, halfW * 2.2), '#ffcf5e', undefined, 0, 0.055);
+    this._circle(g, cx, cy, Math.max(50, halfW * 1.6), '#ffcf5e', undefined, 0, 0.07);
+    this._rr(g, cx - halfW, topY, bw, bh, 18 * s, '#6b2d7a', '#f2c24d', 3.2 * s);
+    this._rr(g, cx - halfW + 10 * s, topY + 10 * s, bw - 20 * s, bh - 20 * s, 12 * s, '#8f3fa3', '#c98bff', 1.6 * s);
     // 椅背宝石与金纹
-    this._circle(g, cx, top + 34 * s, 8 * s, '#ff5d7a', '#ffd1dc', 1.6 * s);
-    this._circle(g, cx - 6 * s, top + 32 * s, 2.4 * s, '#ffffff', undefined, 0, 0.6);
+    this._circle(g, cx, topY + 30 * s, 8 * s, '#ff5d7a', '#ffd1dc', 1.6 * s);
+    this._circle(g, cx - 6 * s, topY + 28 * s, 2.4 * s, '#ffffff', undefined, 0, 0.6);
     g.lineWidth = 2.6 * s; g.strokeColor = this._col('#f2c24d', 0.85);
-    g.moveTo(cx, -(top + 44 * s)); g.lineTo(cx, -(top + bh * 0.55)); g.stroke();
+    g.moveTo(cx, -(topY + 42 * s)); g.lineTo(cx, -(topY + bh * 0.5)); g.stroke();
     // 扶手金球柱
-    this._rr(g, cx - bw / 2 - 16 * s, top + bh * 0.5, 18 * s, bh * 0.34, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
-    this._rr(g, cx + bw / 2 - 2 * s, top + bh * 0.5, 18 * s, bh * 0.34, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
-    this._circle(g, cx - bw / 2 - 7 * s, top + bh * 0.5, 10 * s, '#ffd75e', '#8a5a12', 2 * s);
-    this._circle(g, cx + bw / 2 + 7 * s, top + bh * 0.5, 10 * s, '#ffd75e', '#8a5a12', 2 * s);
+    const armY = topY + bh * 0.52, armH = bh * 0.34;
+    this._rr(g, cx - halfW - 13 * s, armY, 17 * s, armH, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
+    this._rr(g, cx + halfW - 4 * s, armY, 17 * s, armH, 6 * s, '#f2c24d', '#8a5a12', 2 * s);
+    this._circle(g, cx - halfW - 4.5 * s, armY, 9.5 * s, '#ffd75e', '#8a5a12', 2 * s);
+    this._circle(g, cx + halfW + 4.5 * s, armY, 9.5 * s, '#ffd75e', '#8a5a12', 2 * s);
     // 顶端装饰尖
     for (let i = -1; i <= 1; i++) {
-      const tx = cx + i * 30 * s, ty = top;
+      const tx = cx + i * halfW * 0.62, ty = topY;
       g.fillColor = this._col('#ffd24a'); g.strokeColor = this._col('#8a5a12'); g.lineWidth = 2 * s;
-      g.moveTo(tx - 11 * s, -ty); g.lineTo(tx, -(ty - 20 * s)); g.lineTo(tx + 11 * s, -ty); g.close();
+      g.moveTo(tx - 10 * s, -ty); g.lineTo(tx, -(ty - 19 * s)); g.lineTo(tx + 10 * s, -ty); g.close();
       g.fill(); g.stroke();
-      this._circle(g, tx, ty - 21 * s, 4 * s, '#ffe98a', '#8a5a12', 1.5 * s);
+      this._circle(g, tx, ty - 20 * s, 4 * s, '#ffe98a', '#8a5a12', 1.5 * s);
     }
   }
 
@@ -1012,7 +1019,7 @@ export class EscapeGame {
     const stoneR = pick.stoneD / 2;
     const platformW = Math.max(76, Math.round(innerW * 0.27));
     const platX = innerR - platformW;
-    const hatchW = Math.round(pick.stoneD * 2.1);
+    const hatchW = Math.round(pick.stoneD * 2.4);
     const slatW = Math.round(hatchW / 2);
     const fixedW = (innerW - hatchW) / 2;
     const spikeH = Math.max(13, Math.min(22, Math.round(chamberH * 0.2)));
@@ -2310,6 +2317,9 @@ export class EscapeGame {
             const k = maxSp / sp;
             b.linearVelocity = new Vec2(lv.x * k, lv.y * k);
           }
+        }
+        if (b.angularVelocity && Math.abs(b.angularVelocity) > 12) {
+          b.angularVelocity = b.angularVelocity > 0 ? 12 : -12;
         }
       } catch (e) {}
       const pos = st.node.position;
