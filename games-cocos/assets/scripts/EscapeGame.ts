@@ -1493,6 +1493,15 @@ export class EscapeGame {
     if (this.hatchT >= 0) { if (this.hatchQueue < 4) this.hatchQueue++; return; }
     this.hatchT = 0;
     this._sStone();
+    this._wakeAllStones();
+  }
+  /** 唤醒所有休眠刚体：Box2D 中静态挡板失效不会主动唤醒已休眠的石头，必须手动唤醒机关才会真正落石 */
+  private _wakeAllStones(): void {
+    for (let i = 0; i < this.stones.length; i++) {
+      const rb: any = this.stones[i].body;
+      if (!rb) continue;
+      try { if (typeof rb.wakeUp === 'function') rb.wakeUp(); } catch (e) {}
+    }
   }
   private _setHatch(k: number): void {
     const geo = this.geo;
@@ -1505,6 +1514,7 @@ export class EscapeGame {
       const en = !wantOpen;
       try { if (this.slatColA) this.slatColA.enabled = en; } catch (e) {}
       try { if (this.slatColB) this.slatColB.enabled = en; } catch (e1) {}
+      this._wakeAllStones();
     }
     const dx = geo.slatW * 0.94 * k;
     try {
