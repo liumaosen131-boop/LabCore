@@ -1,10 +1,11 @@
 /**
  * PandaGame.ts — 熊猫爬竹子（Cocos Creator 3.8.6 迁移版 · v6 经典像素风精修）
  * 按抖音原版（回忆时光）视频逐帧还原玩法：
- *  - 60 秒倒计时得分模式，无生命、不扣分；
- *  - 熊猫默认沿竹竿自动向上爬，按住「下滑」快速滑下，滑过虫子即撞飞（每只 +5 分）；
- *  - 没在下滑时撞到虫子会被打落一段（短暂僵直，不扣分）；左右跳可换到旁边竹竿；
- *  - 金太阳花 +25 秒；画内 HUD：左上「分数 N」，右上金太阳图标 + 倒计时。
+ *  - 无限关卡制：每关 60 秒，撞飞目标数量的虫子即过关，一关比一关多、虫子一关比一关快，无关卡上限；
+ *  - 熊猫默认沿竹竿自动向上爬，按住「下滑」快速滑下，只撞飞熊猫所在一侧的虫子（每只 +5 分）；
+ *  - 没在下滑时撞到同侧虫子会被打落一段（短暂僵直，不扣分）；左右跳可换到旁边竹竿/换边；
+ *  - 金太阳花 +25 秒；进度（当前关卡 / 最高关卡）存 localStorage，下次进来继续挑战；
+ *  - 画内 HUD：左上「第 N 关 · 撞飞 x/need」，右上金太阳图标 + 倒计时。
  */
 import { LCK as K } from './ArtKit';
 import { LNode, mkSprite, mkCentered, mkText, onPointer } from './Lite';
@@ -15,6 +16,7 @@ const GAME_TIME = 60;
 const START_TIME = 60;
 const SUN_BONUS = 25;
 const BUG_SCORE = 5;
+const STORE_KEY = 'lc_panda_v7';
 
 export class PandaGame {
   root: LNode;
@@ -32,6 +34,16 @@ export class PandaGame {
   floaters: any[] = [];
   timers: any[] = [];
   sound: any;
+  // 无限关卡字段
+  level = 1;              // 当前关卡（从 1 开始，无上限）
+  bestLevel = 1;          // 历史最高到达关卡
+  banked = 0;             // 已过关累计得分
+  levelScore = 0;         // 本关得分
+  levelKills = 0;         // 本关已撞飞虫子数
+  totalKills = 0;         // 本次挑战累计撞飞
+  need = 12;              // 本关过关目标（撞飞虫子数）
+  lvP: any = null;        // 本关难度参数
+  clearedLv = 1;          // 刚通过的关卡号（结算弹窗用）
   // 对局字段
   elapsed = 0;
   timeLeft = START_TIME;
@@ -117,6 +129,7 @@ export class PandaGame {
     this.sab = si.sab || 0;
     this.sound = new K.SoundKit(() => { try { return api.state().sound !== false; } catch (e) { return true; } });
     this._computeLayout();
+    this._loadProgress();
     this._load();
   }
 
@@ -284,20 +297,25 @@ export class PandaGame {
 
   _showIntro(): void {
     this.state = 'intro';
+    this.lvP = this._lvParams();
     bridge.post({ t: 'meta', canPause: false });
-    bridge.post({ t: 'hud', score: 0, sub: '60 秒挑战 · 竹竿两侧可爬 · 下滑撞虫 +5' });
+    bridge.post({ t: 'hud', score: 0, sub: '第 ' + this.level + ' 关 · 60 秒内撞飞 ' + this.lvP.need + ' 只 · 关卡无限' });
+    const hasProg = this.level > 1 || this.banked > 0;
     this._overlay(
       '<div class="g-ovcard g-ovpremium">' +
       '<div class="g-ovemoji">🐼</div>' +
-      '<h3>熊猫爬竹子</h3>' +
-      '<p class="g-ovlead">经典玩法复刻：60 秒倒计时，熊猫抱着竹竿往上爬，虫子从下面爬上来，按住「下滑」冲下去把它们全撞飞！</p>' +
+      '<h3>熊猫爬竹子 · 第 ' + this.level + ' 关</h3>' +
+      '<p class="g-ovlead">关卡无限！每关 60 秒，在倒计时内撞飞目标数量的虫子即可过关，进入下一关；越往后目标越多、虫子越快。</p>' +
       '<div class="g-ovlist">' +
-      '<div><i>⬇️🐞</i><span>按住「▼ 下滑」（或向下滑屏 / 按 ↓ 键）快速滑下去，滑过的虫子全撞飞，每只 <b>+5 分</b></span></div>' +
-      '<div><i>⬅️➡️</i><span>「◀ 左跳 / 右跳 ▶」（或左右滑屏 / 方向键）在 3 根竹竿的左右两侧（共 6 个位置）间跳跃换边换竿，每根竹竿两边都能爬</span></div>' +
-      '<div><i>💥</i><span>没下滑时撞到虫子会被打落一段（不扣分、不结束），松手后自动再往上爬</span></div>' +
-      '<div><i>🌻</i><span>吃到金太阳花 <b>倒计时 +25 秒</b>，时间到结算本局得分</span></div>' +
+      '<div><i>⬇️🐞</i><span>按住「▼ 下滑」（或向下滑屏 / 按 ↓ 键）快速滑下去，<b>只撞飞熊猫所在一侧</b>的虫子，每只 <b>+5 分</b></span></div>' +
+      '<div><i>⬅️➡️</i><span>「◀ 左跳 / 右跳 ▶」（或左右滑屏 / 方向键）在 3 根竹竿的左右两侧（共 6 个位置）间跳跃换边换竿</span></div>' +
+      '<div><i>💥</i><span>没下滑时撞到同侧虫子会被打落一段（不扣分），松手后自动再往上爬</span></div>' +
+      '<div><i>🌻</i><span>吃到金太阳花 <b>倒计时 +25 秒</b>，时间到还没撞够目标数量则本关失败，可重试本关</span></div>' +
+      '<div><i>🏁</i><span>本关目标：撞飞 <b>' + this.lvP.need + ' 只</b>虫子 · 60 秒 · 历史最高第 ' + this.bestLevel + ' 关</span></div>' +
       '</div>' +
-      '<div class="g-ovbtns"><button class="btn primary g-bigbtn" id="gPandaStart" onclick="LCGame.engineCmd(\'pandaStart\')">开始挑战 ›</button></div>' +
+      '<div class="g-ovbtns"><button class="btn primary g-bigbtn" id="gPandaStart" onclick="LCGame.engineCmd(\'pandaStart\')">' + (hasProg ? '继续挑战 · 第 ' + this.level + ' 关 ›' : '开始挑战 ›') + '</button>' +
+      (hasProg ? '<button class="btn g-bigbtn" id="gPandaRestart" onclick="LCGame.engineCmd(\'pandaRestart\')">从第 1 关重新开始</button>' : '') +
+      '</div>' +
       '</div>'
     );
   }
@@ -314,13 +332,77 @@ export class PandaGame {
     this.anims = [];
   }
 
+  /* ---------- 无限关卡：进度持久化 / 难度参数 ---------- */
+  _loadProgress(): void {
+    try {
+      const raw = window.localStorage.getItem(STORE_KEY);
+      if (raw) {
+        const o = JSON.parse(raw) || {};
+        const lv = Math.floor(Number(o.lv) || 1);
+        this.level = Math.max(1, Math.min(99999, lv));
+        const bl = Math.floor(Number(o.best) || 1);
+        this.bestLevel = Math.max(this.level, Math.max(1, Math.min(99999, bl)));
+      }
+    } catch (e) { this.level = 1; this.bestLevel = 1; }
+    this.banked = 0;
+    this.lvP = this._lvParams();
+  }
+  _saveProgress(): void {
+    try { window.localStorage.setItem(STORE_KEY, JSON.stringify({ lv: Math.max(1, this.level), best: Math.max(this.bestLevel, this.level) })); } catch (e) {}
+  }
+  /** 关卡难度参数：程序化随关卡单调加难，平滑封顶但不限制关卡数 */
+  _lvParams(): any {
+    const lv = Math.max(1, this.level);
+    const p = Math.min(1, (lv - 1) / 18);          // 0..1 平滑加难曲线
+    return {
+      need: 10 + (lv - 1) * 3,                     // 过关目标：撞飞虫子数（线性增长，无上限）
+      gap: K.lerp(0.95, 0.52, p),                  // 虫子生成基础间隔（秒）
+      extra: 0.16 + 0.30 * p,                      // 一次多生成一只的概率
+      vBase: 120 + 52 * p,                         // 虫子基础速度 px/s
+      sunMin: K.lerp(10.5, 14, p),                 // 金太阳花出现间隔
+      sunMax: K.lerp(14.5, 19, p)
+    };
+  }
   _startRun(): void {
     this._hideOverlay();
     this.sound.unlock();
+    this.levelScore = 0;
+    this._beginLevel();
+    this.sound.click();
+    this.sound.startMusic('panda');
+  }
+  _restartFromOne(): void {
+    this._hideOverlay();
+    this.sound.unlock();
+    this.level = 1;
+    this.bestLevel = Math.max(1, this.bestLevel);
+    this._saveProgress();
+    this.banked = 0;
+    this.levelScore = 0;
+    this._beginLevel();
+    this.sound.click();
+    this.sound.startMusic('panda');
+  }
+  _nextLevel(): void {
+    this.state = 'playing';
+    this._hideOverlay();
+    this.sound.unlock();
+    this.sound.click();
+    this.levelScore = 0;   // banked 已在 _levelClear 里累加过，level 也已指向下一关并存盘
+    this._beginLevel();
+    this.sound.startMusic('panda');
+  }
+  _beginLevel(): void {
     this._clearAllEntities();
+    this.lvP = this._lvParams();
+    this.need = this.lvP.need;
     this.state = 'playing';
     this.paused = false;
-    this.elapsed = 0; this.timeLeft = START_TIME; this.score = 0; this.kills = 0; this.combo = 0; this.comboT = 0;
+    this.elapsed = 0; this.timeLeft = START_TIME;
+    this.levelScore = 0; this.levelKills = 0; this.totalKills = 0;
+    this.score = this.banked;
+    this.kills = 0;
+    this.combo = 0; this.comboT = 0;
     this.lastTickSec = -1;
     this.prevBest = 0;
     try { this.prevBest = this.api.best('panda') || 0; } catch (e) {}
@@ -332,7 +414,7 @@ export class PandaGame {
     this.downHeld = false; this.downAuto = 0; this.slideT = 0;
     this.stunT = 0; this.invT = 0; this.hurtT = 0;
     this.shieldOn = false; this.shieldT = 0;
-    this.spawnT = 0.45; this.sunT = K.rand(9, 12);
+    this.spawnT = 0.45; this.sunT = K.rand(this.lvP.sunMin, this.lvP.sunMax);
     this.shakeT = 0; this.flashT = 0; this.hudAcc = 1; this.dustT = 0; this.walkT = 0; this.walkFlip = false;
     this.panda.x = this.px; this.panda.y = this.py; this.panda.rotation = 0;
     this.panda.scaleX = 1; this.panda.scaleY = 1; this.panda.alpha = 1; this.panda.texture = this.tex.pandaA;
@@ -341,8 +423,6 @@ export class PandaGame {
     addAnim(this, this.hintText, { alpha: 0 }, 0.5, 'inQuad', 3.0);
     bridge.post({ t: 'meta', canPause: true });
     this._refreshHud();
-    this.sound.click();
-    this.sound.startMusic('panda');
   }
 
   _bestNow(): number { return Math.max(this.prevBest, this.score); }
@@ -350,10 +430,10 @@ export class PandaGame {
   _refreshHud(): void {
     if (!this.panda) return;
     const sec = Math.max(0, Math.ceil(this.timeLeft));
-    this.scoreText.text = '分数 ' + this.score;
+    this.scoreText.text = '第 ' + this.level + ' 关 · 撞飞 ' + this.levelKills + '/' + this.need;
     this.timeText.text = String(sec);
     this.timeText.color = sec <= 10 ? '#ff5a4a' : '#ffffff';
-    bridge.post({ t: 'hud', score: this.score, sub: '剩余 ' + sec + ' 秒 · 最高 ' + this._bestNow() + ' 分' });
+    bridge.post({ t: 'hud', score: this.banked + this.levelScore, sub: '第 ' + this.level + ' 关 · 目标撞飞 ' + this.need + ' 只 · 剩 ' + sec + ' 秒' });
     if (this.shieldOn && this.shieldText) { this.shieldText.visible = true; this.shieldText.text = '护盾 ' + Math.ceil(this.shieldT) + 's'; }
   }
 
@@ -454,7 +534,10 @@ export class PandaGame {
     b.vr = K.rand(-14, 14);
     const bx = b.x, by = b.y;
     this.kills++;
-    this.score += BUG_SCORE;
+    this.totalKills++;
+    this.levelKills++;
+    this.levelScore += BUG_SCORE;
+    this.score = this.banked + this.levelScore;
     this.combo++; this.comboT = 1.1;
     for (let i = 0; i < 8; i++) {
       addParticle(this, i % 3 === 0 ? this.tex.leafP : (i % 3 === 1 ? this.tex.spark : this.tex.dust), bx, by, { size: K.rand(10, 20), vx: K.rand(-190, 190), vy: K.rand(-200, 30), ay: 420, life: K.rand(0.28, 0.5), vr: K.rand(-6, 6) });
@@ -463,6 +546,35 @@ export class PandaGame {
     addFloater(this, '+' + BUG_SCORE, bx, by - 14, { size: this.combo >= 3 ? 21 : 18, color: this.combo >= 3 ? '#fff06a' : '#ffe36e', width: 120, life: 0.62, vy: -60 });
     this.shakeT = Math.max(this.shakeT, 0.07); this.shakeDur = 0.07;
     this._refreshHud();
+    if (this.state === 'playing' && this.levelKills >= this.need) {
+      // 达到本关目标：稍等最后一个撞飞特效播完再结算过关
+      const self = this;
+      after(this, 0.36, function () { if (!self.destroyed && self.state === 'playing' && self.levelKills >= self.need) self._levelClear(); });
+    }
+  }
+
+  _levelClear(): void {
+    if (this.state !== 'playing') return;
+    this.state = 'win';
+    this.clearedLv = this.level;
+    this.downHeld = false; this.downAuto = 0; this.slideT = 0;
+    this.jump = null; this.queuedDir = 0; this.stunT = 0;
+    this.banked += this.levelScore;
+    this.score = this.banked;
+    this.level++;                        // 立即指向下一关并落盘：通关后即使直接退出，下次也接着打下一关
+    if (this.level > this.bestLevel) this.bestLevel = this.level;
+    this._saveProgress();
+    this.sound.stopMusic();
+    this.sound.fanfare();
+    bridge.post({ t: 'meta', canPause: false });
+    try { this.api.addScore('panda', this.score); } catch (e) {}
+    // 过关礼花
+    for (let i = 0; i < 22; i++) {
+      addParticle(this, i % 3 === 0 ? this.tex.leafP : (i % 3 === 1 ? this.tex.spark : this.tex.dust), this.px + K.rand(-60, 60), this.py + K.rand(-50, 30), { size: K.rand(10, 22), vx: K.rand(-200, 200), vy: K.rand(-300, -60), ay: 320, life: K.rand(0.45, 0.85), vr: K.rand(-6, 6) });
+    }
+    addFloater(this, '第 ' + this.clearedLv + ' 关通过！', this.px, this.py - this.pandaH * 0.9, { size: 24, color: '#fff06a', width: 280, life: 1.1, vy: -40 });
+    const self = this;
+    after(this, 0.95, function () { if (!self.destroyed && self.state === 'win') self._showWin(); });
   }
 
   _hitPanda(b: any): void {
@@ -506,33 +618,57 @@ export class PandaGame {
 
   _timeUp(): void {
     if (this.state === 'over') return;
+    if (this.levelKills >= this.need) { this._levelClear(); return; }
     this.state = 'over';
     this.downHeld = false; this.jump = null; this.stunT = 0; this.slideT = 0;
     this.sound.stopMusic();
     this.sound.timeUp();
     bridge.post({ t: 'meta', canPause: false });
+    this.score = this.banked + this.levelScore;
     try { this.api.addScore('panda', this.score); } catch (e) {}
     const self = this;
     after(this, 1.05, function () { if (!self.destroyed && self.state === 'over') self._showOver(); });
   }
 
+  _showWin(): void {
+    const lv = this.clearedLv, nextLv = lv + 1;
+    const nextNeed = 10 + (nextLv - 1) * 3;
+    const remain = Math.max(0, Math.ceil(this.timeLeft));
+    this._overlay(
+      '<div class="g-ovcard g-ovpremium">' +
+      '<div class="g-ovemoji">🎉</div>' +
+      '<h3>第 ' + lv + ' 关通过！</h3>' +
+      '<div class="g-ovstat">' +
+      '<div><b>' + this.levelScore + '</b><small>本关得分</small></div>' +
+      '<div><b>' + this.score + '</b><small>累计总分</small></div>' +
+      '<div><b>' + remain + 's</b><small>剩余时间</small></div>' +
+      '</div>' +
+      '<p class="g-ovnext">下一关：第 ' + nextLv + ' 关 · 60 秒内撞飞 ' + nextNeed + ' 只 · 虫子更快更密</p>' +
+      '<div class="g-ovbtns">' +
+      '<button class="btn primary g-bigbtn" id="gPandaNext" onclick="LCGame.engineCmd(\'pandaNext\')">进入第 ' + nextLv + ' 关 ›</button>' +
+      '<button class="btn g-bigbtn" id="gPandaHub2" onclick="LCGame.engineCmd(\'pandaHub\')">返回大厅</button>' +
+      '</div></div>'
+    );
+  }
+
   _showOver(): void {
+    const gapKills = Math.max(0, this.need - this.levelKills);
     const score = this.score, best = this._bestNow();
     const isNew = score > this.prevBest && score > 0;
-    const tip = score < 20 ? '虫子爬到面前时按住「▼ 下滑」冲下去，一只 +5 分！' : (score < 50 ? '连续下滑穿过一串虫子能一次撞飞好几只，还有金太阳花 +25 秒。' : '试试在两根竹竿之间来回跳，专挑虫子多的那根冲下去。');
+    const tip = this.levelKills < 3 ? '虫子爬到熊猫这一侧时，按住「▼ 下滑」冲下去撞飞它，一只 +5 分！' : '连续按住下滑穿过一串虫子能一次撞飞好几只；金太阳花 +25 秒；只撞飞熊猫所在一侧的虫子。';
     this._overlay(
       '<div class="g-ovcard g-ovpremium">' +
       '<div class="g-ovemoji">' + (isNew ? '🏆' : '⏰') + '</div>' +
-      '<h3>时间到！</h3>' +
-      (isNew ? '<p class="g-ovnext">🎉 新纪录！打破了之前的 ' + this.prevBest + ' 分</p>' : '<p class="g-ovnext">继续加油，超过 ' + best + ' 分就能刷新纪录</p>') +
+      '<h3>时间到！还差 ' + gapKills + ' 只没过关</h3>' +
+      (isNew ? '<p class="g-ovnext">🎉 新纪录！打破了之前的 ' + this.prevBest + ' 分</p>' : '<p class="g-ovnext">第 ' + this.level + ' 关目标撞飞 ' + this.need + ' 只，本关撞飞 ' + this.levelKills + ' 只 · 最高纪录 ' + best + ' 分</p>') +
       '<div class="g-ovstat">' +
-      '<div><b>' + score + '</b><small>本局得分</small></div>' +
-      '<div><b>' + this.kills + '</b><small>撞飞虫子</small></div>' +
-      '<div><b>' + best + '</b><small>最高纪录</small></div>' +
+      '<div><b>' + this.levelKills + '/' + this.need + '</b><small>本关撞飞</small></div>' +
+      '<div><b>' + this.levelScore + '</b><small>本关得分</small></div>' +
+      '<div><b>' + this.bestLevel + '</b><small>最高关卡</small></div>' +
       '</div>' +
       '<p style="color:#ffd98a;font-size:11.5px">' + tip + '</p>' +
       '<div class="g-ovbtns">' +
-      '<button class="btn primary g-bigbtn" id="gPandaRetry" onclick="LCGame.engineCmd(\'pandaRetry\')">再玩一次</button>' +
+      '<button class="btn primary g-bigbtn" id="gPandaRetry" onclick="LCGame.engineCmd(\'pandaRetry\')">重试第 ' + this.level + ' 关</button>' +
       '<button class="btn g-bigbtn" id="gPandaHub" onclick="LCGame.engineCmd(\'pandaHub\')">返回大厅</button>' +
       '</div></div>'
     );
@@ -574,6 +710,8 @@ export class PandaGame {
     else if (name === 'pandaDown' || name === 'pandaStomp') { this._downPress(true); }
     else if (name === 'pandaDownUp' || name === 'pandaUp') { this._downRelease(); }
     else if (name === 'pandaStart') { if (this.state === 'intro') this._startRun(); }
+    else if (name === 'pandaRestart') { if (this.state === 'intro') this._restartFromOne(); }
+    else if (name === 'pandaNext') { if (this.state === 'win') this._nextLevel(); }
     else if (name === 'pandaRetry') { if (this.state === 'over') this._startRun(); }
     else if (name === 'pandaHub') { this.api.exit(); }
   }
@@ -594,6 +732,7 @@ export class PandaGame {
     if (e.key === ' ' || e.key === 'Enter') {
       if (e.preventDefault) e.preventDefault();
       if (this.state === 'intro' || this.state === 'over') this._startRun();
+      else if (this.state === 'win') this._nextLevel();
     }
   }
 
@@ -603,7 +742,8 @@ export class PandaGame {
     this.t += dt;
     const playing = this.state === 'playing';
     const progress = K.clamp(this.elapsed / GAME_TIME, 0, 1);
-    const vBug = 122 + 46 * progress;
+    const P = this.lvP || (this.lvP = this._lvParams());
+    const vBug = P.vBase + 34 * progress;
 
     if (this.downAuto > 0 && playing) {
       this.downAuto -= dt;
@@ -732,11 +872,11 @@ export class PandaGame {
     if (playing) {
       this.spawnT -= dt;
       while (this.spawnT <= 0) {
-        const gap = K.lerp(0.96, 0.50, progress) * K.rand(0.86, 1.16);
+        const gap = P.gap * K.rand(0.86, 1.16);
         this.spawnT += gap;
         this._spawnBug();
         const r = Math.random();
-        if (r < 0.18 + 0.28 * progress) {
+        if (r < P.extra) {
           // 额外再来一只（换竿/换侧）
           const c1 = this.bugs[this.bugs.length - 1].col;
           const c2 = (c1 + 1 + K.rnd(0, 1)) % 3;
@@ -744,7 +884,7 @@ export class PandaGame {
         }
       }
       this.sunT -= dt;
-      if (this.sunT <= 0) { this._spawnSun(); this.sunT = K.rand(13, 18); }
+      if (this.sunT <= 0) { this._spawnSun(); this.sunT = K.rand(P.sunMin, P.sunMax); }
     }
 
     // ---- 虫子更新与判定 ----
@@ -776,11 +916,11 @@ export class PandaGame {
       if (b.y < -70) { detach(b.sprite); this.bugs.splice(bi, 1); continue; }
       if (!playing) continue;
 
-      // 下滑碾压：扫掠带判定（同竿两侧的虫子都会被撞飞）
-      if (sliding && b.col === this.col) {
+      // 下滑碾压：扫掠带判定 —— 只撞飞熊猫所在一侧（同竿同侧）的虫子，竹竿另一侧的虫子不受影响
+      if (sliding && b.col === this.col && b.side === this.side) {
         const lo = Math.min(this.prevPy, this.py) - (pandaHalfH + b.h * 0.42);
         const hi = Math.max(this.prevPy, this.py) + (pandaHalfH + b.h * 0.42);
-        if (b.y >= lo && b.y <= hi && Math.abs(b.x - this.stalkX[this.col]) < this.poleW * 1.08) {
+        if (b.y >= lo && b.y <= hi) {
           this._squashBug(b);
           continue;
         }

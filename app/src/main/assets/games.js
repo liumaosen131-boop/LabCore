@@ -249,7 +249,7 @@
     h += '<div class="g-section-head"><h3>选一个开玩</h3><span class="muted">全部离线可玩 · 不耗流量</span></div>';
     h += '<div class="g-cards">' +
       gameCardHtml('escape', '消除同色方块放石头滚落，砸盾牌/尖刺或掉出棋盘即可通关，4 关 60/90/120/150 块石头。', '引擎精制', '#c58a4a') +
-      gameCardHtml('panda', '60 秒倒计时！左右跳竹竿躲虫，按住下滑撞飞虫子，金太阳 +25 秒。', '引擎精制', '#4caf6d') +
+      gameCardHtml('panda', '关卡无限！每关 60 秒撞飞目标数量的虫子过关，左右跳竹竿换边，按住下滑只撞自己这侧的虫，金太阳 +25 秒。', '引擎精制', '#4caf6d') +
       gameCardHtml('popstar', '经典消灭星星，攒大组冲高分，无限关卡一关比一关难。', '引擎精制', '#f0a63a') +
       gameCardHtml('tetris', '经典俄罗斯方块，消行升级，还有炸弹道具。', '经典耐玩', '#6f7df0') +
       gameCardHtml('game2048', '滑动合并相同数字，冲向 2048 和更高分。', '热门益智', '#e07a56') +

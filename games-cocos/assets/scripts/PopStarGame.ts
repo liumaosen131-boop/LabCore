@@ -7,6 +7,8 @@ import { LNode, mkSprite, mkCentered, mkText, onPointer, addToStage } from './Li
 import { bridge, api } from './GameBridge';
 import { detach, addAnim, updateAnims, addParticle, updateParticles, addFloater, updateFloaters, updateTimers, after } from './GameCore';
 
+const POP_STORE_KEY = 'lc_pop_v4';
+
 export class PopStarGame {
   root: LNode;
   api: any = api;
@@ -53,10 +55,26 @@ export class PopStarGame {
     this.sat = si.sat || 0;
     this.sab = si.sab || 0;
     this.sound = new K.SoundKit(() => { try { return api.state().sound !== false; } catch (e) { return true; } });
+    this._loadProg();
     this._build();
   }
 
   targetFor(lv: number): number { return 1000 + (lv - 1) * 600; }
+
+  /* ---------- 无限关卡进度保存（localStorage：当前关卡 + 已过关累计分） ---------- */
+  _loadProg(): void {
+    try {
+      const raw = window.localStorage.getItem(POP_STORE_KEY);
+      if (raw) {
+        const o = JSON.parse(raw) || {};
+        this.level = Math.max(1, Math.min(99999, Math.floor(Number(o.lv) || 1)));
+        this.banked = Math.max(0, Math.floor(Number(o.bank) || 0));
+      }
+    } catch (e) { this.level = 1; this.banked = 0; }
+  }
+  _saveProg(): void {
+    try { window.localStorage.setItem(POP_STORE_KEY, JSON.stringify({ lv: Math.max(1, this.level), bank: Math.max(0, this.banked) })); } catch (e) {}
+  }
 
   computeLayout(): any {
     const W = this.W, H = this.H, sat = this.sat || 0, sab = this.sab || 0;
@@ -602,13 +620,15 @@ export class PopStarGame {
       '<div class="g-ovcard g-ovpremium">' +
       '<div class="g-ovemoji">🌟</div>' +
       '<h3>消灭星星</h3>' +
-      '<p class="g-ovlead">点一下选中相邻同色的星星，再点一下把它们消掉。关卡无限，一关比一关目标更高！</p>' +
+      '<p class="g-ovlead">点一下选中相邻同色的星星，再点一下把它们消掉。关卡无限，一关比一关目标更高！进度自动保存，关掉再进可接着打第 ' + this.level + ' 关。</p>' +
       '<div class="g-ovlist">' +
       '<div><i>👆</i><span>相邻同色 2 颗以上才能消除，一次消得越多分越高</span></div>' +
       '<div><i>🏆</i><span>无星可消时结算，达到目标分数进入下一关</span></div>' +
       '<div><i>🔨</i><span>锤子、炸弹、洗牌道具：每日签到领竹币兑换</span></div>' +
       '</div>' +
-      '<div class="g-ovbtns"><button class="btn primary g-bigbtn" id="gPopStart" onclick="LCGame.engineCmd(\'popStart\')">开始摘星 ›</button></div>' +
+      '<div class="g-ovbtns"><button class="btn primary g-bigbtn" id="gPopStart" onclick="LCGame.engineCmd(\'popStart\')">' + (this.level > 1 ? '继续摘星 · 第 ' + this.level + ' 关 ›' : '开始摘星 ›') + '</button>' +
+      (this.level > 1 ? '<button class="btn g-bigbtn" id="gPopRestart" onclick="LCGame.engineCmd(\'popRestart\')">从第 1 关重新开始</button>' : '') +
+      '</div>' +
       '</div>'
     );
   }
@@ -617,7 +637,7 @@ export class PopStarGame {
     this._hideOverlay();
     this.sound.unlock();
     this.sound.click();
-    this.level = 1; this.banked = 0; this.levelScore = 0;
+    this.levelScore = 0;   // level / banked 为持久化进度（_loadProg 读取），首次进入为第 1 关 0 分
     this.state = 'playing'; this.paused = false; this.busy = false;
     bridge.post({ t: 'meta', canPause: true });
     this.pendingProp = ''; this.api.setPropActive(null, false);
@@ -661,6 +681,7 @@ export class PopStarGame {
     this.level++;
     this.banked += this.levelScore;
     this.levelScore = 0;
+    this._saveProg();
     this.state = 'playing'; this.paused = false; this.busy = false;
     bridge.post({ t: 'meta', canPause: true });
     this.pendingProp = ''; this.api.setPropActive(null, false);
@@ -695,6 +716,7 @@ export class PopStarGame {
   _retry(): void {
     this._hideOverlay();
     this.sound.unlock(); this.sound.click();
+    this._saveProg();
     this.levelScore = 0;
     this.state = 'playing'; this.paused = false; this.busy = false;
     bridge.post({ t: 'meta', canPause: true });
@@ -782,6 +804,7 @@ export class PopStarGame {
 
   cmd(name: string): void {
     if (name === 'popStart') { if (this.state === 'intro') this._startRun(); }
+    else if (name === 'popRestart') { if (this.state === 'intro') { this.level = 1; this.banked = 0; this.levelScore = 0; this._saveProg(); this._startRun(); } }
     else if (name === 'popNext') { if (this.state === 'win') this._nextLevel(); }
     else if (name === 'popRetry') { if (this.state === 'fail') this._retry(); }
     else if (name === 'popHub') { this.api.exit(); }
