@@ -26,7 +26,13 @@ export function updateAnims(g: any, dt: number): void {
     a.t += dt;
     const p = Math.min(1, a.t / a.dur);
     const e = K.ease[a.ease] ? K.ease[a.ease](p) : p;
-    for (const k in a.to) if (Object.prototype.hasOwnProperty.call(a.to, k)) a.obj[k] = a.from[k] + (a.to[k] - a.from[k]) * e;
+    try {
+      for (const k in a.to) if (Object.prototype.hasOwnProperty.call(a.to, k)) a.obj[k] = a.from[k] + (a.to[k] - a.from[k]) * e;
+    } catch (e3) {
+      // 节点已被销毁（重开/换一换时整场清理）：丢弃残留动画，避免后续每帧报错
+      g.anims.splice(i, 1);
+      continue;
+    }
     if (p >= 1) {
       g.anims.splice(i, 1);
       if (a.done) { try { a.done(); } catch (e2) {} }
