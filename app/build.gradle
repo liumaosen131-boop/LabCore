@@ -8,11 +8,11 @@ android {
   compileSdk 35
 
   defaultConfig {
-    applicationId 'com.labcore.app'
+    applicationId 'com.labcore.app.gamebeta'
     minSdk 23
     targetSdk 35
-    versionCode 42
-    versionName '2.9.4'
+    versionCode 43
+    versionName '2.9.4-gamebeta'
   }
 
   signingConfigs {
