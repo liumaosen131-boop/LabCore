@@ -1130,8 +1130,10 @@ export class EscapeGame {
     // 储石槽底木梁（盖住密室，一直盖到竖井左沿）
     this._rect(g, innerL, shelfY + shelfT, chamberW, 5, '#000000', undefined, 0, 0.26);
     this._drawWoodPlank(g, innerL, shelfY, chamberW, shelfT);
-    // 密室与竖井之间的木质隔墙（一直通到棋盘上沿，挡住石子）
-    this._drawWoodPlank(g, chuteL - 8, shelfY + shelfT, 8, floorY + floorT - (shelfY + shelfT) + 4);
+    // 密室与竖井之间的木质隔墙（竖条，一直通到棋盘上沿，挡住石子）
+    const divH = floorY + floorT - (shelfY + shelfT) + 4;
+    this._rr(g, chuteL - 8, shelfY + shelfT, 8, divH, 3, '#c98a4b', '#6f4319', 1.6);
+    this._rr(g, chuteL - 6.6, shelfY + shelfT + 4, 2.2, divH - 8, 1, '#f0c07a', undefined, 0, 0.7);
 
     // 左侧壁刺（朝右，贴着左墙）
     const spN = 4, spTop = chamberTop + 8, spBot = floorY - 8;
