@@ -1303,16 +1303,16 @@ export class EscapeGame {
     const shieldW = Math.max(16, Math.min(28, W * 0.054));
     let face = (lvl && lvl.kingFace) ? lvl.kingFace : 1;
     if (face !== 1 && face !== -1) face = 1;
-    const kingScale = Math.max(0.66, Math.min(1.7, Math.min(chamberH * 0.86 / 100, (kcw - 14) / 84)));
+    const kingScale = Math.max(0.66, Math.min(1.5, Math.min(chamberH * 0.76 / 100, (kcw - 14) / 84)));
     const reach = 33 * kingScale + shieldW * 0.5;
     const kingStartX = face > 0 ? kingChamber.x1 - 6 - reach : kingChamber.x0 + 6 + reach;
     const kingCornerX = face > 0 ? kingChamber.x0 + 6 + 30 * kingScale : kingChamber.x1 - 6 - 30 * kingScale;
 
     // ---- 怪物：在密室顶部威胁侧角落探出，随压迫逼近 ----
-    const monsterScale = Math.max(0.62, kingScale * 0.95);
+    const monsterScale = Math.max(0.6, Math.min(1.35, kingScale * 0.82));
     const monsterDir = -face;                        // 怪物始终面向国王
-    const monsterX0 = face > 0 ? kingChamber.x1 - 32 * monsterScale : kingChamber.x0 + 32 * monsterScale;
-    const monsterY = chamberTop + 22 * monsterScale;
+    const monsterX0 = face > 0 ? kingChamber.x1 - 30 * monsterScale : kingChamber.x0 + 30 * monsterScale;
+    const monsterY = chamberTop + 14 * monsterScale;
     const monsterAdv = Math.max(6, Math.min(46, kcw * 0.2));
 
     // ---- 石子容量估算 ----
@@ -1500,8 +1500,9 @@ export class EscapeGame {
     const king = this._newNode('king', rv, geo.kingStartX, floorY);
     this.kingNode = king;
     const kg = this._newGfx(king, 'kingG');
-    this._drawKingBody(kg, geo.kingScale);
-    king.setScale(geo.kingFace * 1, 1, 1);
+    // 身体按单位尺寸绘制（100 单位高），缩放由节点在 _updateKingMonster 中按 kingScale 统一施加，避免二次放大
+    this._drawKingBody(kg, 1);
+    king.setScale(geo.kingFace * geo.kingScale, geo.kingScale, 1);
 
     // 盾牌（举在国王威胁侧）
     const sh = this._newNode('shieldVis', rv, geo.kingStartX + geo.kingFace * (33 * geo.kingScale + geo.shieldW * 0.45), geo.shieldY);
@@ -1552,7 +1553,7 @@ export class EscapeGame {
     else this._drawCyclops(g, ms, t, p, mouth, blink);
     if (this.monsterNode) {
       const mv = (geo.monsterAdv || 0) * p;
-      this.monsterNode.setPosition(geo.monsterX0 - geo.kingFace * mv, geo.monsterY + shakeY, 0);
+      this.monsterNode.setPosition(geo.monsterX0 - geo.kingFace * mv, -(geo.monsterY + shakeY), 0);
       this.monsterNode.setScale(geo.monsterDir, 1, 1);
     }
   }
