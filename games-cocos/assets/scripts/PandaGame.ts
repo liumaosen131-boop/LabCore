@@ -214,7 +214,7 @@ export class PandaGame {
     this.hintText = mkText('按住 ▼ 下滑撞虫 +5 · ◀ ▶ 跳竹竿 · 金太阳 +25 秒', 13, '#fffbe0', true);
     this.hintText.align = 'center'; this.hintText.width = W - 20;
     this.hintText.stroke = 3; this.hintText.strokeColor = 'rgba(18,38,12,.9)';
-    this.hintText.pos(10, this.hudY + 34);
+    this.hintText.pos(10, this.topY + this.pandaH * 0.5 + 10);
     this.hintText.alpha = 0;
     this.hintLayer.addChild(this.hintText);
 
