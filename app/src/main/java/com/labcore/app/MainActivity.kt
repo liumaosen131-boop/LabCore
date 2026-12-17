@@ -23,11 +23,13 @@ import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import android.window.OnBackInvokedDispatcher
+import java.io.ByteArrayInputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -94,17 +96,31 @@ class MainActivity : Activity() {
         }
 
         web.addJavascriptInterface(Bridge(), "LabCoreBridge")
-        // 只允许停留在 App 自己的本地页面：任何外部网址（包括被注入的链接）一律拦掉，
-        // 避免外部网页拿到 LabCoreBridge 这个桥。
+        // 主页面仍从 file:///android_asset 加载（保留老用户的 localStorage/登录态/存档不变）。
         web.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val u = request?.url?.toString() ?: ""
-                return !u.startsWith("file:///android_asset/")
+                return !(u.startsWith("file:///android_asset/") || u.startsWith("https://$cocosHost/"))
             }
 
             @Deprecated("Deprecated in Java")
             override fun shouldOverrideUrlLoading(view: WebView?, url: String?): Boolean {
-                return !(url ?: "").startsWith("file:///android_asset/")
+                val u = url ?: ""
+                return !(u.startsWith("file:///android_asset/") || u.startsWith("https://$cocosHost/"))
+            }
+
+            /**
+             * Cocos 小游戏 iframe 走虚拟 https 域名（https://lc-cocos.local/cocos/...），
+             * 由这里直接从 assets 读文件返回，相当于一个本地静态服务器。
+             * 为什么不用 file://：Android WebView 里 file:// 页面 fetch() 本地文件会被 CORS 拦掉
+             * （origin 是 null），Cocos 的 SystemJS 拉 import-map.json 就会失败，页面一直卡在“正在进入竹林…”。
+             */
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                if (uri.scheme == "https" && cocosHost.equals(uri.host, ignoreCase = true)) {
+                    return serveCocosAsset(uri.path ?: "/")
+                }
+                return null
             }
 
             // 页面每次加载完都把底部安全区高度重新发一遍，避免页面重载后失效
@@ -177,6 +193,45 @@ class MainActivity : Activity() {
             web.loadUrl("file:///android_asset/index.html")
         } else {
             web.restoreState(savedInstanceState)
+        }
+    }
+
+    /** Cocos 小游戏 iframe 的虚拟域名：由 shouldInterceptRequest 直接从 assets/cocos 返回资源 */
+    private val cocosHost = "lc-cocos.local"
+
+    private fun guessMime(path: String): String {
+        val p = path.lowercase(Locale.US)
+        return when {
+            p.endsWith(".html") || p.endsWith(".htm") -> "text/html"
+            p.endsWith(".js") || p.endsWith(".mjs") -> "application/javascript"
+            p.endsWith(".json") || p.endsWith(".webmanifest") -> "application/json"
+            p.endsWith(".css") -> "text/css"
+            p.endsWith(".wasm") -> "application/wasm"
+            p.endsWith(".png") -> "image/png"
+            p.endsWith(".jpg") || p.endsWith(".jpeg") -> "image/jpeg"
+            p.endsWith(".svg") -> "image/svg+xml"
+            p.endsWith(".wav") -> "audio/wav"
+            p.endsWith(".mp3") -> "audio/mpeg"
+            p.endsWith(".txt") -> "text/plain"
+            else -> "application/octet-stream"
+        }
+    }
+
+    private fun serveCocosAsset(rawPath: String): WebResourceResponse {
+        val headers = HashMap<String, String>()
+        headers["Access-Control-Allow-Origin"] = "*"
+        headers["Cache-Control"] = "no-cache"
+        val path = rawPath.trimStart('/')
+        if (!path.startsWith("cocos/") || path.contains("..")) {
+            return WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, ByteArrayInputStream(ByteArray(0)))
+        }
+        return try {
+            val bytes = assets.open(path).use { it.readBytes() }
+            val mime = guessMime(path)
+            val isText = mime.startsWith("text/") || mime == "application/javascript" || mime == "application/json" || mime == "image/svg+xml"
+            WebResourceResponse(mime, if (isText) "utf-8" else null, 200, "OK", headers, ByteArrayInputStream(bytes))
+        } catch (e: Exception) {
+            WebResourceResponse("text/plain", "utf-8", 404, "Not Found", headers, ByteArrayInputStream(ByteArray(0)))
         }
     }
 

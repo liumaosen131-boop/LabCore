@@ -103,6 +103,10 @@
     this.iframe = null; this.loadingEl = null;
     this.destroyed = false; this.ready = false; this.paused = false;
     this.canPauseFlag = false;
+    this.gotHello = false;
+    this.usingVirtual = false;
+    this.engineReloads = 0;
+    this._timeoutTimer = null;
     this._onMsg = null;
     this._btnBindings = [];
     this._init();
@@ -136,11 +140,62 @@
     this.loadingEl = null;
   };
 
-  Controller.prototype._failLoading = function (msg) {
+  Controller.prototype._failLoading = function (msg, retry) {
     if (this.loadingEl) {
       var i = this.loadingEl.querySelector('i'); if (i) i.style.display = 'none';
       var s = this.loadingEl.querySelector('span'); if (s) s.textContent = msg;
+      var btn = this.loadingEl.querySelector('.g-loading-retry');
+      if (btn) btn.style.display = retry ? 'inline-flex' : 'none';
     }
+  };
+
+  // 引擎地址：App 内（file:// 页面）走原生拦截的虚拟 https 域名，所有 fetch/XHR 都能正常用；
+  // 浏览器预览（http/https）继续用相对路径。
+  Controller.prototype._engineURL = function () {
+    var base = (location.protocol === 'file:' && !this._forceRelative) ? 'https://lc-cocos.local/cocos/' : 'cocos/';
+    return base + 'index.html?game=' + encodeURIComponent(this.kind) + (this.engineReloads ? ('&r=' + this.engineReloads) : '');
+  };
+
+  Controller.prototype._armTimeout = function (ms) {
+    var self = this;
+    if (this._timeoutTimer) { clearTimeout(this._timeoutTimer); this._timeoutTimer = null; }
+    this._timeoutTimer = setTimeout(function () {
+      self._timeoutTimer = null;
+      if (self.destroyed || self.ready || self.gotHello) return;
+      if (self.usingVirtual && !self._forceRelative) {
+        // 极端情况虚拟域名没被拦截到：自动退回相对路径再试一次（老设备/非 Android 宿主）
+        self._forceRelative = true;
+        self.usingVirtual = false;
+        self.engineReloads++;
+        self._failLoading('正在换一种方式启动引擎…');
+        try { self.iframe.src = self._engineURL(); } catch (e) {}
+        self._armTimeout(9000);
+        return;
+      }
+      self._failLoading('游戏引擎启动超时，请点下面重试', true);
+    }, ms);
+  };
+
+  Controller.prototype._reloadEngine = function () {
+    if (this.destroyed || !this.iframe) return;
+    this.ready = false; this.gotHello = false;
+    this.engineReloads++;
+    this._forceRelative = false;
+    this.usingVirtual = location.protocol === 'file:';
+    var ld = this.loadingEl;
+    if (ld) {
+      var i = ld.querySelector('i'); if (i) i.style.display = '';
+      var s = ld.querySelector('span'); if (s) s.textContent = (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…');
+      var btn = ld.querySelector('.g-loading-retry'); if (btn) btn.style.display = 'none';
+    } else {
+      var ld2 = document.createElement('div');
+      ld2.className = 'g-loading';
+      ld2.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…') + '</span>';
+      if (this.host) this.host.appendChild(ld2);
+      this.loadingEl = ld2;
+    }
+    try { this.iframe.src = this._engineURL(); } catch (e) {}
+    this._armTimeout(10000);
   };
 
   Controller.prototype._init = function () {
@@ -148,12 +203,15 @@
     lockBodyByGame();
     try { if (this.host) this.host.innerHTML = ''; } catch (e0) {}
 
-    // 加载遮罩（与迁移前相同的 .g-loading 样式）
+    // 加载遮罩（与迁移前相同的 .g-loading 样式），带超时重试按钮，绝不无限转圈
     var ld = document.createElement('div');
     ld.className = 'g-loading';
-    ld.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…') + '</span>';
+    ld.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : '正在进入星星世界…') + '</span>' +
+      '<button class="g-loading-retry" type="button" style="display:none;margin-top:6px;padding:9px 18px;border-radius:11px;border:0;background:#ffb53c;color:#301500;font:800 13px sans-serif">重新加载游戏</button>';
     this.host.appendChild(ld);
     this.loadingEl = ld;
+    var retryBtn = ld.querySelector('.g-loading-retry');
+    if (retryBtn) retryBtn.addEventListener('click', function (e) { if (e && e.preventDefault) e.preventDefault(); self._reloadEngine(); });
 
     // iframe 承载 Cocos Creator web-mobile 构建
     var fr = document.createElement('iframe');
@@ -162,9 +220,11 @@
     fr.setAttribute('frameborder', '0');
     fr.setAttribute('allow', 'autoplay');
     fr.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;border:0;display:block;background:#070a1c;touch-action:none';
-    fr.src = 'cocos/index.html?game=' + encodeURIComponent(this.kind);
+    this.usingVirtual = location.protocol === 'file:';
+    fr.src = this._engineURL();
     this.host.appendChild(fr);
     this.iframe = fr;
+    this._armTimeout(5000);
 
     // 熊猫：底部三个控制按钮由父页面构建（与原 Laya 版一致）
     if (this.kind === 'panda') {
@@ -212,14 +272,17 @@
     var G = window.LCGame;
     switch (m.t) {
       case 'hello':
+        this.gotHello = true;
         this._sendInit();
         break;
       case 'ready':
         this.ready = true;
+        if (this._timeoutTimer) { clearTimeout(this._timeoutTimer); this._timeoutTimer = null; }
         this._hideLoading();
         break;
       case 'fail':
-        this._failLoading('游戏加载失败，请检查安装包是否完整');
+        if (this._timeoutTimer) { clearTimeout(this._timeoutTimer); this._timeoutTimer = null; }
+        this._failLoading('游戏加载失败（' + (m.msg || '未知原因') + '），请点下面重试', true);
         try { if (K && K.toast) K.toast('游戏加载失败'); } catch (e) {}
         try { console.error('[cocos-game] ' + (m.msg || 'load failed')); } catch (e1) {}
         break;
@@ -303,6 +366,7 @@
   Controller.prototype.destroy = function () {
     if (this.destroyed) return;
     this.destroyed = true;
+    if (this._timeoutTimer) { try { clearTimeout(this._timeoutTimer); } catch (e0t) {} this._timeoutTimer = null; }
     if (this._onMsg) { try { window.removeEventListener('message', this._onMsg); } catch (e0) {} this._onMsg = null; }
     for (var i = 0; i < this._btnBindings.length; i++) {
       var bb = this._btnBindings[i];

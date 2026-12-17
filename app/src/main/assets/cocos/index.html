@@ -54,7 +54,54 @@
 <script src="src/system.bundle.js" charset="utf-8"> </script>
 
 <!-- Import map -->
-<script src="src/import-map.json" type="systemjs-importmap" charset="utf-8"> </script>
+<!-- lc-file-fetch-patch -->
+<script>
+(function(){
+  try {
+    if (location.protocol !== 'file:' || !window.fetch) return;
+    var orig = window.fetch;
+    window.fetch = function(input, init){
+      try {
+        var url = typeof input === 'string' ? input : ((input && input.url) || '');
+        if (/^file:/i.test(url)) {
+          return new Promise(function(resolve, reject){
+            var x = new XMLHttpRequest();
+            x.open('GET', url, true);
+            var wantBuf = /\.wasm(\?|$)/i.test(url) || (init && init.responseType === 'arraybuffer');
+            x.onload = function(){
+              var body = x.response;
+              var st = x.status || 0;
+              var ok = (st >= 200 && st < 300) || (st === 0 && body != null);
+              var resp = {
+                ok: ok, status: ok ? 200 : 404, statusText: ok ? 'OK' : 'Not Found', url: url,
+                headers: { get: function(){ return null; } },
+                text: function(){ return Promise.resolve(body == null ? '' : String(body)); },
+                json: function(){ return Promise.resolve(JSON.parse(String(body))); },
+                arrayBuffer: function(){
+                  if (body instanceof ArrayBuffer) return Promise.resolve(body);
+                  var s = String(body == null ? '' : body);
+                  if (window.TextEncoder) return Promise.resolve(new TextEncoder().encode(s).buffer);
+                  var buf = new Uint8Array(s.length);
+                  for (var i = 0; i < s.length; i++) buf[i] = s.charCodeAt(i) & 0xff;
+                  return Promise.resolve(buf.buffer);
+                },
+                clone: function(){ return resp; }
+              };
+              resolve(resp);
+            };
+            x.onerror = function(){ reject(new TypeError('Failed to fetch')); };
+            try { x.responseType = wantBuf ? 'arraybuffer' : 'text'; } catch(e) {}
+            x.send();
+          });
+        }
+      } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+  } catch (e) {}
+})();
+</script>
+
+<script type="systemjs-importmap">{"imports":{"cc":"./cocos-js/cc.js"}}</script>
 
 <script>
     System.import('./index.js').catch(function(err) { console.error(err); })

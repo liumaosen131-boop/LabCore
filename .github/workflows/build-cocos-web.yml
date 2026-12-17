@@ -72,6 +72,12 @@ jobs:
           if (-not (Test-Path "games-cocos/build/web-mobile/index.html")) { Write-Host "MISSING build output"; exit 1 }
           Get-ChildItem "games-cocos/build/web-mobile" | Select-Object Name, Length | Format-Table -AutoSize
 
+      - name: Patch web-mobile index.html (inline import map + file:// fetch fallback)
+        shell: pwsh
+        run: |
+          python tools/patch_cocos_index.py "games-cocos/build/web-mobile/index.html"
+          Select-String -Path "games-cocos/build/web-mobile/index.html" -Pattern "lc-file-fetch-patch|systemjs-importmap" | ForEach-Object { $_.Line.Substring(0, [Math]::Min(160, $_.Line.Length)) }
+
       - name: Upload web-mobile artifact
         uses: actions/upload-artifact@v4
         with:
