@@ -1,0 +1,21 @@
+{
+  "taskName": "web-mobile",
+  "name": "SenGames",
+  "platform": "web-mobile",
+  "buildPath": "project://build",
+  "outputName": "web-mobile",
+  "debug": false,
+  "md5Cache": false,
+  "sourceMaps": false,
+  "skipCompressTexture": true,
+  "scenes": [
+    { "url": "db://assets/scenes/Main.scene", "uuid": "5c2d8f40-1a3b-4c5d-8e6f-7a8b9c0d1e2f" }
+  ],
+  "startScene": "5c2d8f40-1a3b-4c5d-8e6f-7a8b9c0d1e2f",
+  "designResolution": { "width": 750, "height": 1624, "fitWidth": true, "fitHeight": false, "policy": 0 },
+  "packages": {
+    "web-mobile": { "orientation": "portrait", "embedWebDebugger": false, "useWebGPU": false }
+  },
+  "useBuildAssetCache": false,
+  "useBuildEngineCache": false
+}

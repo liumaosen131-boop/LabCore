@@ -1,0 +1,93 @@
+name: Build Cocos Web Games
+
+# 只在 game-beta 分支使用 Cocos Creator 3.8.6 命令行构建小游戏 web-mobile
+# 产物下载后提交到 app/src/main/assets/cocos，再走 build-apk.yml 出 APK
+on:
+  push:
+    branches: [ game-beta ]
+    paths:
+      - 'games-cocos/**'
+      - '.github/workflows/build-cocos-web.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: build-cocos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Cache Cocos Creator 3.8.6
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: C:\CocosCreator
+          key: cocos-creator-3.8.6-win-032501-v1
+
+      - name: Download and extract Cocos Creator 3.8.6
+        if: steps.cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        timeout-minutes: 20
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = "$env:RUNNER_TEMP\cocos.zip"
+          curl.exe -L --retry 3 -o $zip "https://download.cocos.com/CocosCreator/v3.8.6/CocosCreator-v3.8.6-win-032501.zip"
+          Write-Host "downloaded: $((Get-Item $zip).Length) bytes"
+          Expand-Archive -Path $zip -DestinationPath "C:\CocosCreator" -Force
+          Remove-Item $zip -Force
+          Get-ChildItem "C:\CocosCreator" | Select-Object Name | Format-Table -AutoSize
+
+      - name: Build web-mobile with Cocos Creator
+        shell: pwsh
+        timeout-minutes: 35
+        run: |
+          $proj = (Resolve-Path "games-cocos").Path
+          $cfg = (Resolve-Path "games-cocos/build-config.json").Path
+          $exe = "C:\CocosCreator\CocosCreator.exe"
+          $outLog = "$env:GITHUB_WORKSPACE\cocos-build.log"
+          $errLog = "$env:GITHUB_WORKSPACE\cocos-build.err.log"
+          Write-Host "Project: $proj"
+          Write-Host "Config: $cfg"
+          $argsList = @("--project", $proj, "--build", "configPath=$cfg")
+          $p = Start-Process -FilePath $exe -ArgumentList $argsList -PassThru -NoNewWindow -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+          if (-not $p.WaitForExit(1800000)) { try { $p.Kill() } catch {}; Write-Host "TIMEOUT"; exit 1 }
+          $code = $p.ExitCode
+          Write-Host "Cocos Creator exit code: $code"
+          foreach ($f in @($outLog, $errLog)) {
+            if (Test-Path $f) {
+              Write-Host "===== $f (tail) ====="
+              Get-Content $f -Tail 120 -Encoding UTF8 -ErrorAction SilentlyContinue
+            }
+          }
+          if (Test-Path "games-cocos/temp/logs") {
+            Get-ChildItem "games-cocos/temp/logs" -Recurse -File | Select-Object FullName, Length | Format-Table -AutoSize
+          }
+          # 36 = build success, 0 也按成功处理（不同版本的退出码差异）
+          if ($code -ne 36 -and $code -ne 0) { exit 1 }
+          if (-not (Test-Path "games-cocos/build/web-mobile/index.html")) { Write-Host "MISSING build output"; exit 1 }
+          Get-ChildItem "games-cocos/build/web-mobile" | Select-Object Name, Length | Format-Table -AutoSize
+
+      - name: Upload web-mobile artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cocos-web-mobile
+          path: games-cocos/build/web-mobile
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cocos-build-logs
+          path: |
+            cocos-build.log
+            cocos-build.err.log
+            games-cocos/temp/logs/**
+          if-no-files-found: ignore
+          retention-days: 7
