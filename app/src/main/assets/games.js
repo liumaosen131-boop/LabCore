@@ -260,6 +260,14 @@
 
   function premiumShellHtml(key) {
     var cfg = GAMES[key];
+    if (key === 'escape') {
+      /* 密室出逃 v13：游戏内自带三行 HUD（暂停/关卡·种子/进度/压迫条）
+         和道具栏，宿主不再渲染顶栏与底栏，仅保留铺满全屏的 iframe 与弹层容器 */
+      return '<div class="g-page g-page-premium g-page-' + key + '">' +
+        '<div class="g-laya-host" id="gLayaHost"></div>' +
+        '<div class="g-overlay" id="gOverlay"></div>' +
+        '</div>';
+    }
     return '<div class="g-page g-page-premium g-page-' + key + '">' +
       '<div class="g-laya-host" id="gLayaHost"></div>' +
       '<div class="g-ptop">' +

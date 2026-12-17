@@ -257,8 +257,22 @@ class MainActivity : Activity() {
         web.saveState(outState)
     }
 
+    override fun onPause() {
+        super.onPause()
+        // 切后台/锁屏：通知 Web 内小游戏自动暂停（密室出逃等 Cocos 游戏监听 lcapphide）
+        try {
+            web.evaluateJavascript("(function(){try{window.dispatchEvent(new Event('lcapphide'));}catch(e){}})()", null)
+        } catch (e: Exception) {
+        }
+    }
+
     override fun onResume() {
         super.onResume()
+        // 回前台通知（游戏不会自动恢复，需要玩家点「继续游戏」）
+        try {
+            web.evaluateJavascript("(function(){try{window.dispatchEvent(new Event('lcappshow'));}catch(e){}})()", null)
+        } catch (e: Exception) {
+        }
         // 从「允许安装应用」页面回来：授权成功就直接续上下载
         val pending = pendingInstallUrl
         if (pending != null) {
