@@ -173,21 +173,31 @@
         ctl.className = 'g-controls panda3';
         ctl.innerHTML =
           '<button class="g-jumpbtn" id="gPandaLeft" type="button"><span style="font-size:17px">◀</span>左跳</button>' +
-          '<button class="g-jumpbtn down" id="gPandaDown" type="button"><span style="font-size:17px">▼</span>踩虫</button>' +
+          '<button class="g-jumpbtn down" id="gPandaDown" type="button"><span style="font-size:17px">▼</span>下滑</button>' +
           '<button class="g-jumpbtn" id="gPandaRight" type="button">右跳<span style="font-size:17px">▶</span></button>';
-        var bind = function (id, cmd) {
+        var bind = function (id, cmd, upCmd) {
           var el = document.getElementById(id);
           if (!el) return;
-          var fn = function (e) {
+          var dn = function (e) {
             if (e && e.cancelable) e.preventDefault();
             self.cmd(cmd);
           };
-          el.addEventListener('pointerdown', fn, { passive: false });
-          self._btnBindings.push([el, fn]);
+          el.addEventListener('pointerdown', dn, { passive: false });
+          self._btnBindings.push([el, dn]);
+          if (upCmd) {
+            var up = function (e) {
+              if (e && e.cancelable) e.preventDefault();
+              self.cmd(upCmd);
+            };
+            ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+              el.addEventListener(ev, up, { passive: false });
+              self._btnBindings.push([el, up, ev]);
+            });
+          }
         };
         bind('gPandaLeft', 'pandaLeft');
         bind('gPandaRight', 'pandaRight');
-        bind('gPandaDown', 'pandaStomp');
+        bind('gPandaDown', 'pandaDown', 'pandaDownUp');
       }
     }
 
@@ -295,7 +305,8 @@
     this.destroyed = true;
     if (this._onMsg) { try { window.removeEventListener('message', this._onMsg); } catch (e0) {} this._onMsg = null; }
     for (var i = 0; i < this._btnBindings.length; i++) {
-      try { this._btnBindings[i][0].removeEventListener('pointerdown', this._btnBindings[i][1]); } catch (e1) {}
+      var bb = this._btnBindings[i];
+      try { bb[0].removeEventListener(bb[2] || 'pointerdown', bb[1]); } catch (e1) {}
     }
     this._btnBindings = [];
     if (this.iframe) {

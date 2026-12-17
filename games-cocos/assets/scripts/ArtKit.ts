@@ -752,6 +752,289 @@ if (typeof window !== 'undefined') { (window as any).LCArt = LCK; }
   };
 
   /* ============================================================
+     熊猫爬竹子 v6 · 经典像素风美术（按抖音原版视频逐帧还原）
+     ============================================================ */
+  function PixArt(gw: number, gh: number) {
+    this.gw = gw; this.gh = gh;
+    this.d = new Array(gw * gh).fill('');
+  }
+  PixArt.prototype.set = function (x: number, y: number, c: string) {
+    x = Math.round(x); y = Math.round(y);
+    if (x >= 0 && y >= 0 && x < this.gw && y < this.gh) this.d[y * this.gw + x] = c;
+  };
+  PixArt.prototype.get = function (x: number, y: number): string {
+    if (x < 0 || y < 0 || x >= this.gw || y >= this.gh) return '';
+    return this.d[y * this.gw + x];
+  };
+  PixArt.prototype.rect = function (x: number, y: number, w: number, h: number, c: string) {
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) this.set(x + i, y + j, c);
+  };
+  PixArt.prototype.ell = function (cx: number, cy: number, rx: number, ry: number, c: string) {
+    for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+      for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+        const dx = (x + 0.5 - cx) / rx, dy = (y + 0.5 - cy) / ry;
+        if (dx * dx + dy * dy <= 1) this.set(x, y, c);
+      }
+    }
+  };
+  PixArt.prototype.band = function (x0: number, x1: number, y0: number, h: number, c: string, only: string) {
+    for (let y = y0; y < y0 + h; y++) for (let x = x0; x <= x1; x++) {
+      const cur = this.get(x, y);
+      if (cur && (!only || cur === only)) this.set(x, y, c);
+    }
+  };
+  PixArt.prototype.outline = function (c: string) {
+    const add: number[] = [];
+    for (let y = 0; y < this.gh; y++) for (let x = 0; x < this.gw; x++) {
+      if (this.d[y * this.gw + x]) continue;
+      if (this.get(x + 1, y) || this.get(x - 1, y) || this.get(x, y + 1) || this.get(x, y - 1)) { add.push(x, y); }
+    }
+    for (let i = 0; i < add.length; i += 2) this.set(add[i], add[i + 1], c);
+  };
+  PixArt.prototype.render = function (pal: any, scale: number): any {
+    const gw = this.gw, gh = this.gh;
+    const c = document.createElement('canvas');
+    c.width = gw * scale; c.height = gh * scale;
+    const x = c.getContext('2d') as any;
+    for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {
+      const k = this.d[j * gw + i];
+      if (!k) continue;
+      x.fillStyle = pal[k] || '#000000';
+      x.fillRect(i * scale, j * scale, scale, scale);
+    }
+    return c;
+  };
+
+  function makePandaPix(pose: string): any {
+    const p = new PixArt(32, 34);
+    const bob = pose === 'b' ? 1 : 0;
+    // 耳朵
+    p.ell(7.5, 5.5, 3.8, 3.4, 'k'); p.ell(22.5, 5.5, 3.8, 3.4, 'k');
+    // 腿
+    if (pose === 'jump') { p.ell(8, 30, 4.6, 3.2, 'k'); p.ell(22, 30, 4.6, 3.2, 'k'); }
+    else if (pose === 'b') { p.ell(9, 30 - bob, 4.4, 3.2, 'k'); p.ell(21, 30 + bob, 4.4, 3.2, 'k'); }
+    else { p.ell(8.5, 30 - bob, 4.4, 3.2, 'k'); p.ell(21.5, 30 + bob, 4.4, 3.2, 'k'); }
+    // 白肚皮
+    p.ell(15, 22.5, 9.4, 8.2, 'w');
+    p.ell(13.5, 23, 4.6, 5, 'W');
+    // 黑手臂（右臂抱住右侧竹竿）
+    if (pose === 'jump') { p.ell(3.6, 19, 3.4, 4.6, 'k'); p.ell(27.4, 19, 3.4, 4.6, 'k'); }
+    else if (pose === 'b') { p.ell(4.8, 17.5, 3.4, 5, 'k'); p.ell(26.2, 21.5, 3.4, 4.4, 'k'); }
+    else { p.ell(4.8, 19.5, 3.4, 5, 'k'); p.ell(26.2, 20, 3.4, 4.6, 'k'); }
+    // 头
+    p.ell(15, 11.5, 10.6, 9.4, 'w');
+    // 黑眼圈
+    p.ell(10, 10.5, 3.8, 4.6, 'k');
+    p.ell(20, 10.5, 3.8, 4.6, 'k');
+    // 眼睛
+    if (pose === 'jump') {
+      p.rect(9, 9, 2, 2, 'w'); p.rect(19, 9, 2, 2, 'w');
+      p.set(10, 10, 'K'); p.set(20, 10, 'K');
+    } else {
+      p.set(9, 10, 'w'); p.set(10, 9, 'w'); p.set(11, 10, 'w');
+      p.set(19, 10, 'w'); p.set(20, 9, 'w'); p.set(21, 10, 'w');
+    }
+    // 鼻子 + 嘴
+    p.rect(14, 13, 3, 2, 'k');
+    p.set(12, 15, 'k'); p.set(13, 16, 'k'); p.set(14, 17, 'k'); p.set(15, 17, 'k'); p.set(16, 17, 'k'); p.set(17, 16, 'k'); p.set(18, 15, 'k');
+    // 腮红
+    p.set(7, 14, 'p'); p.set(8, 14, 'p'); p.set(22, 14, 'p'); p.set(23, 14, 'p');
+    // 白脚掌
+    if (pose !== 'jump') { p.rect(6, 31, 3, 1, 'w'); p.rect(20, 31, 3, 1, 'w'); }
+    p.outline('K');
+    return p;
+  }
+  LCK.makePandaV6URL = function (pose: string) {
+    const pal = { k: '#1b1f25', K: '#0a0c10', w: '#f6f6f1', W: '#ffffff', p: '#ff9aa6' };
+    return LCK.toURL(makePandaPix(pose).render(pal, 8));
+  };
+
+  LCK.makeBeeV6URL = function () {
+    const p = new PixArt(16, 22);
+    p.set(5, 2, 'k'); p.set(4, 1, 'k'); p.set(10, 2, 'k'); p.set(11, 1, 'k');
+    p.set(2, 10, 'k'); p.set(1, 11, 'k'); p.set(2, 14, 'k'); p.set(1, 15, 'k');
+    p.set(13, 10, 'k'); p.set(14, 11, 'k'); p.set(13, 14, 'k'); p.set(14, 15, 'k');
+    p.ell(8, 12.5, 4.8, 7.2, 'y');
+    p.rect(5, 7, 2, 1, 'Y');
+    p.band(2, 13, 9, 2, 'k', 'y');
+    p.band(2, 13, 13, 2, 'k', 'y');
+    p.set(8, 11, 'k'); p.set(7, 12, 'k'); p.set(9, 12, 'k');
+    p.ell(8, 4.2, 3.4, 3.2, 'k');
+    p.rect(6, 3, 2, 2, 'w'); p.set(7, 4, 'K');
+    p.outline('K');
+    const pal = { y: '#ffe033', Y: '#fff49a', k: '#1c1a12', K: '#070604', w: '#ffffff' };
+    return LCK.toURL(p.render(pal, 8));
+  };
+
+  LCK.makePurpleV6URL = function () {
+    const p = new PixArt(16, 20);
+    p.set(5, 2, 'k'); p.set(4, 1, 'k'); p.set(10, 2, 'k'); p.set(11, 1, 'k');
+    p.set(2, 10, 'k'); p.set(1, 11, 'k'); p.set(2, 14, 'k'); p.set(1, 15, 'k');
+    p.set(13, 10, 'k'); p.set(14, 11, 'k'); p.set(13, 14, 'k'); p.set(14, 15, 'k');
+    p.ell(8, 11.5, 4.6, 6.6, 'p');
+    p.rect(8, 6, 1, 12, 'D');
+    p.rect(5, 7, 2, 4, 'P');
+    p.ell(8, 4.2, 3.4, 3.0, 'k');
+    p.rect(6, 3, 2, 2, 'w'); p.set(7, 4, 'K');
+    p.outline('K');
+    const pal = { p: '#9a55d2', P: '#d9b6f7', D: '#5a2a8a', k: '#1d1428', K: '#08050e', w: '#ffffff' };
+    return LCK.toURL(p.render(pal, 8));
+  };
+
+  LCK.makeWormV6URL = function (frame: string) {
+    const p = new PixArt(10, 20);
+    if (frame === 's') {
+      p.rect(2, 4, 5, 3, 'g');
+      p.rect(1, 5, 3, 4, 'g');
+      p.rect(2, 8, 6, 3, 'g');
+      p.rect(5, 9, 3, 4, 'g');
+      p.rect(2, 11, 6, 3, 'g');
+      p.rect(2, 5, 1, 2, 'G');
+      p.set(6, 5, 'k'); p.set(7, 5, 'k');
+    } else {
+      p.rect(3, 1, 4, 18, 'g');
+      p.rect(2, 2, 6, 16, 'g');
+      p.rect(3, 2, 1, 15, 'G');
+      p.set(3, 3, 'k'); p.set(5, 3, 'k');
+      for (let y = 5; y <= 16; y += 3) p.set(1, y, 'k');
+    }
+    p.outline('K');
+    const pal = { g: '#35e04a', G: '#a4ffa6', k: '#10240f', K: '#04140a' };
+    return LCK.toURL(p.render(pal, 8));
+  };
+
+  LCK.makeSunV6URL = function () {
+    const p = new PixArt(14, 14);
+    p.rect(1, 1, 12, 12, 't');
+    p.set(1, 1, ''); p.set(12, 1, ''); p.set(1, 12, ''); p.set(12, 12, '');
+    p.set(2, 1, ''); p.set(11, 1, ''); p.set(2, 12, ''); p.set(11, 12, ''); p.set(1, 2, ''); p.set(12, 2, ''); p.set(1, 11, ''); p.set(12, 11, '');
+    p.ell(7, 7, 4.7, 4.7, 'd');
+    [[7, 2.6], [7, 10.2], [2.6, 7], [10.2, 7], [4, 4], [10, 4], [4, 10], [10, 10]].forEach(function (q) {
+      p.rect(Math.round(q[0]) - 1, Math.round(q[1]) - 1, 2, 2, 'y');
+    });
+    p.ell(7, 7, 2.1, 2.1, 'o');
+    p.set(6, 6, 'W');
+    p.outline('K');
+    const pal = { t: '#2fa79a', d: '#145e5c', y: '#ffe06a', o: '#b9771f', W: '#fff6c8', K: '#0e3d3c' };
+    return LCK.toURL(p.render(pal, 8));
+  };
+
+  LCK.makePoleV6URL = function (pw: number, dpr: number) {
+    // 米白/奶油色粗竹竿（带深棕阴影锯齿 + 竹节），22×88 像素格，可竖向无缝平铺
+    const gw = 22, gh = 88;
+    const c = LCK.canvas(pw, Math.round(pw * gh / gw), dpr, function (x: any, w: number, h: number) {
+      let seed = 20261217;
+      function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+      const grid: string[][] = [];
+      for (let y = 0; y < gh; y++) {
+        const row: string[] = [];
+        const jag = Math.round(15.2 + Math.sin(y * 0.52) * 0.9 + Math.sin(y * 0.19 + 1) * 0.8 + (rnd() < 0.1 ? -1 : 0));
+        for (let col = 0; col < gw; col++) {
+          let cl: string;
+          const r = rnd();
+          if (col === 0) cl = '#2f2513';
+          else if (col >= 21) cl = '#3a2c15';
+          else if (col >= jag) cl = r < 0.34 ? '#6b5632' : (r < 0.68 ? '#57431f' : '#7a6440');
+          else if (col >= jag - 2) cl = r < 0.5 ? '#b09e6d' : '#a08e5e';
+          else if (col >= jag - 4) cl = '#d3c497';
+          else cl = r < 0.16 ? '#fffbe2' : (r < 0.32 ? '#f4eecb' : '#ece4bd');
+          row.push(cl);
+        }
+        grid.push(row);
+      }
+      // 竹节环（每 44 行一个）
+      for (let ny = 20; ny < gh; ny += 44) {
+        for (let col = 1; col < 21; col++) {
+          const wv = (col + ny) % 3;
+          if (ny - 1 >= 0) grid[ny - 1][col] = col < 13 ? '#fff9dd' : '#c9b480';
+          grid[ny][col] = wv === 0 ? '#3d2d12' : '#4a3818';
+          grid[ny + 1][col] = wv === 1 ? '#3d2d12' : '#57431f';
+          if (ny + 2 < gh) grid[ny + 2][col] = col < 14 ? '#8a7343' : '#6b5632';
+        }
+        // 节刺 / 根须
+        for (let k = 0; k < 3; k++) {
+          const yy = ny + 2 + k;
+          if (yy < gh) { grid[yy][14] = '#4a3818'; if (k < 2) grid[yy][15] = '#4a3818'; }
+        }
+        if (ny - 2 >= 0) { grid[ny - 2][1] = '#3d2d12'; grid[ny - 2][2] = '#3d2d12'; }
+      }
+      // 竖向裂纹
+      for (let k = 0; k < 7; k++) {
+        const cx = 6 + Math.floor(rnd() * 9), cy = Math.floor(rnd() * gh);
+        for (let d = 0; d < 3; d++) grid[(cy + d) % gh][cx] = '#b9a878';
+      }
+      const cw = w / gw, ch = h / gh;
+      for (let y = 0; y < gh; y++) for (let col = 0; col < gw; col++) {
+        x.fillStyle = grid[y][col];
+        x.fillRect(col * cw, y * ch, cw + 0.5, ch + 0.5);
+      }
+    });
+    return LCK.toURL(c);
+  };
+
+  LCK.makePandaBgV6URL = function (W: number, H: number, dpr: number) {
+    // 亮绿手绘像素竹林：竖向竹影 + 竹叶丛 + 薄雾
+    const gw = 96, gh = Math.max(80, Math.round(96 * H / W));
+    const c = LCK.canvas(W, H, dpr, function (x: any, w: number, h: number) {
+      let seed = 777123;
+      function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+      function rgb(r: number, g: number, b: number) { return 'rgb(' + Math.round(r) + ',' + Math.round(g) + ',' + Math.round(b) + ')'; }
+      function lerp(a: number, b: number, t: number) { return a + (b - a) * t; }
+      const grid: string[][] = [];
+      for (let y = 0; y < gh; y++) {
+        const row: string[] = [];
+        const t = y / (gh - 1);
+        let r = lerp(176, 104, t), g = lerp(228, 176, t), b = lerp(148, 102, t);
+        if (t > 0.84) { const k = (t - 0.84) / 0.16; r = lerp(r, 58, k * 0.7); g = lerp(g, 116, k * 0.7); b = lerp(b, 78, k * 0.7); }
+        const mist = Math.exp(-Math.pow((t - 0.3) / 0.12, 2)) * 0.22 + Math.exp(-Math.pow((t - 0.62) / 0.1, 2)) * 0.16;
+        r = lerp(r, 224, mist); g = lerp(g, 242, mist); b = lerp(b, 202, mist);
+        for (let col = 0; col < gw; col++) {
+          const n = (rnd() - 0.5) * 14;
+          row.push(rgb(r + n, g + n, b + n * 0.8));
+        }
+        grid.push(row);
+      }
+      // 竖向竹影带
+      const bands = [5, 16, 29, 41, 53, 67, 79, 90];
+      for (let bi = 0; bi < bands.length; bi++) {
+        const bx = bands[bi], bw = bi % 2 ? 2 : 3;
+        const light = bi % 3 === 0;
+        for (let y = 0; y < gh; y++) for (let dx = 0; dx < bw; dx++) {
+          const col = bx + dx;
+          if (col >= gw) continue;
+          if (dx === 0 || dx === bw - 1) grid[y][col] = light ? rgb(170, 214, 150) : rgb(92, 152, 98);
+          if ((y + bi * 9) % 17 < 2) grid[y][col] = light ? rgb(140, 190, 126) : rgb(72, 128, 82);
+        }
+      }
+      // 竹叶丛
+      const leafCols: string[] = [rgb(128, 196, 116), rgb(160, 216, 134), rgb(96, 164, 102), rgb(186, 228, 156), rgb(70, 136, 84)];
+      for (let k = 0; k < 34; k++) {
+        const cx = rnd() * gw, cy = rnd() * gh * 0.94;
+        const n = 5 + Math.floor(rnd() * 5);
+        for (let s = 0; s < n; s++) {
+          const dir = rnd() < 0.5 ? -1 : 1;
+          const len = 4 + Math.floor(rnd() * 6);
+          const lx = cx + (rnd() - 0.5) * 12, ly = cy + (rnd() - 0.5) * 8;
+          const lc = leafCols[Math.floor(rnd() * leafCols.length)];
+          for (let d = 0; d < len; d++) {
+            const px = Math.round(lx + dir * d), py = Math.round(ly - d * 0.42 + Math.sin(d * 0.9) * 0.8);
+            if (px >= 0 && px < gw && py >= 0 && py < gh) {
+              grid[py][px] = lc;
+              if (py + 1 < gh && d % 2 === 0) grid[py + 1][px] = lc;
+            }
+          }
+        }
+      }
+      const cw = w / gw, ch = h / gh;
+      for (let y = 0; y < gh; y++) for (let col = 0; col < gw; col++) {
+        x.fillStyle = grid[y][col];
+        x.fillRect(col * cw, y * ch, cw + 0.6, ch + 0.6);
+      }
+    });
+    return LCK.toURL(c);
+  };
+
+  /* ============================================================
      音效合成（WebAudio，无需音频文件，离线可用）
      ============================================================ */
   function SoundKit(isOn) {
@@ -818,7 +1101,7 @@ if (typeof window !== 'undefined') { (window as any).LCArt = LCK; }
     if (!this.on) return;
     var self = this;
     this.musicStep = 0;
-    this.musicTimer = setInterval(function () { self.musicTick(); }, mode === 'panda' ? 220 : 175);
+    this.musicTimer = setInterval(function () { self.musicTick(); }, mode === 'panda' ? 132 : 175);
   };
   SoundKit.prototype.stopMusic = function () {
     if (this.musicTimer) { clearInterval(this.musicTimer); this.musicTimer = null; }
@@ -830,8 +1113,17 @@ if (typeof window !== 'undefined') { (window as any).LCArt = LCK; }
     if (!this.on || !this.ctx || this.ctx.state !== 'running') return;
     var pat, vol, type;
     if (this.musicMode === 'panda') {
-      pat = [392, 0, 440, 523, 0, 587, 523, 0, 440, 0, 392, 349, 0, 392, 440, 0, 523, 0, 587, 659, 0, 587, 523, 0, 440, 392, 0, 349, 330, 0, 392, 0];
-      vol = 0.038; type = 'sine';
+      // 复古 8-bit 循环：方波主旋律 + 三角波贝斯 + 噪声鼓点
+      var st = this.musicStep % 32;
+      this.musicStep++;
+      var lead = [523, 0, 659, 784, 0, 659, 523, 0, 587, 0, 698, 880, 0, 784, 698, 0,
+                  523, 0, 659, 784, 0, 880, 1046, 0, 988, 880, 784, 659, 587, 0, 523, 0];
+      var bass = [131, 0, 0, 0, 196, 0, 0, 0, 220, 0, 0, 0, 196, 0, 0, 0,
+                  131, 0, 0, 0, 220, 0, 0, 0, 247, 0, 0, 0, 196, 0, 0, 0];
+      if (lead[st]) this.tone(lead[st], 0.13, { type: 'square', vol: 0.022, attack: 0.005 });
+      if (bass[st]) this.tone(bass[st], 0.24, { type: 'triangle', vol: 0.05, attack: 0.01 });
+      if (st % 2 === 0) this.noise(0.03, st % 4 === 0 ? 0.028 : 0.015, 0, 5400, 1.2);
+      return;
     } else if (this.musicMode === 'pop') {
       pat = [523, 0, 659, 784, 0, 659, 587, 0, 523, 0, 659, 784, 0, 880, 784, 0, 440, 0, 523, 659, 0, 587, 523, 0, 494, 0, 587, 740, 0, 659, 587, 0];
       vol = 0.034; type = 'triangle';
@@ -899,6 +1191,39 @@ if (typeof window !== 'undefined') { (window as any).LCArt = LCK; }
     var notes = [784, 988, 1175, 1568];
     var self = this;
     notes.forEach(function (n, i) { self.tone(n, 0.16, { type: 'sine', vol: 0.08, delay: i * 0.07 }); });
+  };
+  /* 熊猫爬竹子 v6 专用音效 */
+  SoundKit.prototype.squash = function (n) {
+    var p = 1 + Math.min(5, n || 0) * 0.1;
+    this.tone(310 * p, 0.11, { type: 'square', vol: 0.085, to: 96 * p });
+    this.noise(0.08, 0.085, 0, 520, 0.8);
+    this.tone(780 * p, 0.07, { type: 'square', vol: 0.05, delay: 0.02, to: 1240 * p });
+  };
+  SoundKit.prototype.sunTime = function () {
+    var notes = [523, 659, 784, 1046, 1318];
+    var self = this;
+    notes.forEach(function (n, i) { self.tone(n, 0.15, { type: 'square', vol: 0.055, delay: i * 0.055 }); });
+    this.tone(1046, 0.3, { type: 'triangle', vol: 0.055, delay: 0.28 });
+  };
+  SoundKit.prototype.poleJump = function () {
+    this.tone(460, 0.09, { type: 'square', vol: 0.048, to: 860 });
+    this.noise(0.07, 0.03, 0, 2400, 1);
+  };
+  SoundKit.prototype.bonk = function () {
+    this.tone(185, 0.15, { type: 'sawtooth', vol: 0.1, to: 72 });
+    this.noise(0.12, 0.1, 0, 320, 0.7);
+    this.tone(92, 0.2, { type: 'square', vol: 0.06, delay: 0.05 });
+  };
+  SoundKit.prototype.tock = function () {
+    this.tone(1180, 0.055, { type: 'square', vol: 0.05 });
+    this.tone(590, 0.05, { type: 'square', vol: 0.03, delay: 0.05 });
+  };
+  SoundKit.prototype.timeUp = function () {
+    var notes = [784, 659, 523, 392, 523, 659, 784];
+    var self = this;
+    notes.forEach(function (n, i) { self.tone(n, i === notes.length - 1 ? 0.5 : 0.16, { type: 'square', vol: 0.07, delay: i * 0.13 }); });
+    this.tone(523, 0.55, { type: 'triangle', vol: 0.07, delay: 0.78 });
+    this.tone(659, 0.55, { type: 'triangle', vol: 0.05, delay: 0.78 });
   };
 
   LCK.SoundKit = SoundKit;

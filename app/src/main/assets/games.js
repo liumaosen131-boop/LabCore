@@ -248,7 +248,7 @@
     h += '<div class="g-hub">' + checkinCardHtml();
     h += '<div class="g-section-head"><h3>选一个开玩</h3><span class="muted">全部离线可玩 · 不耗流量</span></div>';
     h += '<div class="g-cards">' +
-      gameCardHtml('panda', '竹竿间来回跳跃躲虫子，吃竹笋加分，越爬越快没有终点。', '引擎精制', '#4caf6d') +
+      gameCardHtml('panda', '60 秒倒计时！左右跳竹竿躲虫，按住下滑撞飞虫子，金太阳 +25 秒。', '引擎精制', '#4caf6d') +
       gameCardHtml('popstar', '经典消灭星星，攒大组冲高分，无限关卡一关比一关难。', '引擎精制', '#f0a63a') +
       gameCardHtml('tetris', '经典俄罗斯方块，消行升级，还有炸弹道具。', '经典耐玩', '#6f7df0') +
       gameCardHtml('game2048', '滑动合并相同数字，冲向 2048 和更高分。', '热门益智', '#e07a56') +
