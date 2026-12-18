@@ -32,6 +32,11 @@
       '.g-pbottom .g-propbtn.active{border-color:#ffd75e;background:rgba(255,215,94,.2);box-shadow:0 0 0 2px rgba(255,215,94,.28)}',
       '.g-pbottom .g-controls{display:grid;gap:10px;width:100%;max-width:440px;margin:0 auto}',
       '.g-pbottom .g-controls.panda3{grid-template-columns:1fr 1.08fr 1fr}',
+      '.g-pbottom .g-controls.pinball3{grid-template-columns:1fr 1fr .82fr}',
+      '.g-pinbtn{font-size:14px;letter-spacing:0;gap:3px;background:linear-gradient(180deg,rgba(58,86,170,.95),rgba(30,42,110,.96));border-color:rgba(150,200,255,.45);box-shadow:0 5px 0 rgba(14,22,64,.9),0 8px 18px rgba(0,0,0,.32)}',
+      '.g-pinbtn.right{background:linear-gradient(180deg,rgba(120,64,180,.95),rgba(64,34,120,.96));border-color:rgba(235,190,255,.45)}',
+      '.g-pinbtn.launch{background:linear-gradient(180deg,rgba(255,170,64,.97),rgba(226,96,42,.97));border-color:rgba(255,235,190,.55);box-shadow:0 5px 0 rgba(112,42,18,.9),0 8px 18px rgba(0,0,0,.32);font-size:15px}',
+      '.g-pinbtn.down{transform:translateY(3px);filter:brightness(1.12)}',
       '.g-jumpbtn{height:54px;border-radius:16px;border:1px solid rgba(210,255,225,.38);background:linear-gradient(180deg,rgba(58,150,108,.92),rgba(26,96,78,.95));box-shadow:0 5px 0 rgba(8,42,38,.85),0 8px 18px rgba(0,0,0,.32);color:#fff;font:800 16px/1 inherit;letter-spacing:.5px;display:flex;align-items:center;justify-content:center;gap:5px;padding:0 4px;white-space:nowrap;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-user-drag:none;user-drag:none;cursor:pointer}',
       '.g-jumpbtn.down{background:linear-gradient(180deg,#ff9b45,#e5483a);border-color:rgba(255,224,186,.55);box-shadow:0 5px 0 rgba(112,24,18,.9),0 8px 18px rgba(0,0,0,.32);font-size:15px}',
       '.g-jumpbtn:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(8,42,38,.85),0 4px 10px rgba(0,0,0,.3);filter:brightness(1.08)}',
@@ -130,10 +135,11 @@
     try { st = G._state() || {}; } catch (e) {}
     var props = st.props || {};
     var snap = { sound: st.sound !== false, props: { shield: props.shield || 0, hammer: props.hammer || 0, shuffle: props.shuffle || 0, bomb: props.bomb || 0 } };
-    var best = { popstar: 0, panda: 0, escape: 0 };
+    var best = { popstar: 0, panda: 0, escape: 0, pinball: 0 };
     try { best.popstar = G._best('popstar') || 0; } catch (e1) {}
     try { best.panda = G._best('panda') || 0; } catch (e2) {}
     try { best.escape = G._best('escape') || 0; } catch (e3) {}
+    try { best.pinball = G._best('pinball') || 0; } catch (e4) {}
     this._post({ t: 'init', state: snap, best: best, insets: readInsets() });
   };
 
@@ -178,6 +184,13 @@
     }, ms);
   };
 
+  Controller.prototype._loadingText = function () {
+    if (this.kind === 'panda') return '正在进入竹林…';
+    if (this.kind === 'escape') return '正在进入密室…';
+    if (this.kind === 'pinball') return '正在摆放弹珠台…';
+    return '正在进入星星世界…';
+  };
+
   Controller.prototype._reloadEngine = function () {
     if (this.destroyed || !this.iframe) return;
     this.ready = false; this.gotHello = false;
@@ -187,12 +200,12 @@
     var ld = this.loadingEl;
     if (ld) {
       var i = ld.querySelector('i'); if (i) i.style.display = '';
-      var s = ld.querySelector('span'); if (s) s.textContent = (this.kind === 'panda' ? '正在进入竹林…' : (this.kind === 'escape' ? '正在进入密室…' : '正在进入星星世界…'));
+      var s = ld.querySelector('span'); if (s) s.textContent = this._loadingText();
       var btn = ld.querySelector('.g-loading-retry'); if (btn) btn.style.display = 'none';
     } else {
       var ld2 = document.createElement('div');
       ld2.className = 'g-loading';
-      ld2.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : (this.kind === 'escape' ? '正在进入密室…' : '正在进入星星世界…')) + '</span>';
+      ld2.innerHTML = '<i></i><span>' + this._loadingText() + '</span>';
       if (this.host) this.host.appendChild(ld2);
       this.loadingEl = ld2;
     }
@@ -208,7 +221,7 @@
     // 加载遮罩（与迁移前相同的 .g-loading 样式），带超时重试按钮，绝不无限转圈
     var ld = document.createElement('div');
     ld.className = 'g-loading';
-    ld.innerHTML = '<i></i><span>' + (this.kind === 'panda' ? '正在进入竹林…' : (this.kind === 'escape' ? '正在进入密室…' : '正在进入星星世界…')) + '</span>' +
+    ld.innerHTML = '<i></i><span>' + this._loadingText() + '</span>' +
       '<button class="g-loading-retry" type="button" style="display:none;margin-top:6px;padding:9px 18px;border-radius:11px;border:0;background:#ffb53c;color:#301500;font:800 13px sans-serif">重新加载游戏</button>';
     this.host.appendChild(ld);
     this.loadingEl = ld;
@@ -217,7 +230,7 @@
 
     // iframe 承载 Cocos Creator web-mobile 构建
     var fr = document.createElement('iframe');
-    fr.setAttribute('title', this.kind === 'panda' ? '熊猫爬竹子' : (this.kind === 'escape' ? '密室出逃拯救国王' : '消灭星星'));
+    fr.setAttribute('title', this.kind === 'panda' ? '熊猫爬竹子' : (this.kind === 'escape' ? '密室出逃拯救国王' : (this.kind === 'pinball' ? '三维弹珠' : '消灭星星')));
     fr.setAttribute('scrolling', 'no');
     fr.setAttribute('frameborder', '0');
     fr.setAttribute('allow', 'autoplay');
@@ -277,6 +290,58 @@
         bind('gPandaLeft', 'pandaLeft');
         bind('gPandaRight', 'pandaRight');
         bind('gPandaDown', 'pandaDown', 'pandaDownUp');
+      }
+    }
+
+    // 三维弹珠：底部左右挡板 + 发射按钮（按住类按钮 pointerup/leave/cancel 都要释放）
+    if (this.kind === 'pinball') {
+      var pctl = document.getElementById('gControls');
+      if (pctl) {
+        pctl.className = 'g-controls pinball3';
+        pctl.innerHTML =
+          '<button class="g-jumpbtn g-pinbtn" id="gPinLeft" type="button" draggable="false">◀ 左挡板</button>' +
+          '<button class="g-jumpbtn g-pinbtn right" id="gPinRight" type="button" draggable="false">右挡板 ▶</button>' +
+          '<button class="g-jumpbtn g-pinbtn launch" id="gPinLaunch" type="button" draggable="false">🚀 发射</button>';
+        var pblock = function (e) { if (e && e.cancelable) e.preventDefault(); return false; };
+        ['contextmenu', 'selectstart', 'dragstart'].forEach(function (evb) {
+          pctl.addEventListener(evb, pblock, { passive: false });
+          self._btnBindings.push([pctl, pblock, evb]);
+        });
+        pctl.addEventListener('touchstart', pblock, { passive: false, capture: true });
+        self._btnBindings.push([pctl, pblock, 'touchstart', true]);
+        var pbindHold = function (id, dnCmd, upCmd) {
+          var el = document.getElementById(id);
+          if (!el) return;
+          var dn = function (e) {
+            if (e && e.cancelable) e.preventDefault();
+            try { el.classList.add('down'); } catch (e0) {}
+            self.cmd(dnCmd);
+          };
+          el.addEventListener('pointerdown', dn, { passive: false });
+          self._btnBindings.push([el, dn]);
+          var up = function (e) {
+            if (e && e.cancelable) e.preventDefault();
+            try { el.classList.remove('down'); } catch (e1) {}
+            self.cmd(upCmd);
+          };
+          ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) {
+            el.addEventListener(ev, up, { passive: false });
+            self._btnBindings.push([el, up, ev]);
+          });
+        };
+        pbindHold('gPinLeft', 'pinLeft', 'pinLeftUp');
+        pbindHold('gPinRight', 'pinRight', 'pinRightUp');
+        var launchEl = document.getElementById('gPinLaunch');
+        if (launchEl) {
+          var ldn = function (e) {
+            if (e && e.cancelable) e.preventDefault();
+            try { launchEl.classList.add('down'); } catch (e0) {}
+            self.cmd('pinLaunch');
+            setTimeout(function () { try { launchEl.classList.remove('down'); } catch (e1) {} }, 140);
+          };
+          launchEl.addEventListener('pointerdown', ldn, { passive: false });
+          self._btnBindings.push([launchEl, ldn]);
+        }
       }
     }
 

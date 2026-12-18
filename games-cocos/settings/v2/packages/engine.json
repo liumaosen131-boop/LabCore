@@ -21,7 +21,7 @@
                         "_value": false
                     },
                     "3d": {
-                        "_value": false
+                        "_value": true
                     },
                     "2d": {
                         "_value": true
@@ -77,7 +77,7 @@
                         "_value": true
                     },
                     "primitive": {
-                        "_value": false
+                        "_value": true
                     },
                     "profiler": {
                         "_value": true
@@ -157,7 +157,9 @@
                     "ui",
                     "video",
                     "webview",
-                    "custom-pipeline"
+                    "custom-pipeline",
+                    "3d",
+                    "primitive"
                 ],
                 "noDeprecatedFeatures": {
                     "value": false,
