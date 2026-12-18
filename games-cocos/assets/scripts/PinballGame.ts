@@ -8,7 +8,7 @@
  *    2 个弹弓 / 顶部金星，左右挡板 + 发射按钮，3 颗球，全部掉出结算最高分。
  */
 import {
-  Camera, Color, Material, MeshRenderer, Node,
+  Camera, Color, Material, MeshRenderer, Node, Vec3,
   director, primitives, utils
 } from 'cc';
 import { LCK as K } from './ArtKit';
@@ -241,11 +241,12 @@ export class PinballGame {
   _layoutCamera(): void {
     if (!this.camNode) return;
     const aspect = this.W / Math.max(1, this.H);
-    const fit = Math.max(1, 0.56 / aspect);
+    /* 竖屏按近端（台面下沿）宽度来留边距，避免底部两个角被屏幕裁掉 */
+    const fit = Math.max(1, 0.66 / aspect);
     const tx = 0, ty = 0, tz = -0.08;
-    /* 目标点在世界中心，相机在台面正前上方俯视 */
-    this.camNode.setPosition(tx, ty + 6.45 * fit, tz + 8.35 * fit);
-    this.camNode.lookAt(tx, ty, tz);
+    /* 目标点在世界中心，相机在台面正前上方俯视（约 54° 俯角） */
+    this.camNode.setPosition(tx, ty + 9.0 * fit, tz + 6.5 * fit);
+    this.camNode.lookAt(new Vec3(tx, ty, tz));
     this.camera.fov = 42;
   }
 
