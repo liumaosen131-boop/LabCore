@@ -645,8 +645,8 @@ export class PinballGame {
     // 提示行
     let hint = '';
     if (this.view === 'play' && !this.overlayOpen) {
-      if (this.state === 'ready') hint = '按住屏幕蓄力 · 松开弹射（球飞行时：左半屏 = 左挡板，右半屏 = 右挡板）';
-      else if (this.state === 'drained') hint = '掉球！结算本球奖励…';
+      // ready 状态的提示交给一次性 toast（底部常驻长句会压住挡板区，故不常驻显示）
+      if (this.state === 'drained') hint = '掉球！结算本球奖励…';
     }
     if (hint) {
       this._lblSet(this.lblHint, hint);
