@@ -16,9 +16,9 @@
   var PROP_NAMES = { shield: '护盾', hammer: '锤子', shuffle: '洗牌', bomb: '炸弹' };
   var PROP_ICONS = { shield: '🛡️', hammer: '🔨', shuffle: '🔄', bomb: '💣' };
   var PROP_TIPS = { shield: '救命一次，自动触发', hammer: '点选后点一颗星星消掉', shuffle: '重新打乱棋盘', bomb: '点选后炸掉周围 3×3' };
-  var GAME_KEYS = ['escape', 'panda', 'popstar', 'tetris', 'game2048', 'snake'];
-  var GAME_NAMES = { escape: '密室出逃拯救国王', panda: '熊猫爬竹子', popstar: '消灭星星', tetris: '方块叠叠乐', game2048: '2048', snake: '贪吃蛇' };
-  var GAME_ICONS = { escape: '🏰', panda: '🐼', popstar: '⭐', tetris: '🧱', game2048: '🔢', snake: '🐍' };
+  var GAME_KEYS = ['escape', 'panda', 'popstar', 'pinball', 'tetris', 'game2048', 'snake'];
+  var GAME_NAMES = { escape: '密室出逃拯救国王', panda: '熊猫爬竹子', popstar: '消灭星星', pinball: '三维弹珠·太空军校生', tetris: '方块叠叠乐', game2048: '2048', snake: '贪吃蛇' };
+  var GAME_ICONS = { escape: '🏰', panda: '🐼', popstar: '⭐', pinball: '🚀', tetris: '🧱', game2048: '🔢', snake: '🐍' };
 
   function escH(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -53,7 +53,7 @@
       coins: 0,
       props: { shield: 0, hammer: 0, shuffle: 0, bomb: 0 },
       checkin: { last: '', streak: 0 },
-      lb: { escape: [], panda: [], popstar: [], tetris: [], game2048: [], snake: [] },
+      lb: { escape: [], panda: [], popstar: [], pinball: [], tetris: [], game2048: [], snake: [] },
       sound: true
     };
   }
@@ -244,13 +244,14 @@
   }
 
   function hubHtml() {
-    var h = head('小游戏', '化验室工作台里的小放松：Cocos Creator 引擎重制的密室出逃拯救国王、熊猫爬竹子、消灭星星，还有俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
+    var h = head('小游戏', '化验室工作台里的小放松：Cocos Creator 引擎重制的密室出逃拯救国王、熊猫爬竹子、消灭星星、三维弹珠·太空军校生，还有俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
     h += '<div class="g-hub">' + checkinCardHtml();
     h += '<div class="g-section-head"><h3>选一个开玩</h3><span class="muted">全部离线可玩 · 不耗流量</span></div>';
     h += '<div class="g-cards">' +
       gameCardHtml('escape', '消除同色方块放石头滚落，砸盾牌/尖刺或掉出棋盘即可通关，4 关 60/90/120/150 块石头。', '引擎精制', '#c58a4a') +
       gameCardHtml('panda', '关卡无限！每关 60 秒撞飞目标数量的虫子过关，左右跳竹竿换边，按住下滑只撞自己这侧的虫，金太阳 +25 秒。', '引擎精制', '#4caf6d') +
       gameCardHtml('popstar', '经典消灭星星，攒大组冲高分，无限关卡一关比一关难。', '引擎精制', '#f0a63a') +
+      gameCardHtml('pinball', '电脑经典“三维弹珠·太空军校生”：按住蓄力发射，左右挡板拍球，缓冲器/活动靶/航道灯/发射坡道，完成军衔任务晋升上将。', '引擎精制', '#3b6ee0') +
       gameCardHtml('tetris', '经典俄罗斯方块，消行升级，还有炸弹道具。', '经典耐玩', '#6f7df0') +
       gameCardHtml('game2048', '滑动合并相同数字，冲向 2048 和更高分。', '热门益智', '#e07a56') +
       gameCardHtml('snake', '吃果子变长，越吃越快，别撞墙也别咬到自己。', '经典街机', '#2fa9a0') +
@@ -260,9 +261,9 @@
 
   function premiumShellHtml(key) {
     var cfg = GAMES[key];
-    if (key === 'escape') {
-      /* 密室出逃 v13：游戏内自带三行 HUD（暂停/关卡·种子/进度/压迫条）
-         和道具栏，宿主不再渲染顶栏与底栏，仅保留铺满全屏的 iframe 与弹层容器 */
+    if (key === 'escape' || key === 'pinball') {
+      /* 密室出逃 v13 / 三维弹珠：游戏内自带完整 HUD（暂停/分数/进度）
+         和弹层，宿主不再渲染顶栏与底栏，仅保留铺满全屏的 iframe 与弹层容器 */
       return '<div class="g-page g-page-premium g-page-' + key + '">' +
         '<div class="g-laya-host" id="gLayaHost"></div>' +
         '<div class="g-overlay" id="gOverlay"></div>' +
@@ -1695,7 +1696,8 @@
   var engineEscape = { title: '密室出逃拯救国王', premium: true, props: [], create: function (host) { return window.LCEngineGames ? window.LCEngineGames.mount('escape', host) : { destroy: function () {} }; } };
   var enginePanda = { title: '熊猫爬竹子', premium: true, props: ['shield'], create: function (host) { return window.LCEngineGames ? window.LCEngineGames.mount('panda', host) : { destroy: function () {} }; } };
   var enginePop = { title: '消灭星星', premium: true, props: ['hammer', 'shuffle', 'bomb'], create: function (host) { return window.LCEngineGames ? window.LCEngineGames.mount('popstar', host) : { destroy: function () {} }; } };
-  var GAMES = { escape: engineEscape, panda: enginePanda, popstar: enginePop, tetris: tetrisGame, game2048: game2048, snake: snakeGame };
+  var enginePinball = { title: '三维弹珠·太空军校生', premium: true, props: [], create: function (host) { return window.LCEngineGames ? window.LCEngineGames.mount('pinball', host) : { destroy: function () {} }; } };
+  var GAMES = { escape: engineEscape, panda: enginePanda, popstar: enginePop, pinball: enginePinball, tetris: tetrisGame, game2048: game2048, snake: snakeGame };
 
   /* ---------- 引擎调度与生命周期 ---------- */
   var view = 'hub', activeKey = '', engine = null;
@@ -1900,6 +1902,9 @@
     '.g-page-escape .g-pscore{display:none!important}',
     '.g-page-escape .g-pbottom{display:none!important}',
     '.g-page-escape .g-ptop{background:rgba(4,7,22,.55)}',
+    '.g-page-pinball .g-pscore{display:none!important}',
+    '.g-page-pinball .g-pbottom{display:none!important}',
+    '.g-page-pinball .g-ptop{background:rgba(4,7,22,.55)}',
     '.g-page{max-width:430px;margin:0 auto;display:flex;flex-direction:column;gap:8px;align-items:stretch}',
     '.g-topbar{display:flex;align-items:center;gap:7px;justify-content:space-between;height:40px}',
     '.g-backbtn{flex:0 0 auto;padding:7px 9px!important;border-radius:10px!important}',

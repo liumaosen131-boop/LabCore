@@ -31,7 +31,7 @@ import { bridge, api } from './GameBridge';
 const UI_LAYER = Layers.Enum.UI_2D;
 const COLS = 10;
 const ROWS = 10;
-const NUM_COLORS = 4;
+const NUM_COLORS = 5;
 const TILE_COLORS = [
   { fill: '#58c84a', dark: '#2f8a2e', fx: '#5fd24f' },   // 绿
   { fill: '#f08a3c', dark: '#a9521c', fx: '#ff9a4a' },   // 橙
@@ -482,7 +482,7 @@ export class EscapeGame {
   private _bindInput(): void {
     this._offDown = onPointer('down', (x: number, y: number) => this._onDown(x, y));
     this._offMove = onPointer('move', (x: number, y: number) => this._onMove(x, y));
-    this._offUp = onPointer('up', () => { this.drag = null; });
+    this._offUp = onPointer('up', (x: number, y: number) => this._onUp(x, y));
   }
   private _boardCellAt(x: number, y: number): number {
     const b = this.geo.board;
@@ -561,6 +561,52 @@ export class EscapeGame {
     else r2 = r + (dy > 0 ? 1 : -1);
     if (r2 < 0 || r2 >= ROWS || c2 < 0 || c2 >= COLS) return;
     this._trySwap(idx1, r2 * COLS + c2);
+  }
+
+  /** 原版采用点击成组消除；轻点不交换，滑动仍可交换作为辅助操作。 */
+  private _onUp(x: number, y: number): void {
+    const d = this.drag;
+    this.drag = null;
+    if (!d || this.view !== 'play' || this.state !== 'playing' || this.paused || this.modal || this.boardBusy || this.anim) return;
+    const moved = Math.abs(x - d.x) + Math.abs(y - d.y);
+    if (moved > Math.max(10, this.geo.board.cell * 0.28)) return;
+    this._tapGroup(d.idx);
+  }
+
+  private _tapGroup(start: number): void {
+    if (this.grid[start] < 0 || this.ice[start] > 0) {
+      if (this.ice[start] > 0) this._toast('先消除相邻同色块，打破冰封');
+      return;
+    }
+    const color = this.grid[start];
+    const seen = new Uint8Array(COLS * ROWS);
+    const stack = [start], group: number[] = [];
+    seen[start] = 1;
+    while (stack.length) {
+      const i = stack.pop()!;
+      group.push(i);
+      const r = Math.floor(i / COLS), c = i % COLS;
+      const next = [c > 0 ? i - 1 : -1, c < COLS - 1 ? i + 1 : -1, r > 0 ? i - COLS : -1, r < ROWS - 1 ? i + COLS : -1];
+      for (const j of next) if (j >= 0 && !seen[j] && this.grid[j] === color && this.ice[j] === 0) { seen[j] = 1; stack.push(j); }
+    }
+    if (group.length < 2) {
+      const t = this.tileAt[start];
+      if (t) { t.node.setScale(1.08, 1.08, 1); this._addRing(t.x, t.y, this.geo.board.cell * 0.48, '#fff2a8', 0.18); }
+      return;
+    }
+    this.boardBusy = true;
+    this.chain = 0;
+    this._soundUnlock();
+    const count = this._clearCells(group);
+    if (!count) { this.boardBusy = false; return; }
+    this.clearedTiles += count;
+    this._onMatchCleared(count);
+    this._sfx(420 + Math.min(8, count) * 48, 0.1, 'triangle', 0.05);
+    if (count >= 5) this._sfx(880, 0.14, 'sine', 0.045, 0.06);
+    this._startAnim('tap-clear', 0.16, [], () => {
+      this.boardBusy = false;
+      if (this.state === 'playing') this._refreshHud();
+    }, 'outCubic');
   }
 
   /* ============================================================

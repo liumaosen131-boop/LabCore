@@ -1,4 +1,7 @@
 {
   "name": "sen-games",
-  "uuid": "6f1c2a3b-7d4e-4f5a-9b6c-8d7e5f4a3b21"
+  "uuid": "6f1c2a3b-7d4e-4f5a-9b6c-8d7e5f4a3b21",
+  "creator": {
+    "version": "3.8.6"
+  }
 }
