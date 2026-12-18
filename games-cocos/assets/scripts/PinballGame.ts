@@ -524,7 +524,8 @@ export class PinballGame {
     this._polyline(g, pts, 2, '#b8d4ff', 0.95);
   }
   private _buildTable(): void {
-    const tn = this._newNode('pbTable', this.root.node, this.tx, -(this.ty + TH * this.ts));
+    // 台面节点原点 = 台面左下角（屏幕坐标 y 向下，ty + TH*ts 为台面底边）；本地坐标 y 向上
+    const tn = this._newNode('pbTable', this.root.node, this.tx, this.ty + TH * this.ts);
     tn.setScale(this.ts, this.ts, 1);
     this.tableNode = tn;
     const bg = this._newGfx(tn, 'pbBg');
