@@ -344,7 +344,8 @@ export class PinballGame {
     /* 顶部斜挡：发球打上来后把球导向左侧主台面 */
     this._addWall(WALL_R, 5.80, 1.30, TOP_Y, 0.06, 0.46, this._mat('#7a8cf0', false, 0.35, 0.5), 0.82, 'wallTopSlant');
     this._addWall(LANE_X, LANE_FLOOR, LANE_X, 5.25, 0.05, 0.44, dark, 0.72, 'laneSep');
-    this._addWall(LANE_X, LANE_FLOOR, WALL_R, LANE_FLOOR, 0.05, 0.4, dark, 0.55, 'laneFloor');
+    /* 发球道底挡做成低矮门槛，避免从俯视相机角度挡住停在发球位上的白色弹珠 */
+    this._addWall(LANE_X, LANE_FLOOR, WALL_R, LANE_FLOOR, 0.05, 0.08, dark, 0.55, 'laneFloor');
 
     /* 左右底部导流墙：把球收拢到挡板 */
     this._addWall(WALL_L, 1.32, -1.225, 0.90, 0.055, 0.40, steel, 0.70, 'guideLeft');
