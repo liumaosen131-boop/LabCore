@@ -20,7 +20,7 @@ const LAYER3D = 1 << 21;
 /* 台面物理坐标：x 向右、y 向上，单位与世界坐标 1:1；台面中心 x = CX */
 const CX = -0.225;
 const BALL_R = 0.145;
-const PHYS_G = 3.45;
+const PHYS_G = 3.80;
 const MAX_SPEED = 13.2;
 
 const WALL_L = -2.10;      // 外墙中心线
@@ -929,8 +929,12 @@ export class PinballGame {
     }
     const out = b.vx * nx + b.vy * ny;
     if (kick > out) {
-      b.vx += nx * (kick - out);
-      b.vy += ny * (kick - out);
+      /* 加一点随机切向偏转，避免球在保险杠与边墙之间陷入固定周期循环 */
+      const jit = (Math.random() * 2 - 1) * 0.16;
+      const cj = Math.cos(jit), sj = Math.sin(jit);
+      const kx = nx * cj - ny * sj, ky = nx * sj + ny * cj;
+      b.vx += kx * (kick - out);
+      b.vy += ky * (kick - out);
     }
     return { nx: nx, ny: ny, cx: cx, cy: cy, vn: vn };
   }
