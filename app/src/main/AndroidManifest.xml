@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- App 内更新要装新包 -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 三维弹珠（原版移植）：挡板/缓冲器震动反馈 -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="false"
@@ -30,6 +32,24 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- 三维弹珠·太空军校生：Space Cadet Pinball 原版安卓移植（SDL 原生 + 汉化），由小游戏大厅的弹珠卡片进入 -->
+        <activity
+            android:name="com.fexed.spacecadetpinball.MainActivity"
+            android:configChanges="keyboard|keyboardHidden|orientation|screenSize"
+            android:exported="false"
+            android:label="@string/pinball_label"
+            android:theme="@style/Theme.SpaceCadetPinball" />
+        <activity
+            android:name="com.fexed.spacecadetpinball.Settings"
+            android:exported="false"
+            android:label="@string/pinball_label"
+            android:theme="@style/Theme.SpaceCadetPinball" />
+        <activity
+            android:name="com.fexed.spacecadetpinball.LeaderboardActivity"
+            android:exported="false"
+            android:label="@string/pinball_label"
+            android:theme="@style/Theme.SpaceCadetPinball" />
     </application>
 
 </manifest>

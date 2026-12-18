@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pinball_label">三维弹珠·太空军校生</string>
+    <string name="left">左侧</string>
+    <string name="right">右侧</string>
+    <string name="plunger">发射</string>
+    <string name="tilt">摇台</string>
+    <string name="reset">新游戏</string>
+    <string name="highscore">最高分</string>
+    <string name="newhighscore">新纪录：%d！恭喜！</string>
+    <string name="balls">第 %d 球</string>
+    <string name="remainingballs">剩余 %d 球</string>
+    <string name="remainingballssettings">显示剩余球数</string>
+    <string name="tiltbuttons">显示摇台按钮</string>
+    <string name="username">玩家名称</string>
+    <string name="credits">3D 弹珠台由 Maxis 为 Microsoft 制作。\n版权所有 © 1995 Maxis。\n\n逆向工程：k4zmu2a\n初代 Android 移植：Iscle\n当前 Android 移植：fexed, th3vanger</string>
+    <string name="restartprompt">长按重新开始游戏</string>
+    <string name="volume">音量</string>
+    <string name="customfonts">使用经典字体</string>
+    <string name="plungerpopup">发射提示</string>
+    <string name="plungerhint">按住屏幕蓄力，松开发射弹珠</string>
+    <string name="goto_googleplay"><u><a hred="https://play.google.com/store/apps/dev?id=6687966458279653723">看看开发者的其他应用！</a></u></string>
+    <string name="goto_github"><u><a hred="https://github.com/fexed/Pinball-on-Android/releases">检查有没有最新版本</a></u></string>
+    <string name="cheat_title">秘籍</string>
+    <string name="cheat_disclaimer">在发射第一颗球之前输入才有效（注意：部分秘籍尚未生效）</string>
+    <string name="cheat_gmax">gmax - 开启重力井</string>
+    <string name="cheat_1max">1max - 奖励一颗额外球</string>
+    <string name="cheat_bmax">bmax - 无限球</string>
+    <string name="cheat_rmax">rmax - 晋升一级</string>
+    <string name="cheat_omax">omax - 红色模式</string>
+    <string name="cheat_lmax">lmax - 提高场地倍率</string>
+    <string name="cheat_notused">未使用秘籍</string>
+    <string name="cheat_used">已使用秘籍！</string>
+    <string name="cheat_hiddentest">hidden test - 调试模式</string>
+    <string name="loading">加载中…</string>
+    <string name="leaderboard">在线排行榜</string>
+    <string name="cheatleaderboard">作弊排行榜</string>
+    <string name="leaderboard_current">排行榜（当前：%s）</string>
+    <string name="cheatleaderboard_current">作弊排行榜（当前：%s）</string>
+    <string name="current_position">当前位置：%s</string>
+    <string name="gotopage">跳转到页</string>
+    <string name="Settings">设置</string>
+    <string name="infos">关于</string>
+    <string name="howtoplay">点屏幕任意位置发射弹珠或控制左右挡板，向最高分发起冲击！</string>
+    <string name="scoreupload_ok">已上传 %s 的分数</string>
+    <string name="scoreupload_err">上传分数出错：%s</string>
+    <string name="current_ver">当前版本</string>
+    <string name="nextpage">下一页</string>
+    <string name="prevpage">上一页</string>
+    <string name="rankerrortitle">出错了</string>
+    <string name="rankerrormsg">下载排行榜时出错。\n\n%s</string>
+    <string name="rankerrorretry">服务器超时，请重试。</string>
+    <string name="newvers">GitHub 上有新版本 %s！</string>
+    <string name="newversdl">新版本 %s 已发布：点这里下载</string>
+    <string name="nonewvers">已是最新版本</string>
+    <string name="fullscreenplunger">全屏发射按钮</string>
+    <string name="onlyhigherthan">仅显示分数大于 0 的玩家，共 %d / %d 人</string>
+    <string name="music">背景音乐</string>
+</resources>

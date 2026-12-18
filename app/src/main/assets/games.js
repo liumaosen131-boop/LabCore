@@ -244,14 +244,14 @@
   }
 
   function hubHtml() {
-    var h = head('小游戏', '化验室工作台里的小放松：Cocos Creator 引擎重制的密室出逃拯救国王、熊猫爬竹子、消灭星星、三维弹珠·太空军校生，还有俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
+    var h = head('小游戏', '化验室工作台里的小放松：Cocos Creator 引擎重制的密室出逃拯救国王、熊猫爬竹子、消灭星星，原版移植汉化的 3D 弹珠·太空军校生，还有俄罗斯方块、2048、贪吃蛇；每日签到领竹币和道具。', '');
     h += '<div class="g-hub">' + checkinCardHtml();
     h += '<div class="g-section-head"><h3>选一个开玩</h3><span class="muted">全部离线可玩 · 不耗流量</span></div>';
     h += '<div class="g-cards">' +
       gameCardHtml('escape', '消除同色方块放石头滚落，砸盾牌/尖刺或掉出棋盘即可通关，4 关 60/90/120/150 块石头。', '引擎精制', '#c58a4a') +
       gameCardHtml('panda', '关卡无限！每关 60 秒撞飞目标数量的虫子过关，左右跳竹竿换边，按住下滑只撞自己这侧的虫，金太阳 +25 秒。', '引擎精制', '#4caf6d') +
       gameCardHtml('popstar', '经典消灭星星，攒大组冲高分，无限关卡一关比一关难。', '引擎精制', '#f0a63a') +
-      gameCardHtml('pinball', '电脑经典“三维弹珠·太空军校生”：按住蓄力发射，左右挡板拍球，缓冲器/活动靶/航道灯/发射坡道，完成军衔任务晋升上将。', '引擎精制', '#3b6ee0') +
+      gameCardHtml('pinball', 'Windows XP 经典“三维弹珠·太空军校生”原版移植（完整汉化）：点屏幕左右两侧控挡板，按住蓄力发射弹珠，完成全部任务链、军衔晋升到上将，还能进设置开秘籍。', '原版移植', '#3b6ee0') +
       gameCardHtml('tetris', '经典俄罗斯方块，消行升级，还有炸弹道具。', '经典耐玩', '#6f7df0') +
       gameCardHtml('game2048', '滑动合并相同数字，冲向 2048 和更高分。', '热门益智', '#e07a56') +
       gameCardHtml('snake', '吃果子变长，越吃越快，别撞墙也别咬到自己。', '经典街机', '#2fa9a0') +
@@ -1790,6 +1790,10 @@
   function enterHub() { view = 'hub'; activeKey = ''; setPlayingClass(false); }
   function start(key) {
     if (!GAMES[key]) return;
+    // 三维弹珠：原版 3D Pinball（Space Cadet Pinball 官方安卓移植·汉化）是原生 SDL 界面，不在网页里跑，交给安卓端打开
+    if (key === 'pinball' && window.LabCoreBridge && window.LabCoreBridge.openPinball) {
+      try { window.LabCoreBridge.openPinball(); return; } catch (e) {}
+    }
     destroyEngine();
     view = key; activeKey = key;
     try { render(); window.scrollTo(0, 0); } catch (e) {}

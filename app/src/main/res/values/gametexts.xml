@@ -1,0 +1,391 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+	<integer-array name="gametexts_idxs">
+		<item>0</item>
+		<item>1</item>
+		<item>2</item>
+		<item>3</item>
+		<item>4</item>
+		<item>5</item>
+		<item>6</item>
+		<item>7</item>
+		<item>8</item>
+		<item>9</item>
+		<item>10</item>
+		<item>11</item>
+		<item>12</item>
+		<item>13</item>
+		<item>14</item>
+		<item>15</item>
+		<item>16</item>
+		<item>17</item>
+		<item>18</item>
+		<item>19</item>
+		<item>20</item>
+		<item>21</item>
+		<item>22</item>
+		<item>23</item>
+		<item>24</item>
+		<item>25</item>
+		<item>26</item>
+		<item>27</item>
+		<item>28</item>
+		<item>29</item>
+		<item>30</item>
+		<item>31</item>
+		<item>32</item>
+		<item>33</item>
+		<item>34</item>
+		<item>35</item>
+		<item>36</item>
+		<item>37</item>
+		<item>38</item>
+		<item>39</item>
+		<item>40</item>
+		<item>41</item>
+		<item>42</item>
+		<item>43</item>
+		<item>44</item>
+		<item>45</item>
+		<item>46</item>
+		<item>47</item>
+		<item>48</item>
+		<item>49</item>
+		<item>50</item>
+		<item>51</item>
+		<item>52</item>
+		<item>53</item>
+		<item>54</item>
+		<item>55</item>
+		<item>56</item>
+		<item>57</item>
+		<item>58</item>
+		<item>59</item>
+		<item>60</item>
+		<item>61</item>
+		<item>62</item>
+		<item>63</item>
+		<item>64</item>
+		<item>65</item>
+		<item>66</item>
+		<item>67</item>
+		<item>68</item>
+		<item>69</item>
+		<item>70</item>
+		<item>71</item>
+		<item>72</item>
+		<item>73</item>
+		<item>74</item>
+		<item>75</item>
+		<item>76</item>
+		<item>77</item>
+		<item>78</item>
+		<item>79</item>
+		<item>80</item>
+		<item>81</item>
+		<item>82</item>
+		<item>83</item>
+		<item>84</item>
+		<item>85</item>
+		<item>86</item>
+		<item>87</item>
+		<item>88</item>
+		<item>89</item>
+		<item>90</item>
+		<item>91</item>
+		<item>92</item>
+		<item>93</item>
+		<item>94</item>
+		<item>95</item>
+		<item>96</item>
+		<item>97</item>
+		<item>98</item>
+		<item>99</item>
+		<item>100</item>
+		<item>101</item>
+		<item>102</item>
+		<item>103</item>
+		<item>104</item>
+		<item>105</item>
+		<item>106</item>
+		<item>107</item>
+		<item>108</item>
+		<item>109</item>
+		<item>110</item>
+		<item>111</item>
+		<item>112</item>
+		<item>113</item>
+		<item>114</item>
+		<item>115</item>
+		<item>116</item>
+		<item>117</item>
+		<item>118</item>
+		<item>119</item>
+		<item>120</item>
+		<item>121</item>
+		<item>122</item>
+		<item>123</item>
+		<item>124</item>
+		<item>125</item>
+		<item>126</item>
+		<item>127</item>
+		<item>128</item>
+		<item>129</item>
+		<item>130</item>
+		<item>131</item>
+		<item>132</item>
+		<item>133</item>
+		<item>134</item>
+		<item>135</item>
+		<item>136</item>
+		<item>137</item>
+		<item>138</item>
+		<item>139</item>
+		<item>140</item>
+		<item>141</item>
+		<item>142</item>
+		<item>143</item>
+		<item>144</item>
+		<item>145</item>
+		<item>146</item>
+		<item>147</item>
+		<item>148</item>
+		<item>149</item>
+		<item>150</item>
+		<item>151</item>
+		<item>152</item>
+		<item>153</item>
+		<item>154</item>
+		<item>155</item>
+		<item>156</item>
+		<item>158</item>
+		<item>159</item>
+		<item>160</item>
+		<item>161</item>
+		<item>162</item>
+		<item>163</item>
+		<item>164</item>
+		<item>165</item>
+		<item>166</item>
+		<item>167</item>
+		<item>168</item>
+		<item>169</item>
+		<item>170</item>
+		<item>171</item>
+		<item>172</item>
+		<item>173</item>
+		<item>174</item>
+		<item>175</item>
+		<item>176</item>
+		<item>177</item>
+		<item>178</item>
+		<item>179</item>
+		<item>180</item>
+		<item>181</item>
+		<item>182</item>
+		<item>183</item>
+		<item>184</item>
+		<item>185</item>
+		<item>186</item>
+		<item>187</item>
+		<item>188</item>
+		<item>189</item>
+		<item>2030</item>
+		<item>2031</item>
+		<item>2032</item>
+	</integer-array>
+	<string-array name="gametexts_strings">
+		<item>获得再玩一球</item>
+		<item>已锁球</item>
+		<item>中央柱\n%ld</item>
+		<item>奖励得分\n%ld</item>
+		<item>奖励已激活</item>
+		<item>武器已升级</item>
+		<item>引擎已升级</item>
+		<item>奖励提高 100 万</item>
+		<item>额外球可用\n%ld</item>
+		<item>额外球</item>
+		<item>反应射击奖励\n%ld</item>
+		<item>最终决战胜出</item>
+		<item>超空间奖励\n%ld</item>
+		<item>超空间奖励已开启</item>
+		<item>头奖奖励\n%ld</item>
+		<item>头奖已激活</item>
+		<item>多球模式</item>
+		<item>坡道奖励</item>
+		<item>已增加亮灯</item>
+		<item>坡道奖励开启</item>
+		<item>灯光重置关闭</item>
+		<item>技巧射击\n%ld</item>
+		<item>游戏暂停\n按 F3 继续</item>
+		<item>继续游戏</item>
+		<item>F2 开始新游戏</item>
+		<item>小心……</item>
+		<item>玩家 1</item>
+		<item>玩家 2</item>
+		<item>玩家 3</item>
+		<item>玩家 4</item>
+		<item>演示\n玩家 1</item>
+		<item>演示\n玩家 2</item>
+		<item>演示\n玩家 3</item>
+		<item>演示\n玩家 4</item>
+		<item>游戏结束</item>
+		<item>摇晃！</item>
+		<item>本程序需要 80386 或更高型号的 CPU。</item>
+		<item>需要 80386</item>
+		<item>3D Pinball for Windows - 太空军校生</item>
+		<item>有一个或多个玩家控制键设置成了相同的按键，\n为了获得最佳操作体验，请为每个控制项使用不同的按键。</item>
+		<item>清除最高分记录？</item>
+		<item>确认</item>
+		<item>缺少 WAVEMIX.INF —— 它必须位于弹珠游戏目录中！</item>
+		<item>警告：</item>
+		<item>飞船已补充燃料</item>
+		<item>重力井</item>
+		<item>时间扭曲·前进</item>
+		<item>时间扭曲·后退</item>
+		<item>大漩涡！</item>
+		<item>虫洞</item>
+		<item>等待发射</item>
+		<item>旗帜已升级</item>
+		<item>奖励保留</item>
+		<item>一级嘉奖</item>
+		<item>二级嘉奖</item>
+		<item>三级嘉奖</item>
+		<item>场地倍率 2x</item>
+		<item>场地倍率 3x</item>
+		<item>场地倍率 5x</item>
+		<item>场地倍率 10x</item>
+		<item>打靶训练</item>
+		<item>发射训练</item>
+		<item>重返训练</item>
+		<item>科学任务</item>
+		<item>迷途彗星</item>
+		<item>黑洞</item>
+		<item>太空辐射</item>
+		<item>猎杀虫族</item>
+		<item>异星威胁</item>
+		<item>救援行动</item>
+		<item>回收卫星</item>
+		<item>侦察任务</item>
+		<item>末日机器</item>
+		<item>宇宙瘟疫</item>
+		<item>秘密任务</item>
+		<item>时间扭曲</item>
+		<item>大漩涡</item>
+		<item>任务已接受\n%ld</item>
+		<item>任务完成\n%ld</item>
+		<item>已选择 %s 任务</item>
+		<item>黑洞\n%ld</item>
+		<item>重力已恢复\n%ld</item>
+		<item>重力井\n%ld</item>
+		<item>晋升为 %s</item>
+		<item>学员</item>
+		<item>少尉</item>
+		<item>中尉</item>
+		<item>上尉</item>
+		<item>少校</item>
+		<item>中校</item>
+		<item>上校</item>
+		<item>少将</item>
+		<item>上将</item>
+		<item>虫洞已开启</item>
+		<item>撞击奖励\n%ld</item>
+		<item>再玩一球</item>
+		<item>重新部署</item>
+		<item>玩家 1 再次击球</item>
+		<item>玩家 2 再次击球</item>
+		<item>玩家 3 再次击球</item>
+		<item>玩家 4 再次击球</item>
+		<item>本 3D 弹珠台由 Maxis 为 Microsoft 制作。\n如需了解更多信息，请致电 (800)-336-2947\n（仅限美国和加拿大用户）。\n版权所有 (c) 1995 Maxis。</item>
+		<item>3D 弹珠台由 Maxis 为 Microsoft 制作。版权所有 (c) 1995 Maxis。</item>
+		<item>关于 3D 弹珠</item>
+		<item>击中任务靶以选择任务</item>
+		<item>为飞船补充燃料</item>
+		<item>走发射坡道以接受 %s 任务</item>
+		<item>攻击缓冲器命中\n剩余：%d</item>
+		<item>靶标训练通过</item>
+		<item>任务中止</item>
+		<item>剩余发射次数：%d</item>
+		<item>发射训练通过</item>
+		<item>剩余重返次数：%d</item>
+		<item>重返训练通过</item>
+		<item>落靶\n剩余：%d</item>
+		<item>科学任务完成</item>
+		<item>警告 —— 燃料不足</item>
+		<item>填满右侧危险靶组</item>
+		<item>超空间发射</item>
+		<item>彗星已摧毁</item>
+		<item>进入虫洞</item>
+		<item>辐射已消除</item>
+		<item>升级发射缓冲器</item>
+		<item>进入黑洞</item>
+		<item>黑洞已消除</item>
+		<item>靶标\n剩余：%d</item>
+		<item>异形已消灭</item>
+		<item>升级旗帜</item>
+		<item>超空间发射</item>
+		<item>幸存者已获救</item>
+		<item>异星人已击退</item>
+		<item>击中燃料靶</item>
+		<item>远程攻击缓冲器命中\n剩余：%d</item>
+		<item>卫星已修复</item>
+		<item>通道通过\n剩余：%d</item>
+		<item>把球射上燃料滑道</item>
+		<item>勘测完成</item>
+		<item>外侧通道通过\n剩余：%d</item>
+		<item>末日机器已摧毁</item>
+		<item>翻旗：%d</item>
+		<item>击中空间扭曲滚转靶</item>
+		<item>瘟疫已消除</item>
+		<item>击中黄色虫洞</item>
+		<item>击中红色虫洞</item>
+		<item>击中绿色虫洞</item>
+		<item>计划已夺回</item>
+		<item>弹回命中\n剩余：%d</item>
+		<item>击中超空间滑道或发射坡道</item>
+		<item>落靶命中\n剩余：%d</item>
+		<item>定位靶命中\n剩余：%d</item>
+		<item>通道通过\n剩余：%d</item>
+		<item>把球射上燃料滑道</item>
+		<item>走发射坡道</item>
+		<item>击中旗帜</item>
+		<item>击中虫洞</item>
+		<item>超空间滑道进入大漩涡</item>
+		<item>pinball.mid</item>
+		<item>1 UseBitmapFont</item>
+		<item>90 Left Flipper Key</item>
+		<item>191 Right Flipper Key</item>
+		<item>32 Plunger Key</item>
+		<item>88 Bump Left Key</item>
+		<item>190 Bump Right Key</item>
+		<item>38 Bump Bottom Key</item>
+		<item>Software\\Microsoft\\Plus!\\Pinball</item>
+		<item>SpaceCadet</item>
+		<item>1c7c22a0-9576-11ce-bf80-444553540000</item>
+		<item>PINBALL.DAT</item>
+		<item>太空军校生</item>
+		<item>错误：</item>
+		<item>找不到其他弹珠台。</item>
+		<item>3D 弹珠\n太空军校生</item>
+		<item>晋升为 %s</item>
+		<item>降级为 %s</item>
+		<item>升级攻击缓冲器</item>
+		<item>填满左侧危险靶组</item>
+		<item>最高分</item>
+		<item>pinball.chm</item>
+		<item>内存不足，无法运行 3D 弹珠。</item>
+		<item>玩家 1 得分\n%ld</item>
+		<item>玩家 2 得分\n%ld</item>
+		<item>玩家 3 得分\n%ld</item>
+		<item>玩家 4 得分\n%ld</item>
+		<item>最高分 1\n%ld</item>
+		<item>最高分 2\n%ld</item>
+		<item>最高分 3\n%ld</item>
+		<item>最高分 4\n%ld</item>
+		<item>最高分 5\n%ld</item>
+		<item>255 255 255   (R G B default font color)</item>
+		<item>Use Maximum Resolution (640 x 480)</item>
+		<item>Use Maximum Resolution (800 x 600)</item>
+		<item>Use Maximum Resolution (1024 x 768)</item>
+	</string-array>
+</resources>

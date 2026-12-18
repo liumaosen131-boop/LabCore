@@ -1,5 +1,5 @@
 /* LabCore 离线缓存：让网页版在断网时也能打开，联网时优先拿最新页面 */
-const CACHE = 'labcore-v8';
+const CACHE = 'labcore-v9';
 const ASSETS = ['./', './index.html', './reagents.js', './games.js', './game-kit.js', './cocos-games.js', './manifest.webmanifest', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {

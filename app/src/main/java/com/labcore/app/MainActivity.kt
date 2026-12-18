@@ -590,6 +590,20 @@ class MainActivity : Activity() {
             runOnUiThread { Toast.makeText(this@MainActivity, message ?: "", Toast.LENGTH_SHORT).show() }
         }
 
+        /** 打开原版「三维弹珠·太空军校生」（Space Cadet Pinball 原版移植，SDK 原生 SDL 界面） */
+        @JavascriptInterface
+        fun openPinball() {
+            runOnUiThread {
+                try {
+                    // 用显式类名构造 Intent：原版弹珠类是 Java 源码，这里不依赖编译期可见性（R8 已 keep 该类）
+                    val it = Intent().setClassName(this@MainActivity, "com.fexed.spacecadetpinball.MainActivity")
+                    startActivity(it)
+                } catch (e: Exception) {
+                    Toast.makeText(this@MainActivity, "弹珠启动失败：${e.message}", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+
         @JavascriptInterface
         fun versionCode(): Int = BuildConfig.VERSION_CODE
 
