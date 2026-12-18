@@ -8,7 +8,7 @@
  *    2 个弹弓 / 顶部金星，左右挡板 + 发射按钮，3 颗球，全部掉出结算最高分。
  */
 import {
-  Camera, Color, DirectionalLight, Material, MeshRenderer, Node,
+  Camera, Color, Material, MeshRenderer, Node,
   director, primitives, utils
 } from 'cc';
 import { LCK as K } from './ArtKit';
@@ -62,8 +62,8 @@ export class PinballGame {
   world: any = null;
   camNode: any = null;
   camera: any = null;
-  lightNode: any = null;
   mats: any = {};
+  matMeta: any = new Map();
   walls: any[] = [];
   slings: any[] = [];
   bumpers: any[] = [];
@@ -123,29 +123,60 @@ export class PinballGame {
   /* ============================================================
      3D 场景搭建
      ============================================================ */
-  _mat(hex: string, unlit = false, rough = 0.55, metal = 0.1): Material {
-    const key = hex + '|' + (unlit ? 'u' : 's') + '|' + rough + '|' + metal;
+  /**
+   * 只用构建产物里一定存在的 builtin-unlit 着色器（内置 builtin-standard 只有在
+   * 编辑器场景引用过才会打进 web-mobile 包，运行时新建会缺 pass）。
+   * 立体感通过给每个顶点烘焙「法线方向光照」写入顶点色实现：
+   *   flat=true  → 霓虹灯/高光条，不受光照影响；
+   *   flat=false → 普通实体，按法线与主光方向做明暗过渡。
+   */
+  _mat(hex: string, flat = false, _rough?: number, _metal?: number): Material {
+    const key = hex + '|' + (flat ? 'f' : 's');
     if (this.mats[key]) return this.mats[key];
     const m = new Material();
-    const c = hexColor(hex);
-    if (unlit) {
-      m.initialize({ effectName: 'builtin-unlit' });
-      m.setProperty('mainColor', c);
-    } else {
-      m.initialize({ effectName: 'builtin-standard' });
-      m.setProperty('albedo', c);
-      m.setProperty('roughness', rough);
-      m.setProperty('metallic', metal);
-    }
+    m.initialize({ effectName: 'builtin-unlit', defines: { USE_VERTEX_COLOR: true } });
+    m.setProperty('mainColor', new Color(255, 255, 255, 255));
     this.mats[key] = m;
+    this.matMeta.set(m, { hex: hex, flat: !!flat });
     return m;
+  }
+
+  _paintGeometry(geometry: any, mat: Material): any {
+    const meta: any = this.matMeta.get(mat) || { hex: '#ffffff', flat: true };
+    const base = hexColor(meta.hex);
+    const pos = geometry.positions || [];
+    const nor = geometry.normals || [];
+    const n = Math.floor(pos.length / 3);
+    const colors: number[] = new Array(n * 4);
+    /* 主光从左上前方打下来（世界坐标 y 向上、z 朝向镜头） */
+    const lx = -0.36, ly = 0.80, lz = 0.48;
+    const ll = Math.sqrt(lx * lx + ly * ly + lz * lz);
+    const Lx = lx / ll, Ly = ly / ll, Lz = lz / ll;
+    for (let i = 0; i < n; i++) {
+      let k = 1;
+      if (!meta.flat && nor.length >= n * 3) {
+        const nx = nor[i * 3], ny = nor[i * 3 + 1], nz = nor[i * 3 + 2];
+        const d = nx * Lx + ny * Ly + nz * Lz;
+        /* 环境光 + 平行光，底面再压暗一点 */
+        k = 0.50 + 0.56 * Math.max(0, d);
+        if (ny < -0.15) k = Math.min(k, 0.43);
+        if (k > 1) k = 1;
+        if (k < 0.4) k = 0.4;
+      }
+      colors[i * 4] = (base.r / 255) * k;
+      colors[i * 4 + 1] = (base.g / 255) * k;
+      colors[i * 4 + 2] = (base.b / 255) * k;
+      colors[i * 4 + 3] = 1;
+    }
+    geometry.colors = colors;
+    return geometry;
   }
 
   _meshNode(name: string, geometry: any, mat: Material, parent?: any): any {
     const n = new Node(name);
     n.layer = LAYER3D;
     const mr = n.addComponent(MeshRenderer);
-    mr.mesh = utils.MeshUtils.createMesh(geometry);
+    mr.mesh = utils.MeshUtils.createMesh(this._paintGeometry(geometry, mat));
     mr.setSharedMaterial(mat, 0);
     (parent || this.world).addChild(n);
     return n;
@@ -198,15 +229,6 @@ export class PinballGame {
     cam.priority = 5;
     this.camera = cam;
     this._layoutCamera();
-
-    /* 主方向光（场景环境光提供蓝紫色补光） */
-    this.lightNode = new Node('pinballLight');
-    this.lightNode.layer = LAYER3D;
-    scene.addChild(this.lightNode);
-    const dl = this.lightNode.addComponent(DirectionalLight);
-    dl.color = hexColor('#fff2dc');
-    dl.illuminance = 62000;
-    this.lightNode.setRotationFromEuler(-52, -30, 0);
 
     this._buildTable();
     this._buildWalls();
@@ -1130,7 +1152,6 @@ export class PinballGame {
       if (this.world && this.world.isValid) this.world.destroy();
     } catch (e3) {}
     try { if (this.camNode && this.camNode.isValid) this.camNode.destroy(); } catch (e4) {}
-    try { if (this.lightNode && this.lightNode.isValid) this.lightNode.destroy(); } catch (e5) {}
     try { this.root.removeSelf(); } catch (e6) {}
   }
 }
