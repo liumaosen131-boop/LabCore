@@ -11,8 +11,8 @@ android {
     applicationId 'com.labcore.app.gamebeta'
     minSdk 23
     targetSdk 35
-    versionCode 44
-    versionName '2.9.4-gamebeta4'
+    versionCode 45
+    versionName '2.9.4-gamebeta5'
   }
 
   signingConfigs {
