@@ -310,7 +310,7 @@ export class PinballGame {
 
     /* 四角银色装饰柱 */
     const steel = this._mat('#9fb2e6', false, 0.35, 0.55);
-    const corners = [[-2.0, 0.55], [1.52, 0.55], [-2.0, 5.95], [1.52, 5.95]];
+    const corners = [[-2.0, 0.55], [-2.0, 5.95]];
     for (let i = 0; i < corners.length; i++) {
       const p = corners[i];
       const post = this._cyl('cornerPost' + i, 0.11, 0.13, 0.42, steel, this.world, 16);
@@ -478,10 +478,12 @@ export class PinballGame {
       g.layer = LAYER3D;
       this.world.addChild(g);
       const bodyMat = this._mat(d.hex, false, 0.32, 0.25);
-      const body = this._box(d.name + 'Body', d.len, 0.16, 0.16, bodyMat, g);
+      const body = this._box(d.name + 'Body', d.len, 0.16, 0.15, bodyMat, g);
       body.setPosition(d.len / 2, 0, 0);
-      const tip = this._sphere(d.name + 'Tip', 0.10, bodyMat, g, 16);
-      tip.setPosition(d.len, 0, 0);
+      /* 下端小圆头，让挡板轮廓更圆润（不再在挡板尖端放球状装饰，避免误看成弹珠） */
+      const tail = this._cyl(d.name + 'Tail', 0.085, 0.085, 0.16, bodyMat, g, 16);
+      tail.setPosition(0.02, 0, 0);
+      tail.setRotationFromEuler(0, 0, 90);
       const strip = this._box(d.name + 'Strip', d.len * 0.78, 0.03, 0.055, this._mat('#fff1f7', true), g);
       strip.setPosition(d.len * 0.48, 0.095, 0);
       this.flipperNodes.push(g);
@@ -501,6 +503,9 @@ export class PinballGame {
     /* 小球顶上的小高光点（让球在不同角度都能看见） */
     this.ballLight = this._sphere('ballGlint', 0.055, this._mat('#ffffff', true), this.world, 12);
     this.ballLight.setPosition(LANE_CX, BALL_R + 0.11, wz(LANE_FLOOR + BALL_R + 0.11));
+    /* 发球位的蓝绿色光圈，提醒玩家球停在这里等待发射 */
+    const pad = this._cyl('launchPad', 0.25, 0.25, 0.012, this._mat('#35e6ff', true), this.world, 24);
+    pad.setPosition(LANE_CX, 0.016, wz(LANE_FLOOR + 0.05 + BALL_R));
     this.ballNode.active = false;
     this.ballShadow.active = false;
     this.ballLight.active = false;
@@ -618,16 +623,20 @@ export class PinballGame {
     this.state = 'over';
     this.paused = false;
     this.btnL = this.btnR = this.keyL = this.keyR = this.touchL = this.touchR = false;
+    const newBest = this.score > this.best && this.score > 0;
+    const hadScore = this.score > 0;
     if (this.score > this.best) this.best = this.score;
     try { api.addScore('pinball', this.score); } catch (e) {}
     try { this.sound.stopMusic(); this.sound.fail(); } catch (e1) {}
     bridge.post({ t: 'meta', canPause: false });
     this._postHud(true);
+    const leadText = !hadScore ? '这局还没开张！先点「发射」把球打上桌，球落向挡板时按住左右挡板把它打回去。'
+      : (newBest ? '刷新最高分！新纪录就是这一局。' : '本局得分已经记入排行榜，再来一局冲更高分。');
     this._overlay(
       '<div class="g-ovcard g-ovpremium">' +
       '<div class="g-ovemoji">🏁</div>' +
       '<h3>弹珠游戏结束</h3>' +
-      '<p class="g-ovlead">' + (this.score >= this.best && this.score > 0 ? '刷新最高分！' : '本局得分已经记入排行榜，再来一局冲更高分。') + '</p>' +
+      '<p class="g-ovlead">' + leadText + '</p>' +
       '<div class="g-ovstat">' +
       '<div><b>' + this.score + '</b><small>本局得分</small></div>' +
       '<div><b>' + this.best + '</b><small>历史最高</small></div>' +
@@ -727,12 +736,10 @@ export class PinballGame {
       else if (delta < -maxD) delta = -maxD;
       f.angle += delta;
       f.omega = dt > 0 ? delta / dt : 0;
-      /* 更新 3D 挡板位置与朝向 */
+      /* 更新 3D 挡板位置与朝向：节点固定在枢轴处，绕枢轴旋转（子网格从 0 延伸到 +X 长度） */
       const node = this.flipperNodes[i];
       const cos = Math.cos(f.angle), sin = Math.sin(f.angle);
-      const wx = f.px + cos * f.len * 0.5;
-      const wy = f.py + sin * f.len * 0.5;
-      node.setPosition(wx, 0.26, wz(wy));
+      node.setPosition(f.px, 0.26, wz(f.py));
       const wdx = cos, wdz = -sin;
       node.setRotationFromEuler(0, -Math.atan2(wdz, wdx) * 180 / Math.PI, 0);
     }
