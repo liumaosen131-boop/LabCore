@@ -222,7 +222,9 @@ export class PinballGame {
                  width: number, align?: string, stroke?: number, strokeColor?: string, parentUsesUpCoords?: boolean): any {
     const n = this._newNode('lbl', null);
     const ui = n.getComponent(UITransform)!;
-    ui.setAnchorPoint(0.5, 0.5);
+    if (align === 'left') ui.setAnchorPoint(0, 0.5);
+    else if (align === 'right') ui.setAnchorPoint(1, 0.5);
+    else ui.setAnchorPoint(0.5, 0.5);
     ui.setContentSize(width, Math.ceil(size * 1.5));
     const l: any = n.addComponent(Label);
     l.useSystemFont = true;
@@ -234,7 +236,7 @@ export class PinballGame {
     l.horizontalAlign = align === 'left' ? Label.HorizontalAlign.LEFT : (align === 'right' ? Label.HorizontalAlign.RIGHT : Label.HorizontalAlign.CENTER);
     l.verticalAlign = Label.VerticalAlign.CENTER;
     l.enableWrapText = false;
-    l.overflow = Label.Overflow.CLAMP;
+    l.overflow = Label.Overflow.SHRINK;
     if (stroke && stroke > 0) {
       l.enableOutline = true;
       l.outlineWidth = stroke;
@@ -278,6 +280,34 @@ export class PinballGame {
       g.lineWidth = lw || 1.5;
       g.strokeColor = this._col(stroke, alpha);
       g.rect(x, -(y + h), w, h);
+      g.stroke();
+    }
+  }
+  /** 台面本地坐标（y 向上，y 为底边）专用矩形 */
+  private _rectU(g: Graphics, x: number, y: number, w: number, h: number, fill?: string, stroke?: string, lw?: number, alpha?: number): void {
+    if (fill) {
+      g.fillColor = this._col(fill, alpha);
+      g.rect(x, y, w, h);
+      g.fill();
+    }
+    if (stroke) {
+      g.lineWidth = lw || 1.5;
+      g.strokeColor = this._col(stroke, alpha);
+      g.rect(x, y, w, h);
+      g.stroke();
+    }
+  }
+  /** 台面本地坐标（y 向上）专用圆 */
+  private _circleU(g: Graphics, cx: number, cy: number, r: number, fill?: string, stroke?: string, lw?: number, alpha?: number): void {
+    if (fill) {
+      g.fillColor = this._col(fill, alpha);
+      g.circle(cx, cy, r);
+      g.fill();
+    }
+    if (stroke) {
+      g.lineWidth = lw || 1.5;
+      g.strokeColor = this._col(stroke, alpha);
+      g.circle(cx, cy, r);
       g.stroke();
     }
   }
@@ -528,31 +558,31 @@ export class PinballGame {
     bg.fillColor = this._col('#ffd24a', 0.85);
     bg.moveTo(RAMP_ENTRY.x - 6, RAMP_ENTRY.y - 8); bg.lineTo(RAMP_ENTRY.x + 6, RAMP_ENTRY.y - 8); bg.lineTo(RAMP_ENTRY.x, RAMP_ENTRY.y - 20); bg.close(); bg.fill();
     // 底部出球口装饰
-    this._rect(bg, 150, 20, 60, 12, '#02040e', undefined, 0, 0.9);
+    this._rectU(bg, 150, 20, 60, 12, '#02040e', undefined, 0, 0.9);
   }
   private _drawTableStatic(g: Graphics): void {
-    this._rect(g, 0, 0, TW, TH, '#060a20');
-    this._circle(g, 180, 470, 250, '#0c1a4a', undefined, 0, 0.55);
-    this._circle(g, 90, 585, 170, '#152a78', undefined, 0, 0.45);
-    this._circle(g, 270, 470, 150, '#0a2a52', undefined, 0, 0.55);
-    this._circle(g, 180, 200, 210, '#0a1440', undefined, 0, 0.5);
+    this._rectU(g, 0, 0, TW, TH, '#060a20');
+    this._circleU(g, 180, 470, 250, '#0c1a4a', undefined, 0, 0.55);
+    this._circleU(g, 90, 585, 170, '#152a78', undefined, 0, 0.45);
+    this._circleU(g, 270, 470, 150, '#0a2a52', undefined, 0, 0.55);
+    this._circleU(g, 180, 200, 210, '#0a1440', undefined, 0, 0.5);
     // 星星
     let sd = 12345;
     const rnd = () => { sd = (sd * 1664525 + 1013904223) >>> 0; return sd / 4294967296; };
     for (let i = 0; i < 100; i++) {
       const x = 8 + rnd() * 344, y = 24 + rnd() * 608, r = 0.5 + rnd() * 1.5;
-      this._circle(g, x, y, r, rnd() > 0.72 ? '#ffe9a8' : '#cfe2ff', undefined, 0, 0.3 + rnd() * 0.55);
+      this._circleU(g, x, y, r, rnd() > 0.72 ? '#ffe9a8' : '#cfe2ff', undefined, 0, 0.3 + rnd() * 0.55);
     }
     // 发射道 / 环绕道 / 坡道底纹
-    this._rect(g, LANE_X0, 30, LANE_X1 - LANE_X0, 440, '#0a1230', undefined, 0, 0.6);
-    this._rect(g, 22, 205, 26, 265, '#0d1c4e', undefined, 0, 0.55);
+    this._rectU(g, LANE_X0, 30, LANE_X1 - LANE_X0, 440, '#0a1230', undefined, 0, 0.6);
+    this._rectU(g, 22, 205, 26, 265, '#0d1c4e', undefined, 0, 0.55);
     const rampPts = RAMP_PATH.map((p) => [p[0], p[1]]);
     this._polyline(g, rampPts, 16, '#6a5cff', 0.22);
     this._polyline(g, rampPts, 3, '#a79dff', 0.55);
     // 底部 apron
-    this._rect(g, 0, 0, TW, 62, '#04071a', undefined, 0, 0.55);
+    this._rectU(g, 0, 0, TW, 62, '#04071a', undefined, 0, 0.55);
     // 台面外框
-    this._rect(g, 2, 2, TW - 4, TH - 4, undefined, '#1c3476', 3, 0.9);
+    this._rectU(g, 2, 2, TW - 4, TH - 4, undefined, '#1c3476', 3, 0.9);
     // 墙：先画普通墙，再画弹片（弹片三角已在上层填充）
     for (const s of this.walls) this._drawWallStatic(g, s.ax, s.ay, s.bx, s.by);
     this._drawArcWallStatic(g, ARC_CX, ARC_CY, ARC_RO, 0, Math.PI);
