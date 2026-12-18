@@ -16,6 +16,6 @@
   "packages": {
     "web-mobile": { "orientation": "portrait", "embedWebDebugger": false, "useWebGPU": false }
   },
-  "useBuildAssetCache": false,
-  "useBuildEngineCache": false
+  "useBuildAssetCache": true,
+  "useBuildEngineCache": true
 }

@@ -1,0 +1,2 @@
+# Cocos 构建产物：不要做换行符转换（构建直接写 LF，转换后会产生无意义的 modified）
+app/src/main/assets/cocos/** -text
