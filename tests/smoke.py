@@ -268,7 +268,7 @@ def main() -> int:
         page.wait_for_timeout(200)
         with page.expect_download(timeout=5000) as dl:
             page.click("text=导出备份")
-        check(dl.value.suggested_filename == "森的计算器_数据备份.json", "备份导出文件名正确")
+        check(dl.value.suggested_filename == "化验室计算器_数据备份.json", "备份导出文件名正确")
 
         page.evaluate("go('history')")
         page.wait_for_timeout(200)

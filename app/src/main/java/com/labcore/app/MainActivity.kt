@@ -344,7 +344,7 @@ class MainActivity : Activity() {
                 try { dm.remove(downloadId) } catch (e: Exception) {}
             }
             val req = DownloadManager.Request(Uri.parse(url))
-                .setTitle("森的计算器 更新")
+                .setTitle("化验室计算器 更新")
                 .setDescription("正在下载新版本")
                 .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
                 .setDestinationInExternalFilesDir(this, Environment.DIRECTORY_DOWNLOADS, "SenCalculator-update.apk")
@@ -497,7 +497,7 @@ class MainActivity : Activity() {
             runOnUiThread {
                 try {
                     val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    cm.setPrimaryClip(ClipData.newPlainText("森的计算器", t))
+                    cm.setPrimaryClip(ClipData.newPlainText("化验室计算器", t))
                     if (Build.VERSION.SDK_INT < 33) {
                         Toast.makeText(this@MainActivity, "下载链接已复制", Toast.LENGTH_SHORT).show()
                     }
