@@ -305,8 +305,9 @@ def main() -> int:
         page.wait_for_timeout(400)
         check(page.input_value("#v_m") == "0.4096", "切走再回来，上次输入还在")
 
-        # 有新版本要直接弹窗
+        # 安卓壳里有新版本要直接弹窗
         ctx2 = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        ctx2.add_init_script("window.LabCoreBridge={versionCode:function(){return 42},versionName:function(){return '2.9.4'}};")
         p2 = ctx2.new_page()
         p2.route("**/api/version*", lambda route: route.fulfill(
             status=200,
@@ -316,9 +317,34 @@ def main() -> int:
         p2.goto(URL)
         p2.wait_for_timeout(2600)
         mtxt = p2.text_content("#modal") or ""
-        check("发现新版本" in mtxt and "9.9.9" in mtxt, "发现新版本直接弹窗")
+        check("发现新版本" in mtxt and "9.9.9" in mtxt, "安卓端发现新版本直接弹窗")
         check("立即下载安装" in mtxt, "弹窗里带下载按钮")
         ctx2.close()
+
+        # 苹果/电脑网页版不能被安卓 APK 更新弹窗打断
+        ctx3 = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        p3 = ctx3.new_page()
+        p3.route("**/api/version*", lambda route: route.fulfill(
+            status=200,
+            headers={"Content-Type": "application/json", "Access-Control-Allow-Origin": "*"},
+            body='{"versionCode":999,"versionName":"9.9.9","notes":"测试更新内容"}',
+        ))
+        p3.goto(URL)
+        p3.wait_for_timeout(2200)
+        shown = p3.evaluate("document.getElementById('modal').classList.contains('show')")
+        check(not shown, "网页版不会弹出安卓 APK 更新弹窗")
+        # 本地存储写满/禁用时仍能正常渲染（不能白屏黑屏）
+        ctx4 = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, has_touch=True)
+        errs4: list[str] = []
+        ctx4.add_init_script("Object.defineProperty(window,'localStorage',{get:function(){throw new DOMException('blocked','SecurityError')}});")
+        p4 = ctx4.new_page()
+        p4.on("pageerror", lambda e: errs4.append(str(e)))
+        p4.goto(URL)
+        p4.wait_for_timeout(800)
+        check(p4.evaluate("document.getElementById('app').innerHTML.length > 500"), "本地存储不可用时页面仍能正常打开")
+        check(len(errs4) == 0, "本地存储不可用时没有脚本错误")
+        ctx4.close()
+        ctx3.close()
 
         ctx.close()
         browser.close()

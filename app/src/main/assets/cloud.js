@@ -8,13 +8,17 @@
  */
 (function () {
   'use strict';
+  // 安全本地存储：iOS 无痕/空间满时不能抛错打断同步
+  function lcLsGet(k){try{return localStorage.getItem(k);}catch(e){return null;}}
+  function lcLsSet(k,v){try{localStorage.setItem(k,v);return true;}catch(e){return false;}}
+  function lcLsRemove(k){try{localStorage.removeItem(k);}catch(e){}}
 
   var CFG = window.LC_CONFIG || {};
   var AK = 'lc_api';
 
   // 服务器地址优先取本机设置，其次取打包时写在 config.js 里的默认值
   function apiBase() {
-    return String(localStorage.getItem(AK) || CFG.apiBase || '').replace(/\/+$/, '');
+    return String(lcLsGet(AK) || CFG.apiBase || '').replace(/\/+$/, '');
   }
 
   var TK = 'lc_token', UK = 'lc_user', SK = 'lc_since', BK = 'lc_tombstones', VK = 'lc_default_vis';
@@ -22,10 +26,10 @@
   var LS_HISTORY = 'lc_history', LS_FORMULAS = 'lc_formulas';
 
   var state = {
-    guest: { name: localStorage.getItem(NK) || '', code: localStorage.getItem(CK) || '' },
-    token: localStorage.getItem(TK) || '',
-    user: safeParse(localStorage.getItem(UK)),
-    since: Number(localStorage.getItem(SK) || 0),
+    guest: { name: lcLsGet(NK) || '', code: lcLsGet(CK) || '' },
+    token: lcLsGet(TK) || '',
+    user: safeParse(lcLsGet(UK)),
+    since: Number(lcLsGet(SK) || 0),
     busy: false
   };
   var netOk = null, netChecking = false;
@@ -61,14 +65,14 @@
   function safeParse(s) { try { return JSON.parse(s || 'null'); } catch (e) { return null; } }
   function clearAuth() {
     state.token = ''; state.user = null; state.since = 0;
-    localStorage.removeItem(TK); localStorage.removeItem(UK); localStorage.removeItem(SK);
+    lcLsRemove(TK); lcLsRemove(UK); lcLsRemove(SK);
   }
 
   function uuid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
   }
-  function readList(key) { var v = safeParse(localStorage.getItem(key)); return Array.isArray(v) ? v : []; }
+  function readList(key) { var v = safeParse(lcLsGet(key)); return Array.isArray(v) ? v : []; }
 
   // 主程序的 history / formulas 是全局 let，同一页面里能直接拿到真身；
   // 拿不到时退回读 localStorage（只读副本，写完要 refresh）。
@@ -93,10 +97,10 @@
       ensureGate();
     } catch (e) { /* 忽略 */ }
   }
-  function writeList(key, arr) { localStorage.setItem(key, JSON.stringify(arr)); }
-  function defaultVis() { return localStorage.getItem(VK) === 'private' ? 'private' : 'team'; }
+  function writeList(key, arr) { lcLsSet(key, JSON.stringify(arr)); }
+  function defaultVis() { return lcLsGet(VK) === 'private' ? 'private' : 'team'; }
   function tombstones() { return readList(BK); }
-  function saveTombstones(arr) { localStorage.setItem(BK, JSON.stringify(arr.slice(-800))); }
+  function saveTombstones(arr) { lcLsSet(BK, JSON.stringify(arr.slice(-800))); }
 
   function toast(msg) {
     var el = document.createElement('div');
@@ -189,7 +193,8 @@
     commit();
 
     // 只发没同步过的：新算的记录、别处改过但还没上云的记录
-    var pending = mine.filter(function (r) { return r.id && !r.synced_at; });
+    // 每次最多 1200 条（服务端单次上限 2000，给最多 800 条删除标记留位置），剩下的下次再传，避免被截断后误标已同步
+    var pending = mine.filter(function (r) { return r.id && !r.synced_at; }).slice(0, 1200);
 
     var records = pending.map(function (r) {
       return {
@@ -198,7 +203,7 @@
         visibility: r.visibility || 'team',
         updated_at: r.updated_at, deleted: 0
       };
-    }).concat(tombstones());
+    }).concat(tombstones().slice(-800));
 
     var formulas = readList(LS_FORMULAS).filter(function (f) { return f && f.custom; }).map(function (f) {
       return {
@@ -303,7 +308,7 @@
       .then(function (res) {
         // 回退两分钟做游标：手机时钟比服务器慢时也不会漏记录，重复的会被幂等跳过
         state.since = (Number(res.now) || Date.now()) - 120000;
-        localStorage.setItem(SK, String(state.since));
+        lcLsSet(SK, String(state.since));
         if (asGuest) {
           mergeGuest(res.records || []);
           markSynced(payload.pending);
@@ -714,8 +719,8 @@
       logout: function () {
         clearAuth();
         state.guest = { name: '', code: '' };
-        localStorage.removeItem(NK);
-        localStorage.removeItem(CK);
+        lcLsRemove(NK);
+        lcLsRemove(CK);
         toast('已退出云端');
         renderRefresh();
       },
@@ -758,18 +763,18 @@
         if (!n.trim()) { toast('先填姓名'); return; }
         if (!code.trim()) { toast('请填团队口令'); return; }
         state.guest = { name: n.trim().slice(0, 24), code: code.trim() };
-        localStorage.setItem(NK, state.guest.name);
-        localStorage.setItem(CK, state.guest.code);
+        lcLsSet(NK, state.guest.name);
+        lcLsSet(CK, state.guest.code);
         state.since = 0;
-        localStorage.removeItem(SK);
+        lcLsRemove(SK);
         injectSettings(true);
         toast('已保存');
         syncNow({ silent: true });
       },
       setServer: function (offline) {
         if (offline) {
-          localStorage.removeItem(AK);
-          localStorage.removeItem(TK); localStorage.removeItem(UK); localStorage.removeItem(SK);
+          lcLsRemove(AK);
+          lcLsRemove(TK); lcLsRemove(UK); lcLsRemove(SK);
           toast('已切回离线模式');
           location.reload();
           return;
@@ -777,12 +782,12 @@
         var el = document.getElementById('lcApi');
         var v = el ? String(el.value || '').trim() : '';
         if (!/^https?:\/\/[^\s]+$/i.test(v)) { toast('地址要写成 http(s)://开头'); return; }
-        localStorage.setItem(AK, v.replace(/\/+$/, ''));
+        lcLsSet(AK, v.replace(/\/+$/, ''));
         toast(/^http:\/\//i.test(v) ? '已保存；注意 http 地址可能被安卓拦，建议用 https' : '已保存，正在连接…');
         setTimeout(function () { location.reload(); }, 600);
       },
       setVis: function (v) {
-        localStorage.setItem(VK, v === 'private' ? 'private' : 'team');
+        lcLsSet(VK, v === 'private' ? 'private' : 'team');
         toast(v === 'private' ? '新记录仅自己可见' : '新记录团队可见');
       },
       loadTeam: loadTeam,
@@ -891,9 +896,9 @@
         state.token = res.token;
         state.user = res.user;
         state.since = 0;
-        localStorage.setItem(TK, res.token);
-        localStorage.setItem(UK, JSON.stringify(res.user));
-        localStorage.removeItem(SK);
+        lcLsSet(TK, res.token);
+        lcLsSet(UK, JSON.stringify(res.user));
+        lcLsRemove(SK);
         var g = document.getElementById('lcGate');
         if (g) g.remove();
         clearAuthLost();
@@ -1028,7 +1033,7 @@
       '<div class="field"><label>分类</label><input id="libE_cat" value="' + escapeHtml(f.cat || '') + '"></div>' +
       '<div class="field"><label>结果单位</label><input id="libE_unit" value="' + escapeHtml(f.unit || '') + '"></div></div>' +
       '<div class="formrow" style="margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">' +
-      '<div class="field"><label>结果小数位</label><input id="libE_dp" inputmode="numeric" value="' + (f.dp === null || f.dp === undefined ? '' : f.dp) + '" placeholder="留空跟随全局"></div>' +
+      '<div class="field"><label>结果小数位</label><input id="libE_dp" inputmode="numeric" value="' + (f.dp === null || f.dp === undefined ? '' : escapeHtml(f.dp)) + '" placeholder="留空跟随全局"></div>' +
       '<div class="field"><label>公式表达式</label><input id="libE_expr" value="' + escapeHtml(f.expr || '') + '"></div></div>' +
       '<div class="field" style="margin-top:12px"><label>变量定义（每行一个：变量符号,参数名称,默认值）</label>' +
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px">' +
@@ -1156,9 +1161,9 @@
     api(path, { method: 'POST', body: { username: u.trim(), password: p, name: n.trim(), invite: inv.trim(), device: deviceTag() } })
       .then(function (res) {
         state.token = res.token; state.user = res.user; state.since = 0;
-        localStorage.setItem(TK, res.token);
-        localStorage.setItem(UK, JSON.stringify(res.user));
-        localStorage.removeItem(SK);
+        lcLsSet(TK, res.token);
+        lcLsSet(UK, JSON.stringify(res.user));
+        lcLsRemove(SK);
         toast('欢迎，' + (res.user.name || res.user.username));
         injectSettings(true);
         addNav(); // 登录后才出现「团队记录」入口
