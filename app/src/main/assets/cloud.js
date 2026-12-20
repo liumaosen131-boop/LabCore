@@ -84,6 +84,7 @@
     return readList(LS_HISTORY);
   }
   function commit() {
+    try { if (typeof saveHistory === 'function') { saveHistory(); return; } } catch (e) { /* 忽略 */ }
     try { if (typeof save === 'function') { save(); return; } } catch (e) { /* 忽略 */ }
     writeList(LS_HISTORY, localHistory());
   }
@@ -189,8 +190,7 @@
 
   function pushPayload() {
     var mine = localHistory();
-    normalizeLocal(mine);
-    commit();
+    if (normalizeLocal(mine)) commit();
 
     // 只发没同步过的：新算的记录、别处改过但还没上云的记录
     // 每次最多 1200 条（服务端单次上限 2000，给最多 800 条删除标记留位置），剩下的下次再传，避免被截断后误标已同步
@@ -205,7 +205,10 @@
       };
     }).concat(tombstones().slice(-800));
 
-    var formulas = readList(LS_FORMULAS).filter(function (f) { return f && f.custom; }).map(function (f) {
+    var localFs = null;
+    try { if (Array.isArray(formulas)) localFs = formulas; } catch (e) { /* 忽略 */ }
+    if (!localFs) localFs = readList(LS_FORMULAS);
+    var formulas = localFs.filter(function (f) { return f && f.custom; }).map(function (f) {
       return {
         id: f.id, name: f.name, expr: f.expr, unit: f.unit, cat: f.cat, vars: f.vars,
         custom: 1, updated_at: f.updated_at || Date.now(), deleted: 0
@@ -257,7 +260,7 @@
 
     if (dirty) {
       mine.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
-      if (mine.length > 3000) mine.length = 3000;
+      if (mine.length > (typeof HISTORY_CAP !== 'undefined' ? HISTORY_CAP : 2000)) mine.length = (typeof HISTORY_CAP !== 'undefined' ? HISTORY_CAP : 2000);
       commit();
       repaint();
     }
@@ -613,7 +616,7 @@
         first.id = uuid();
         first.updated_at = Date.now();
         first.visibility = 'team';
-        writeList(LS_HISTORY, list);
+        try { if (list === history && typeof saveHistory === 'function') saveHistory(); else writeList(LS_HISTORY, list); } catch (e) { writeList(LS_HISTORY, list); }
         autoPush();
       }
       return out;
@@ -733,7 +736,7 @@
         if (!first) return;
         if (!first.id) { first.id = uuid(); first.visibility = 'team'; }
         first.updated_at = Date.now();
-        writeList(LS_HISTORY, list);
+        commit();
         autoPush();
       },
       relogin: function () { renderGate(); },
