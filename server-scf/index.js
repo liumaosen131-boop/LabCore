@@ -93,8 +93,9 @@ const globalLimiter = makeLimiter(600, 60e3);   // 每 IP 每分钟总请求
 const authLimiter = makeLimiter(30, 60e3);      // 每 IP 每分钟登录 + 注册
 const registerLimiter = makeLimiter(8, 600e3);  // 每 IP 10 分钟最多注册 8 个账号
 const reportLimiter = makeLimiter(120, 60e3);   // 每 IP 每分钟上报
+const feedbackLimiter = makeLimiter(20, 600e3); // 每 IP 10 分钟最多提交 20 条反馈
 
-const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], reagents: [], reagentHidden: [], reagentsUpdatedAt: 0, reagentSubs: [], messages: [], tokens: Object.create(null) });
+const emptyDb = () => ({ users: [], records: [], formulas: [], library: [], reagents: [], reagentHidden: [], reagentsUpdatedAt: 0, reagentSubs: [], messages: [], feedback: [], tokens: Object.create(null) });
 
 // 从 COS 读出来的 JSON 一律过一遍：只留认识的字段结构，令牌表只留合法 64 位十六进制键
 function normalizeDb(raw) {
@@ -109,6 +110,7 @@ function normalizeDb(raw) {
   db.reagentsUpdatedAt = Number(raw.reagentsUpdatedAt) || 0;
   if (Array.isArray(raw.reagentSubs)) db.reagentSubs = raw.reagentSubs.filter((x) => x && typeof x === 'object');
   if (Array.isArray(raw.messages)) db.messages = raw.messages.filter((x) => x && typeof x === 'object');
+  if (Array.isArray(raw.feedback)) db.feedback = raw.feedback.filter((x) => x && typeof x === 'object');
   const tokens = Object.create(null);
   const src = raw.tokens && typeof raw.tokens === 'object' ? raw.tokens : {};
   const now = Date.now();
@@ -764,6 +766,111 @@ function handleTeam(db, query, user) {
   return [200, { records: rows, members }];
 }
 
+/* ---------------- 问题反馈（全员提交，管理员查看处理） ---------------- */
+
+const FB_CATS = ['故障问题', '功能建议', '体验优化', '其他'];
+const FB_KEEP = 1000;
+
+function publicFeedback(f, adminView) {
+  const out = {
+    id: str(f.id, 64),
+    cat: FB_CATS.indexOf(f.cat) >= 0 ? f.cat : '其他',
+    content: str(f.content, 2000),
+    contact: str(f.contact, 100),
+    device: str(f.device, 120),
+    platform: str(f.platform, 30),
+    app_version: str(f.app_version, 32),
+    page: str(f.page, 40),
+    submitter: str(f.submitter, 24),
+    created_at: Number(f.created_at) || 0,
+    status: f.status === 'resolved' ? 'resolved' : 'open',
+    reply: str(f.reply, 500),
+    replied_at: Number(f.replied_at) || 0,
+    replied_by: str(f.replied_by, 24),
+  };
+  if (adminView) out.username = str(f.username, 64);
+  return out;
+}
+
+function handleFeedbackSubmit(db, body, user) {
+  if (!Array.isArray(db.feedback)) db.feedback = [];
+  const rawContent = String(body && body.content != null ? body.content : '').replace(/\r\n?/g, '\n').trim();
+  if (rawContent.length < 2) return [400, { error: '请写清楚遇到的问题（至少 2 个字）' }];
+  if (rawContent.length > 2000) return [400, { error: '反馈内容最多 2000 字，请精简一下' }];
+  const cat = FB_CATS.indexOf(body && body.cat) >= 0 ? body.cat : '其他';
+  const contact = str(body && body.contact, 100).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  const now = Date.now();
+  const dup = db.feedback.find((x) => x && x.user_id === user.id && x.content === rawContent && x.cat === cat && now - (Number(x.created_at) || 0) < 300000);
+  if (dup) return [409, { error: '刚刚已经提交过相同的反馈，请等待管理员处理' }];
+  const mineOpen = db.feedback.filter((x) => x && x.user_id === user.id && x.status !== 'resolved').length;
+  if (mineOpen >= 30) return [429, { error: '你还有 30 条反馈没处理，先等管理员看完再提交新的吧' }];
+  const item = {
+    id: 'fb_' + now.toString(36) + '_' + crypto.randomBytes(4).toString('hex'),
+    user_id: user.id,
+    username: str(user.username, 64),
+    submitter: str(user.name || user.username || '匿名', 24),
+    cat,
+    content: rawContent,
+    contact,
+    device: str(body && body.device, 120),
+    platform: str(body && body.platform, 30),
+    app_version: str(body && body.app_version, 32),
+    page: str(body && body.page, 40),
+    created_at: now,
+    status: 'open',
+    reply: '',
+    replied_at: 0,
+    replied_by: '',
+  };
+  db.feedback.push(item);
+  if (db.feedback.length > FB_KEEP) {
+    // 超量时优先丢最早已处理的，保留全部待处理反馈
+    const open = db.feedback.filter((x) => x && x.status !== 'resolved');
+    const done = db.feedback.filter((x) => x && x.status === 'resolved');
+    if (open.length >= FB_KEEP) db.feedback = open.slice(-FB_KEEP);
+    else db.feedback = open.concat(done.slice(-(FB_KEEP - open.length)));
+    db.feedback.sort((a, b) => (Number(a.created_at) || 0) - (Number(b.created_at) || 0));
+  }
+  return [200, { ok: true, feedback: publicFeedback(item, false) }, true];
+}
+
+function handleFeedbackMine(db, user) {
+  const list = (db.feedback || []).filter((x) => x && x.user_id === user.id)
+    .sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0))
+    .slice(0, 100).map((x) => publicFeedback(x, false));
+  return [200, { feedback: list }, false];
+}
+
+function handleFeedbackAdminList(db, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能查看全部反馈' }];
+  const all = (db.feedback || []).filter((x) => x && x.content)
+    .sort((a, b) => (Number(b.created_at) || 0) - (Number(a.created_at) || 0));
+  const open = all.filter((x) => x.status !== 'resolved').length;
+  return [200, { feedback: all.slice(0, 500).map((x) => publicFeedback(x, true)), total: all.length, open, resolved: all.length - open }, false];
+}
+
+function handleFeedbackReview(db, body, user) {
+  if (user.role !== 'admin') return [403, { error: '只有管理员能处理反馈' }];
+  if (!Array.isArray(db.feedback)) db.feedback = [];
+  const id = str(body && body.id, 64);
+  const idx = db.feedback.findIndex((x) => x && x.id === id);
+  if (idx < 0) return [404, { error: '没找到这条反馈' }];
+  const status = body && body.status === 'resolved' ? 'resolved' : (body && body.status === 'open' ? 'open' : '');
+  if (!status) return [400, { error: '状态参数不正确' }];
+  const hasReply = !!(body && Object.prototype.hasOwnProperty.call(body, 'reply') && body.reply != null);
+  const replyRaw = hasReply ? String(body.reply).replace(/\r\n?/g, '\n').trim() : str(db.feedback[idx].reply, 500);
+  if (replyRaw.length > 500) return [400, { error: '回复最多 500 字' }];
+  const item = db.feedback[idx];
+  item.status = status;
+  item.reply = replyRaw;
+  if (hasReply || !item.replied_at) {
+    item.replied_at = Date.now();
+    item.replied_by = str(user.name || user.username, 24);
+  }
+  db.feedback[idx] = item;
+  return [200, { ok: true, feedback: publicFeedback(item, true) }, true];
+}
+
 /* ---------------- 入口 ---------------- */
 
 const CORS = {
@@ -883,6 +990,31 @@ exports.main_handler = async (event, context) => {
       return reply(code, payload);
     }
 
+    if (method === 'POST' && path === '/api/feedback') {
+      if (!feedbackLimiter(ip)) return reply(429, { error: '反馈提交太频繁，请稍后再试' });
+      const [code, payload] = await withDb(cos, (db) => {
+        let user = userFromToken(db, headers);
+        if (!user && body && body.name && body.code && TEAM_CODE) {
+          if (lockedIn(codeFails, ip)) return { code: 429, payload: { error: '口令尝试次数过多，请稍后再试' }, write: false };
+          if (!safeEqual(body.code, TEAM_CODE)) {
+            bump(codeFails, ip, 8, 1800e3);
+            return { code: 403, payload: { error: '团队口令不正确' }, write: false };
+          }
+          const gname = str(body.name, 24).replace(/[\u0000-\u001f\u007f]/g, '').trim();
+          if (gname) {
+            user = {
+              id: 'guest:' + crypto.createHash('sha256').update(gname).digest('hex').slice(0, 16),
+              name: gname, username: '', role: 'guest', guest: true,
+            };
+          }
+        }
+        if (!user) return { code: 401, payload: { error: '请先登录账号后再提交反馈' }, write: false };
+        const [c, p, w] = handleFeedbackSubmit(db, body, user);
+        return { code: c, payload: p, write: !!w };
+      });
+      return reply(code, payload);
+    }
+
     // 以下接口都要登录：在事务里取用户，避免拿着旧数据校验
     const authCall = (apply) => withDb(cos, (db) => {
       const user = userFromToken(db, headers);
@@ -970,6 +1102,21 @@ exports.main_handler = async (event, context) => {
 
     if (method === 'POST' && path === '/api/chat/delete') {
       const [code, payload] = await authCall((db, user) => handleChatDelete(db, body, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/feedback/mine') {
+      const [code, payload] = await authCall((db, user) => handleFeedbackMine(db, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'GET' && path === '/api/feedback') {
+      const [code, payload] = await authCall((db, user) => handleFeedbackAdminList(db, user));
+      return reply(code, payload);
+    }
+
+    if (method === 'POST' && path === '/api/feedback/review') {
+      const [code, payload] = await authCall((db, user) => handleFeedbackReview(db, body, user));
       return reply(code, payload);
     }
 

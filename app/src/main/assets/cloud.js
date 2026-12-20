@@ -94,7 +94,7 @@
     try {
       var cur = '';
       try { cur = page; } catch (e) { cur = ''; }
-      var busy = cur === 'calc' || cur === 'multi' || cur === 'molar' || cur === 'procs' || cur === 'chat';
+      var busy = cur === 'calc' || cur === 'multi' || cur === 'molar' || cur === 'procs' || cur === 'chat' || cur === 'feedback';
       if (force || !busy) { if (typeof render === 'function') render(); }
     } catch (e) { /* 忽略 */ }
     // 主程序重绘会把注入的云卡片冲掉，设置页、公式库页要补回来
@@ -732,6 +732,7 @@
         state.guest = { name: '', code: '' };
         lcLsRemove(NK);
         lcLsRemove(CK);
+        try { var fb = document.querySelector('.top-fb'); if (fb) fb.textContent = '✉ 反馈'; } catch (e) { /* 忽略 */ }
         toast('已退出云端');
         renderRefresh();
       },
@@ -803,7 +804,24 @@
       },
       loadTeam: loadTeam,
       filter: function (v) { teamFilter.q = v || ''; renderTeamList(); },
-      onlyMine: function (v) { teamFilter.onlyMine = !!v; renderTeamList(); }
+      onlyMine: function (v) { teamFilter.onlyMine = !!v; renderTeamList(); },
+      getUser: function () {
+        return state.user ? { name: state.user.name || state.user.username, role: state.user.role || 'member' } : null;
+      },
+      submitFeedback: function (payload) {
+        var body = payload || {};
+        body.device = body.device || deviceTag();
+        if (!state.token) {
+          body.name = state.guest.name || '';
+          body.code = state.guest.code || '';
+        }
+        return api('/api/feedback', { method: 'POST', body: body });
+      },
+      myFeedback: function () { return api('/api/feedback/mine'); },
+      allFeedback: function () { return api('/api/feedback'); },
+      reviewFeedback: function (id, status, reply) {
+        return api('/api/feedback/review', { method: 'POST', body: { id: id, status: status, reply: reply || '' } });
+      }
     }
   };
 

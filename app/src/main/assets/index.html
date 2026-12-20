@@ -166,7 +166,39 @@ button,input,select,textarea{font-family:inherit}
 @supports (height:100dvh){
   .chatlist{height:calc(100dvh - 300px)}
 }
-</style></head><body><div class="shell"><aside class="side"><div class="brand"><div class="logo">森</div><div><strong>化验室计算器</strong><small>化验室智能计算平台</small></div></div><div class="navlabel">工作台</div><nav class="nav"><button class="active" data-page="home"><span class="ico">▦</span>总览主页</button><button data-page="calc"><span class="ico">∑</span>计算工作台</button><button data-page="library"><span class="ico">▤</span>公式库</button><button data-page="procs"><span class="ico">☰</span>我的规程</button><button data-page="molar"><span class="ico">⚖</span>摩尔质量</button><button data-page="history"><span class="ico">◷</span>计算记录</button><button data-page="chat"><span class="ico">聊</span>公共大厅</button></nav><div class="navlabel">管理</div><nav class="nav"><button data-page="settings"><span class="ico">⚙</span>数据与设置</button></nav><div class="sidefoot">离线计算 · 本机保存<br>化验室计算器 · V2.0</div></aside><main class="main"><header class="top"><div class="crumb" id="crumb">工作台 / 总览主页</div><div class="status"><i class="dot"></i><span>正在连接云端…</span></div></header><div class="content" id="app"></div></main></div><nav class="mobilebar"><button class="active" data-page="home"><span>▦</span>主页</button><button data-page="calc"><span>∑</span>计算</button><button data-page="library"><span>▤</span>公式库</button><button data-page="procs"><span>☰</span>规程</button><button data-page="molar"><span>⚖</span>分子量</button><button data-page="history"><span>◷</span>记录</button><button data-page="chat"><span>聊</span>大厅</button><button data-page="settings"><span>⚙</span>设置</button></nav>
+</style><style id="feedback-css">
+/* 问题反馈页面 */
+.top .crumb{margin-right:auto}
+.top-fb{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;border-color:#bcd6ee;background:#f3f9ff;color:#1d69ac;font-weight:650;padding:6px 10px;flex:0 0 auto;margin-right:10px;touch-action:manipulation}
+.top-fb:hover{background:#e8f3fd}
+.nav button.fb-link{color:#f5d9a8}
+.nav button.fb-link.active,.nav button.fb-link:hover{color:#fff}
+.quickcard.fb-quick .quickicon{background:#fff4de;color:#b86b00}
+.fb-cats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:8px}
+.fb-cat{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 4px;font-size:13px;color:#52677d;cursor:pointer;font-family:inherit;touch-action:manipulation}
+.fb-cat.active{background:#eaf3fc;border-color:#9cc6e9;color:#1d69ac;font-weight:700}
+.fb-list-item{background:#fff;border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:10px}
+.fb-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.fb-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.fb-badge.open{background:#fff4de;color:#a05700}
+.fb-badge.done{background:#e7f8f0;color:#0f7a56}
+.fb-cat-label{font-size:12px;color:#52677d;background:#f1f5f9;border-radius:6px;padding:2px 7px}
+.fb-meta{color:#8492a4;font-size:11px;display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:6px;word-break:break-word}
+.fb-text{white-space:pre-wrap;word-break:break-word;font-size:14px;line-height:1.65;color:#243447;margin:8px 0 0}
+.fb-reply{margin-top:9px;background:#f0f7fd;border-left:3px solid #6aa6dc;border-radius:0 8px 8px 0;padding:8px 10px;font-size:13px;line-height:1.6;color:#25425e;white-space:pre-wrap;word-break:break-word}
+.fb-actions{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.fb-filter{display:flex;gap:7px;flex-wrap:wrap;margin:0}
+.fb-empty{text-align:center;color:#8997a8;padding:24px 10px;font-size:13px}
+.fb-pend{display:inline-block;min-width:16px;height:16px;line-height:16px;border-radius:99px;background:#d9534f;color:#fff;font-size:10px;text-align:center;padding:0 4px;margin-left:2px;vertical-align:1px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+@media(max-width:560px){
+  .top-fb{padding:6px 8px;font-size:12px;margin-right:4px}
+  .fb-cats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .top{gap:6px}
+  .top .crumb{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mobilebar button{min-width:0;padding:0 1px}
+}
+</style></head><body><div class="shell"><aside class="side"><div class="brand"><div class="logo">森</div><div><strong>化验室计算器</strong><small>化验室智能计算平台</small></div></div><div class="navlabel">工作台</div><nav class="nav"><button class="active" data-page="home"><span class="ico">▦</span>总览主页</button><button data-page="feedback" class="fb-link"><span class="ico">✉</span>问题反馈</button><button data-page="calc"><span class="ico">∑</span>计算工作台</button><button data-page="library"><span class="ico">▤</span>公式库</button><button data-page="procs"><span class="ico">☰</span>我的规程</button><button data-page="molar"><span class="ico">⚖</span>摩尔质量</button><button data-page="history"><span class="ico">◷</span>计算记录</button><button data-page="chat"><span class="ico">聊</span>公共大厅</button></nav><div class="navlabel">管理</div><nav class="nav"><button data-page="settings"><span class="ico">⚙</span>数据与设置</button></nav><div class="sidefoot">离线计算 · 本机保存<br>化验室计算器 · V2.0</div></aside><main class="main"><header class="top"><div class="crumb" id="crumb">工作台 / 总览主页</div><button class="btn small top-fb" onclick="go('feedback')">✉ 反馈</button><div class="status"><i class="dot"></i><span>正在连接云端…</span></div></header><div class="content" id="app"></div></main></div><nav class="mobilebar"><button class="active" data-page="home"><span>▦</span>主页</button><button data-page="feedback"><span>✉</span>反馈</button><button data-page="calc"><span>∑</span>计算</button><button data-page="library"><span>▤</span>公式库</button><button data-page="procs"><span>☰</span>规程</button><button data-page="molar"><span>⚖</span>分子量</button><button data-page="history"><span>◷</span>记录</button><button data-page="chat"><span>聊</span>大厅</button><button data-page="settings"><span>⚙</span>设置</button></nav>
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">新增公式</h2><button class="close" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
 <script src="reagents.js"></script>
 <script>
@@ -286,7 +318,7 @@ function lcPushPage(prev,next){
   window.LC_stack.push(prev);
   if(window.LC_stack.length>40)window.LC_stack.shift();
 }
-function go(p){try{flushRec();}catch(e){}try{kbdHide(true);}catch(e){}if(p==='reagents'){try{reagentShown=30;}catch(e){}}var lcPrev=page;page=p;if(p!==lcPrev)lcPushPage(lcPrev,p);var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',calc:'计算工作台',multi:'多组计算',library:'公式库',procs:'我的规程',molar:'摩尔质量',history:'计算记录',chat:'公共大厅',settings:'数据与设置',reagents:'配药表'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);if(p==='history')historyLimit=50;try{if(p==='procs')procOpen='';}catch(e){}render();try{window.scrollTo(0,0);}catch(e){}try{if(p==='chat')chatStart();else chatStop();}catch(e){}}
+function go(p){try{flushRec();}catch(e){}try{kbdHide(true);}catch(e){}if(p==='reagents'){try{reagentShown=30;}catch(e){}}var lcPrev=page;if(p==='feedback'&&lcPrev!=='feedback'){try{FB.lastPage=lcPrev;}catch(e){}}page=p;if(p!==lcPrev)lcPushPage(lcPrev,p);var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',feedback:'问题反馈',calc:'计算工作台',multi:'多组计算',library:'公式库',procs:'我的规程',molar:'摩尔质量',history:'计算记录',chat:'公共大厅',settings:'数据与设置',reagents:'配药表'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);if(p==='history')historyLimit=50;try{if(p==='procs')procOpen='';}catch(e){}render();try{window.scrollTo(0,0);}catch(e){}try{if(p==='chat')chatStart();else chatStop();}catch(e){}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{if(page===b.dataset.page){try{window.scrollTo(0,0);}catch(e){}return;}go(b.dataset.page);}));
 function head(title,sub,actions=''){return `<div class="pagehead"><div><h1>${title}</h1><div class="sub">${sub}</div></div><div class="toolbar">${actions}</div></div>`}
 /* ---------------- 摩尔质量 ---------------- */
@@ -1263,6 +1295,221 @@ document.addEventListener('click',function(e){
   if(kbdTarget)kbdHide();
 },true);
 
+/* ---------------- 问题反馈 ---------------- */
+var FB={cats:['故障问题','功能建议','体验优化','其他'],cat:'故障问题',mine:null,mineErr:'',all:null,allErr:'',stats:null,adminTab:'open',loadingMine:false,loadingAll:false,submitting:false,reviewing:false,lastPage:'home'};
+var FB_PAGE_NAMES={home:'总览主页',feedback:'问题反馈',calc:'计算工作台',multi:'多组计算',library:'公式库',procs:'我的规程',molar:'摩尔质量',history:'计算记录',chat:'公共大厅',settings:'数据与设置',reagents:'配药表'};
+function fbConfigured(){try{var s=LC.cloud.getStatus&&LC.cloud.getStatus();return !!(s&&s.configured);}catch(e){return false;}}
+function fbFmtTime(ts){try{var d=new Date(Number(ts));if(isNaN(d.getTime()))return '';return (d.getMonth()+1)+'-'+d.getDate()+' '+pad2(d.getHours())+':'+pad2(d.getMinutes());}catch(e){return '';}}
+function fbDevice(){try{if(window.LabCoreBridge&&LabCoreBridge.deviceInfo){var d=String(LabCoreBridge.deviceInfo()||'');if(d)return d.slice(0,118);}}catch(e){}var ua=String(navigator.userAgent||'');return (isNativeApp()?'Android App · ':'')+ua.slice(0,100);}
+function fbCount(){var el=document.getElementById('fbContent'),c=document.getElementById('fbCount');if(el&&c)c.textContent=el.value.length+' / 2000';}
+function setFbCat(c){if(FB.cats.indexOf(c)<0)return;FB.cat=c;document.querySelectorAll('.fb-cat').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-fbcat')===c);});}
+function fbStatusHtml(f){var done=!!(f&&f.status==='resolved');return '<span class="fb-badge '+(done?'done':'open')+'">'+(done?'已处理':'待处理')+'</span>';}
+function fbCard(f,admin){
+  f=f||{};
+  var meta=[];
+  if(admin&&f.submitter)meta.push('提交人：'+esc(f.submitter)+(f.username?'（'+esc(f.username)+'）':''));
+  meta.push(esc(fbFmtTime(f.created_at)));
+  if(f.app_version)meta.push('版本 '+esc(f.app_version));
+  if(f.platform)meta.push(esc(f.platform));
+  if(f.page)meta.push('来源页面 '+esc(f.page));
+  if(f.device)meta.push(esc(f.device));
+  var html='<div class="fb-list-item" data-fbid="'+esc(f.id||'')+'">'+
+    '<div class="fb-head">'+fbStatusHtml(f)+'<span class="fb-cat-label">'+esc(f.cat||'其他')+'</span>'+
+    (admin?'':'<b style="font-size:13px;color:#243447;font-weight:650">我的反馈</b>')+'</div>'+
+    '<div class="fb-text">'+esc(f.content||'')+'</div>'+
+    '<div class="fb-meta">'+meta.map(function(x){return '<span>'+x+'</span>';}).join('')+(f.contact?'<span>联系方式：'+esc(f.contact)+'</span>':'')+'</div>';
+  if(f.reply){html+='<div class="fb-reply"><b>管理员回复'+(f.replied_by?'（'+esc(f.replied_by)+'）':'')+'：</b>'+esc(f.reply)+'</div>';}
+  if(admin){
+    html+='<div class="fb-actions"><button class="btn small primary" onclick="openFbReply(\''+escJs(f.id)+'\')">'+(f.status==='resolved'?'查看 / 回复':'回复 / 处理')+'</button>';
+    if(f.status==='resolved')html+='<button class="btn small" onclick="fbQuickStatus(\''+escJs(f.id)+'\',\'open\')">重新打开</button>';
+    else html+='<button class="btn small" onclick="fbQuickStatus(\''+escJs(f.id)+'\',\'resolved\')">标记已处理</button>';
+    html+='</div>';
+  }
+  return html+'</div>';
+}
+function feedbackPage(){
+  var configured=fbConfigured();
+  var admin=false;try{admin=!!(LC.cloud.isAdmin&&LC.cloud.isAdmin());}catch(e){}
+  var u=null;try{u=LC.cloud.getUser&&LC.cloud.getUser();}catch(e){}
+  var who=u&&u.name?('当前账号：'+esc(u.name)+'（'+(u.role==='admin'?'管理员':'成员')+'）'):'';
+  var html=head('问题反馈','遇到故障、用着不顺手或有新想法，直接反馈给管理员。','');
+  if(!configured)html+='<div class="card" style="border-color:#f5d49a;background:#fffaf0;color:#8a5a00;font-size:13px;line-height:1.7;margin-bottom:14px">当前是离线模式，反馈需要连接团队服务器后才能提交给管理员。请先到「数据与设置」连接云端。</div>';
+  // 管理员优先看到全部反馈，放在页面最上面，打开页面就能看到
+  if(admin&&configured){
+    html+='<div class="sectiontitle" style="margin-top:0"><h2>管理员查看 · 全部反馈 <span class="tag">仅管理员可见</span></h2><button class="btn small" onclick="loadAdminFeedback(true)">刷新</button></div>'+
+      '<div class="card" style="margin-bottom:10px;padding:12px 14px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><div id="fbAdminStats" class="muted" style="font-size:12px">正在加载全部反馈…</div><div class="fb-filter">'+[['open','待处理'],['resolved','已处理'],['all','全部']].map(function(t){return '<button class="tab'+(FB.adminTab===t[0]?' active':'')+'" data-fbtab="'+t[0]+'" onclick="setFbAdminTab(\''+t[0]+'\')">'+t[1]+'</button>';}).join('')+'</div></div></div>'+
+      '<div id="fbAdminList" style="margin-bottom:22px"><div class="card fb-empty">加载中…</div></div>';
+  }
+  html+='<div class="sectiontitle"'+(admin?' style="margin-top:0"':'')+'><h2>'+(admin?'我要反馈':'写一条反馈')+'</h2><span class="tag">自动附带版本 / 设备 / 来源页面</span></div>'+
+    '<div class="card" style="margin-bottom:16px">'+
+    '<div class="muted" style="font-size:12px">提交后管理员可在反馈页面看到并处理'+(who?' · '+who:'')+'</div>'+
+    '<div class="field" style="margin-top:12px"><label>反馈类型</label><div class="fb-cats">'+FB.cats.map(function(c){return '<button type="button" class="fb-cat'+(FB.cat===c?' active':'')+'" data-fbcat="'+esc(c)+'" onclick="setFbCat(\''+escJs(c)+'\')">'+esc(c)+'</button>';}).join('')+'</div></div>'+
+    '<div class="field" style="margin-top:12px"><label>问题描述</label><textarea id="fbContent" rows="6" maxlength="2000" placeholder="请写清楚：在哪个页面、怎么操作、出现了什么问题或想要什么效果…" oninput="fbCount()"></textarea><div style="display:flex;justify-content:space-between;gap:8px;margin-top:4px"><span class="muted" style="font-size:11px">越具体越好，能复现的问题最好写明步骤</span><span class="muted" id="fbCount" style="font-size:11px;white-space:nowrap">0 / 2000</span></div></div>'+
+    '<div class="field" style="margin-top:10px"><label>联系方式（选填）</label><input id="fbContact" maxlength="60" autocomplete="off" placeholder="微信 / 手机号 / 办公室位置，方便管理员联系你"></div>'+
+    '<div id="fbMsg" style="font-size:12px;margin-top:10px;min-height:18px"></div>'+
+    '<button class="btn primary" id="fbSubmitBtn" style="width:100%;margin-top:10px;padding:12px" onclick="submitFeedback()"'+(configured?'':' disabled')+'>提交反馈</button>'+
+    '</div>'+
+    '<div class="sectiontitle"><h2>我的反馈</h2><button class="btn small" onclick="loadMyFeedback(true)">刷新</button></div><div id="fbMineList">'+(configured?'<div class="card fb-empty">加载中…</div>':'<div class="card fb-empty">连接团队服务器后可查看我的反馈。</div>')+'</div>';
+  return html;
+}
+function feedbackEnter(){
+  if(!fbConfigured())return;
+  loadMyFeedback(false);
+  var admin=false;try{admin=!!(LC.cloud.isAdmin&&LC.cloud.isAdmin());}catch(e){}
+  if(admin)loadAdminFeedback(false);
+}
+function loadMyFeedback(manual){
+  if(FB.loadingMine)return;
+  if(!(window.LC&&LC.cloud&&LC.cloud.myFeedback))return;
+  FB.loadingMine=true;
+  if(FB.mine===null&&manual)FB.mineErr='';
+  LC.cloud.myFeedback().then(function(res){
+    FB.loadingMine=false;
+    FB.mine=Array.isArray(res&&res.feedback)?res.feedback:[];
+    FB.mineErr='';
+    renderMyFeedback();
+  }).catch(function(e){
+    FB.loadingMine=false;
+    if(FB.mine===null){FB.mineErr=e.message||'加载失败';renderMyFeedback();}
+    else lcTip('刷新失败：'+(e.message||'请稍后再试'));
+  });
+}
+function renderMyFeedback(){
+  var box=document.getElementById('fbMineList');if(!box)return;
+  if(FB.mine===null){
+    box.innerHTML=FB.mineErr?'<div class="card fb-empty">加载失败：'+esc(FB.mineErr)+' <button class="btn small" onclick="loadMyFeedback(true)">重试</button></div>':'<div class="card fb-empty">加载中…</div>';
+    return;
+  }
+  if(!FB.mine.length){box.innerHTML='<div class="card fb-empty">还没有提交过反馈。</div>';return;}
+  box.innerHTML=FB.mine.map(function(f){return fbCard(f,false);}).join('');
+}
+function loadAdminFeedback(manual){
+  if(FB.loadingAll)return;
+  if(!(window.LC&&LC.cloud&&LC.cloud.allFeedback))return;
+  FB.loadingAll=true;
+  LC.cloud.allFeedback().then(function(res){
+    FB.loadingAll=false;
+    FB.all=Array.isArray(res&&res.feedback)?res.feedback:[];
+    FB.stats={total:Number(res&&res.total)||FB.all.length,open:Number(res&&res.open)||0,resolved:Number(res&&res.resolved)||0};
+    FB.allErr='';
+    renderAdminFeedback();
+  }).catch(function(e){
+    FB.loadingAll=false;
+    if(FB.all===null){FB.allErr=e.message||'加载失败';renderAdminFeedback();}
+    else lcTip('刷新失败：'+(e.message||'请稍后再试'));
+  });
+}
+function setFbAdminTab(t){
+  if(['open','resolved','all'].indexOf(t)<0)return;
+  FB.adminTab=t;
+  document.querySelectorAll('.fb-filter .tab').forEach(function(b){b.classList.toggle('active',b.getAttribute('data-fbtab')===t);});
+  renderAdminFeedback();
+}
+function fbUpdateTopBadge(){
+  try{
+    var b=document.querySelector('.top-fb');if(!b)return;
+    var n=FB.stats?Number(FB.stats.open)||0:0;
+    if(n>0)b.innerHTML='✉ 反馈 <span class="fb-pend">'+(n>99?'99+':n)+'</span>';
+    else b.textContent='✉ 反馈';
+  }catch(e){}
+}
+function renderAdminFeedback(){
+  fbUpdateTopBadge();
+  var st=document.getElementById('fbAdminStats'),box=document.getElementById('fbAdminList');
+  if(st){
+    if(FB.stats)st.innerHTML='待处理 <b style="color:#a05700">'+FB.stats.open+'</b> · 已处理 <b style="color:#0f7a56">'+FB.stats.resolved+'</b> · 共 '+FB.stats.total+' 条';
+    else if(FB.allErr)st.textContent='加载失败';
+    else st.textContent='正在加载全部反馈…';
+  }
+  if(!box)return;
+  if(FB.all===null){
+    box.innerHTML=FB.allErr?'<div class="card fb-empty">加载失败：'+esc(FB.allErr)+' <button class="btn small" onclick="loadAdminFeedback(true)">重试</button></div>':'<div class="card fb-empty">加载中…</div>';
+    return;
+  }
+  var list=FB.all.filter(function(f){return FB.adminTab==='all'||(FB.adminTab==='resolved'?f.status==='resolved':f.status!=='resolved');});
+  if(!list.length){box.innerHTML='<div class="card fb-empty">'+(FB.adminTab==='open'?'目前没有待处理的反馈。':FB.adminTab==='resolved'?'还没有已处理的反馈。':'暂时没有反馈。')+'</div>';return;}
+  box.innerHTML=list.map(function(f){return fbCard(f,true);}).join('');
+}
+function submitFeedback(){
+  if(FB.submitting)return;
+  var ta=document.getElementById('fbContent'),ct=document.getElementById('fbContact'),msg=document.getElementById('fbMsg');
+  if(!ta)return;
+  var content=String(ta.value||'').trim();
+  if(content.length<2){if(msg){msg.style.color='#c34e4e';msg.textContent='请写清楚遇到的问题（至少 2 个字）。';}ta.focus();return;}
+  if(content.length>2000){if(msg){msg.style.color='#c34e4e';msg.textContent='反馈内容最多 2000 字，请精简一下。';}return;}
+  if(!fbConfigured()){if(msg){msg.style.color='#c34e4e';msg.textContent='当前是离线模式，连接云端后才能提交反馈。';}return;}
+  if(!(window.LC&&LC.cloud&&LC.cloud.submitFeedback)){if(msg){msg.style.color='#c34e4e';msg.textContent='当前版本暂时不支持在线反馈。';}return;}
+  var btn=document.getElementById('fbSubmitBtn');
+  FB.submitting=true;if(btn){btn.disabled=true;btn.textContent='正在提交…';}
+  if(msg){msg.style.color='#718096';msg.textContent='正在提交反馈…';}
+  var payload={cat:FB.cat,content:content,contact:String(ct&&ct.value||'').trim(),page:FB_PAGE_NAMES[FB.lastPage]||FB.lastPage||'问题反馈',platform:isNativeApp()?'Android App':'网页版',app_version:isNativeApp()?appVer().n:'网页版',device:fbDevice()};
+  LC.cloud.submitFeedback(payload).then(function(){
+    FB.submitting=false;if(btn){btn.disabled=false;btn.textContent='提交反馈';}
+    if(ta)ta.value='';if(ct)ct.value='';fbCount();
+    if(msg){msg.style.color='#168568';msg.textContent='已提交，管理员会查看并处理。';}
+    lcTip('反馈已提交，感谢你的建议');
+    loadMyFeedback(true);
+    var admin=false;try{admin=!!(LC.cloud.isAdmin&&LC.cloud.isAdmin());}catch(e){}
+    if(admin)loadAdminFeedback(true);
+  }).catch(function(e){
+    FB.submitting=false;if(btn){btn.disabled=false;btn.textContent='提交反馈';}
+    var m=(e&&e.message)||'提交失败，请稍后再试';
+    if(msg){msg.style.color='#c34e4e';msg.textContent=m;}
+    lcTip(m);
+  });
+}
+function openFbReply(id){
+  var f=null;(FB.all||[]).forEach(function(x){if(x.id===id)f=x;});
+  if(!f)return;
+  var html='<div class="hint" style="margin-top:0">'+fbStatusHtml(f)+' <b>'+esc(f.cat||'其他')+'</b> · '+esc(f.submitter||'匿名')+' · '+esc(fbFmtTime(f.created_at))+'</div>'+
+    '<div class="card" style="box-shadow:none;padding:12px;margin-bottom:10px"><div class="fb-text" style="margin:0">'+esc(f.content||'')+'</div>'+
+    (f.contact?'<div class="fb-meta"><span>联系方式：'+esc(f.contact)+'</span></div>':'')+
+    '<div class="fb-meta"><span>版本 '+esc(f.app_version||'—')+'</span><span>'+esc(f.platform||'—')+'</span><span>来源页面 '+esc(f.page||'—')+'</span><span>'+esc(f.device||'—')+'</span></div></div>'+
+    '<div class="field"><label>回复给提交人（选填）</label><textarea id="fbReplyText" rows="4" maxlength="500" placeholder="例如：已定位并修复，下次更新后生效。">'+esc(f.reply||'')+'</textarea></div>'+
+    '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'+
+    '<button class="btn primary" onclick="fbReview(\''+escJs(id)+'\',\'resolved\')">保存并标记已处理</button>'+
+    '<button class="btn" onclick="fbReview(\''+escJs(id)+'\',\'open\')">'+(f.status==='resolved'?'重新打开':'仅保存回复')+'</button>'+
+    '<button class="btn" onclick="closeModal()">取消</button></div>';
+  openModal('处理反馈',html);
+}
+function fbUpdateItem(item){
+  if(!item||!Array.isArray(FB.all))return;
+  var old=null;
+  FB.all=FB.all.map(function(x){if(x.id===item.id){old=x;return item;}return x;});
+  if(FB.stats&&old){var oa=old.status==='resolved'?1:0,na=item.status==='resolved'?1:0;if(oa!==na){FB.stats.open+=oa-na;FB.stats.resolved+=na-oa;}}
+  fbUpdateTopBadge();
+}
+function fbReview(id,status){
+  if(FB.reviewing)return;
+  var ta=document.getElementById('fbReplyText');
+  var reply=ta?String(ta.value||'').trim():'';
+  if(reply.length>500){lcTip('回复最多 500 字');return;}
+  FB.reviewing=true;
+  LC.cloud.reviewFeedback(id,status,reply).then(function(res){
+    FB.reviewing=false;
+    if(res&&res.feedback)fbUpdateItem(res.feedback);
+    closeModal();
+    renderAdminFeedback();
+    loadAdminFeedback(false);
+    loadMyFeedback(false);
+    lcTip(status==='resolved'?'已标记为已处理':'已保存');
+  }).catch(function(e){FB.reviewing=false;lcTip((e&&e.message)||'操作失败');});
+}
+function fbQuickStatus(id,status){
+  if(FB.reviewing)return;
+  var f=null;(FB.all||[]).forEach(function(x){if(x.id===id)f=x;});
+  if(!f)return;
+  FB.reviewing=true;
+  LC.cloud.reviewFeedback(id,status,f.reply||'').then(function(res){
+    FB.reviewing=false;
+    if(res&&res.feedback)fbUpdateItem(res.feedback);
+    renderAdminFeedback();
+    loadAdminFeedback(false);
+    loadMyFeedback(false);
+    lcTip(status==='resolved'?'已标记为已处理':'已重新打开');
+  }).catch(function(e){FB.reviewing=false;lcTip((e&&e.message)||'操作失败');});
+}
+
 /* ---------------- 我的规程 ---------------- */
 var PROCS=[
 {id:'slag-tfe',cat:'高钛渣',title:'全铁',sub:'过氧化钠熔融 · 氯化亚锡-三氯化钛还原 · 重铬酸钾滴定',link:'slag-fe',
@@ -1628,8 +1875,8 @@ function lcRepairView(){
 document.addEventListener('visibilitychange',function(){if(!document.hidden){try{LC.cloud.checkConn&&LC.cloud.checkConn();}catch(e){}refreshNetStatus();setTimeout(lcRepairView,60);}});
 window.addEventListener('pageshow',function(e){setTimeout(lcRepairView,e&&e.persisted?0:80);});
 window.addEventListener('focus',function(){setTimeout(lcRepairView,120);});
-function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='multi')a.innerHTML=multiPage();if(page==='history')a.innerHTML=historyPage();if(page==='chat')a.innerHTML=chatPage();if(page==='procs')a.innerHTML=procsPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='reagents')a.innerHTML=reagentsPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);setTimeout(refreshNetStatus,0);}
-function home(){let cats=[...new Set(formulas.map(f=>f.cat))];return head('化验室工作台','常用检测计算集中管理，公式只保留一个标准入口。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="statrow"><div class="sm"><b>${formulas.length}</b><span>公式</span></div><div class="sm"><b>${history.length}</b><span>已算</span></div><div class="sm"><b>${formulas.filter(f=>f.custom).length}</b><span>自定义</span></div><div class="sm"><b id="homeNetVal" style="color:var(--green);font-size:15px">连接中</b><span>状态</span></div></div><div class="grid quick"><div class="card quickcard" onclick="go('calc')"><div class="quickicon">∑</div><div><b>开始计算</b><small>选择项目，输入参数并正算或反算</small></div></div><div class="card quickcard" onclick="go('molar')"><div class="quickicon">⚖</div><div><b>摩尔质量查询</b><small>查元素原子量、化合物分子量</small></div></div><div class="card quickcard" onclick="openFormula()"><div class="quickicon">＋</div><div><b>创建公式</b><small>按自己的检测方法新增公式</small></div></div><div class="card quickcard" onclick="go('procs')"><div class="quickicon">☰</div><div><b>我的规程</b><small>每一步怎么做、为什么这么做</small></div></div><div class="card quickcard" onclick="go('reagents')"><div class="quickicon">⚗</div><div><b>配药表</b><small>各种药剂怎么配，可搜索、可自己添加</small></div></div><div class="card quickcard" onclick="shareAppLink()"><div class="quickicon">↗</div><div><b>分享给同事</b><small>安卓装安装包，苹果浏览器直接用</small></div></div></div><div class="sectiontitle"><h2>最近使用的公式</h2><button class="btn small" onclick="go('library')">查看全部 →</button></div><div class="grid formula-grid">${formulas.slice(0,6).map(formulaCard).join('')}</div><div class="sectiontitle"><h2>最近计算记录</h2><button class="btn small" onclick="go('history')">全部记录 →</button></div>${history.length?`<div class="card tablewrap"><table><thead><tr><th>项目</th><th>结果</th><th>单位</th><th>时间</th></tr></thead><tbody>${history.slice(0,5).map(h=>`<tr><td>${esc(h.name)}</td><td><b>${esc(h.result)}</b></td><td>${esc(h.unit)}</td><td>${esc(h.time)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="card empty">还没有计算记录</div>`}`}
+function render(){let a=document.getElementById('app');if(page==='home')a.innerHTML=home();if(page==='library')a.innerHTML=library();if(page==='calc')a.innerHTML=calcPage();if(page==='molar')a.innerHTML=molarPage();if(page==='multi')a.innerHTML=multiPage();if(page==='history')a.innerHTML=historyPage();if(page==='chat')a.innerHTML=chatPage();if(page==='procs')a.innerHTML=procsPage();if(page==='settings')a.innerHTML=settingsPage();if(page==='reagents')a.innerHTML=reagentsPage();if(page==='feedback')a.innerHTML=feedbackPage();if(page==='molar')setTimeout(function(){molarLive&&molarLive();},0);if(page==='calc')setTimeout(function(){liveCalc&&liveCalc();},0);if(page==='feedback')setTimeout(function(){feedbackEnter&&feedbackEnter();},0);setTimeout(refreshNetStatus,0);}
+function home(){let cats=[...new Set(formulas.map(f=>f.cat))];return head('化验室工作台','常用检测计算集中管理，公式只保留一个标准入口。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="statrow"><div class="sm"><b>${formulas.length}</b><span>公式</span></div><div class="sm"><b>${history.length}</b><span>已算</span></div><div class="sm"><b>${formulas.filter(f=>f.custom).length}</b><span>自定义</span></div><div class="sm"><b id="homeNetVal" style="color:var(--green);font-size:15px">连接中</b><span>状态</span></div></div><div class="grid quick"><div class="card quickcard" onclick="go('calc')"><div class="quickicon">∑</div><div><b>开始计算</b><small>选择项目，输入参数并正算或反算</small></div></div><div class="card quickcard" onclick="go('molar')"><div class="quickicon">⚖</div><div><b>摩尔质量查询</b><small>查元素原子量、化合物分子量</small></div></div><div class="card quickcard" onclick="openFormula()"><div class="quickicon">＋</div><div><b>创建公式</b><small>按自己的检测方法新增公式</small></div></div><div class="card quickcard" onclick="go('procs')"><div class="quickicon">☰</div><div><b>我的规程</b><small>每一步怎么做、为什么这么做</small></div></div><div class="card quickcard" onclick="go('reagents')"><div class="quickicon">⚗</div><div><b>配药表</b><small>各种药剂怎么配，可搜索、可自己添加</small></div></div><div class="card quickcard fb-quick" onclick="go('feedback')"><div class="quickicon">✉</div><div><b>问题反馈</b><small>遇到 bug 或有建议，直接反馈给管理员</small></div></div><div class="card quickcard" onclick="shareAppLink()"><div class="quickicon">↗</div><div><b>分享给同事</b><small>安卓装安装包，苹果浏览器直接用</small></div></div></div><div class="sectiontitle"><h2>最近使用的公式</h2><button class="btn small" onclick="go('library')">查看全部 →</button></div><div class="grid formula-grid">${formulas.slice(0,6).map(formulaCard).join('')}</div><div class="sectiontitle"><h2>最近计算记录</h2><button class="btn small" onclick="go('history')">全部记录 →</button></div>${history.length?`<div class="card tablewrap"><table><thead><tr><th>项目</th><th>结果</th><th>单位</th><th>时间</th></tr></thead><tbody>${history.slice(0,5).map(h=>`<tr><td>${esc(h.name)}</td><td><b>${esc(h.result)}</b></td><td>${esc(h.unit)}</td><td>${esc(h.time)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="card empty">还没有计算记录</div>`}`}
 function formulaCard(f){return `<div class="fl-item" onclick="selectFormula('${escJs(f.id)}')"><div class="fl-main"><div class="fl-title">${esc(f.name)}<span class="tag">${esc(f.cat)}</span>${f.custom?'<span class="tag">自定义</span>':''}</div><div class="expr">${esc(f.expr)} ${esc(f.unit)}</div></div><button class="btn small" onclick="event.stopPropagation();editFormula('${escJs(f.id)}')">修改</button><span class="fl-arrow">›</span></div>`}
 function library(){let cats=['全部',...new Set(formulas.map(f=>f.cat))];return head('公式库','每个检测名称只显示一个公式。重复的历史参数不再拆成多条。',`<button class="btn primary" onclick="openFormula()">＋ 新增公式</button>`)+`<div class="toolbar"><input class="search" id="q" placeholder="搜索公式名称或变量…" oninput="filterLibrary()"></div><div class="tabs">${cats.map(c=>`<button class="tab ${category===c?'active':''}" onclick="setCat('${escJs(c)}')">${esc(c)}</button>`).join('')}</div><div class="grid formula-grid" id="formulaList">${formulas.filter(f=>category==='全部'||f.cat===category).map(formulaCard).join('')}</div>`}
 function setCat(c){category=c;render()}function filterLibrary(){let q=document.getElementById('q').value.toLowerCase();document.getElementById('formulaList').innerHTML=formulas.filter(f=>(category==='全部'||f.cat===category)&&(f.name+f.cat+f.expr+f.vars.map(v=>v[1]).join('')).toLowerCase().includes(q)).map(formulaCard).join('')||'<div class="empty">没有匹配的公式</div>'}
