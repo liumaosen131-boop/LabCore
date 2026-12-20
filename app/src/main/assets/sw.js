@@ -1,7 +1,7 @@
 /* 化验室计算器 离线缓存 Service Worker
    - 同源资源联网优先，但最多等 3.5 秒（脚本 6 秒），弱网/断网立即用本地缓存，避免一直卡在黑屏/白屏
    - 缓存版本升级时自动清掉旧缓存，核心 JS 全部预缓存，离线也能完整启动 */
-const CACHE = 'labcore-v4';
+const CACHE = 'labcore-v5';
 const ASSETS = [
   './',
   './index.html',

@@ -140,6 +140,32 @@ body{overscroll-behavior-y:contain}
 .rarrow{color:#9fb0c3;font-size:13px;flex:0 0 auto;padding-top:2px}
 .rbtns{display:flex;gap:6px;flex:0 0 auto}
 .rbtns .btn.small{padding:4px 8px;font-size:12px}
+</style><style id="ios-opt-css">
+/* 原文件多处 `font:... inherit` 是无效简写，会导致按钮/输入框回退浏览器默认字体；这里统一继承系统字体 */
+button,input,select,textarea{font-family:inherit}
+.btn{font-weight:600;font-size:13px;line-height:1.4}
+.btn.small{font-size:12px}
+/* iOS 网页版流畅度优化：16px 输入字号避免 Safari 聚焦自动放大；去掉大量阴影；触控即时反馈；离屏卡片跳过渲染 */
+@media(max-width:900px){
+  input,select,textarea{font-size:16px!important}
+  .card,.statrow .sm{box-shadow:0 1px 3px rgba(20,45,75,.05)}
+  .btn,.tab,.nav button,.mobilebar button,.quickcard,.pcard,.fl-item,.rcard,.kbdgrid button,.close,.ptop .back{touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+  .btn:active,.tab:active{background:#eef3f8}
+  .btn.primary:active{background:#1c62a8}
+  .quickcard:active,.pcard:active,.fl-item:active,.rcard:active{background:#f7fbff}
+  .btn,.tab{transition:background-color .08s ease,border-color .08s ease}
+  .tablewrap,.modal,.chatlist{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+  .rcard,.fl-item,.pcard{contain:layout style}
+  .kbdgrid button:active{background:#e6f0fb}
+  .formula{transition:none}
+  .formula:hover{transform:none}
+}
+@supports (content-visibility:auto){
+  .rcard,.fl-item{content-visibility:auto;contain-intrinsic-size:auto 72px}
+}
+@supports (height:100dvh){
+  .chatlist{height:calc(100dvh - 300px)}
+}
 </style></head><body><div class="shell"><aside class="side"><div class="brand"><div class="logo">森</div><div><strong>化验室计算器</strong><small>化验室智能计算平台</small></div></div><div class="navlabel">工作台</div><nav class="nav"><button class="active" data-page="home"><span class="ico">▦</span>总览主页</button><button data-page="calc"><span class="ico">∑</span>计算工作台</button><button data-page="library"><span class="ico">▤</span>公式库</button><button data-page="procs"><span class="ico">☰</span>我的规程</button><button data-page="molar"><span class="ico">⚖</span>摩尔质量</button><button data-page="history"><span class="ico">◷</span>计算记录</button><button data-page="chat"><span class="ico">聊</span>公共大厅</button></nav><div class="navlabel">管理</div><nav class="nav"><button data-page="settings"><span class="ico">⚙</span>数据与设置</button></nav><div class="sidefoot">离线计算 · 本机保存<br>化验室计算器 · V2.0</div></aside><main class="main"><header class="top"><div class="crumb" id="crumb">工作台 / 总览主页</div><div class="status"><i class="dot"></i><span>正在连接云端…</span></div></header><div class="content" id="app"></div></main></div><nav class="mobilebar"><button class="active" data-page="home"><span>▦</span>主页</button><button data-page="calc"><span>∑</span>计算</button><button data-page="library"><span>▤</span>公式库</button><button data-page="procs"><span>☰</span>规程</button><button data-page="molar"><span>⚖</span>分子量</button><button data-page="history"><span>◷</span>记录</button><button data-page="chat"><span>聊</span>大厅</button><button data-page="settings"><span>⚙</span>设置</button></nav>
 <div class="modalback" id="modal"><div class="modal"><div class="modalhead"><h2 id="modalTitle">新增公式</h2><button class="close" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
 <script src="reagents.js"></script>
@@ -260,8 +286,8 @@ function lcPushPage(prev,next){
   window.LC_stack.push(prev);
   if(window.LC_stack.length>40)window.LC_stack.shift();
 }
-function go(p){try{flushRec();}catch(e){}try{kbdHide(true);}catch(e){}var lcPrev=page;page=p;if(p!==lcPrev)lcPushPage(lcPrev,p);var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',calc:'计算工作台',multi:'多组计算',library:'公式库',procs:'我的规程',molar:'摩尔质量',history:'计算记录',chat:'公共大厅',settings:'数据与设置',reagents:'配药表'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);if(p==='history')historyLimit=200;try{if(p==='procs')procOpen='';}catch(e){}render();try{if(p==='chat')chatStart();else chatStop();}catch(e){}}
-document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));
+function go(p){try{flushRec();}catch(e){}try{kbdHide(true);}catch(e){}if(p==='reagents'){try{reagentShown=30;}catch(e){}}var lcPrev=page;page=p;if(p!==lcPrev)lcPushPage(lcPrev,p);var key=p==='multi'?'calc':p;document.querySelectorAll('[data-page]').forEach(function(b){b.classList.toggle('active',b.dataset.page===key)});var names={home:'总览主页',calc:'计算工作台',multi:'多组计算',library:'公式库',procs:'我的规程',molar:'摩尔质量',history:'计算记录',chat:'公共大厅',settings:'数据与设置',reagents:'配药表'};document.getElementById('crumb').textContent='工作台 / '+(names[p]||p);if(p==='history')historyLimit=50;try{if(p==='procs')procOpen='';}catch(e){}render();try{window.scrollTo(0,0);}catch(e){}try{if(p==='chat')chatStart();else chatStop();}catch(e){}}
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>{if(page===b.dataset.page){try{window.scrollTo(0,0);}catch(e){}return;}go(b.dataset.page);}));
 function head(title,sub,actions=''){return `<div class="pagehead"><div><h1>${title}</h1><div class="sub">${sub}</div></div><div class="toolbar">${actions}</div></div>`}
 /* ---------------- 摩尔质量 ---------------- */
 const AW={H:1.008,He:4.0026,Li:6.94,Be:9.0122,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998,Ne:20.180,Na:22.990,Mg:24.305,Al:26.982,Si:28.085,P:30.974,S:32.06,Cl:35.453,Ar:39.948,K:39.098,Ca:40.078,Sc:44.956,Ti:47.867,V:50.942,Cr:51.996,Mn:54.938,Fe:55.845,Co:58.933,Ni:58.693,Cu:63.546,Zn:65.38,Ga:69.723,Ge:72.630,As:74.922,Se:78.971,Br:79.904,Kr:83.798,Rb:85.468,Sr:87.62,Y:88.906,Zr:91.224,Nb:92.906,Mo:95.95,Tc:98,Ru:101.07,Rh:102.91,Pd:106.42,Ag:107.87,Cd:112.41,In:114.82,Sn:118.71,Sb:121.76,Te:127.60,I:126.90,Xe:131.29,Cs:132.91,Ba:137.33,La:138.91,Ce:140.12,Pr:140.91,Nd:144.24,Pm:145,Sm:150.36,Eu:151.96,Gd:157.25,Tb:158.93,Dy:162.50,Ho:164.93,Er:167.26,Tm:168.93,Yb:173.05,Lu:174.97,Hf:178.49,Ta:180.95,W:183.84,Re:186.21,Os:190.23,Ir:192.22,Pt:195.08,Au:196.97,Hg:200.59,Tl:204.38,Pb:207.2,Bi:208.98,Po:209,At:210,Rn:222,Fr:223,Ra:226,Ac:227,Th:232.04,Pa:231.04,U:238.03,Np:237,Pu:244,Am:243,Cm:247,Bk:247,Cf:251,Es:252,Fm:257,Md:258,No:259,Lr:266,Rf:267,Db:268,Sg:269,Bh:270,Hs:269,Mt:278,Ds:281,Rg:282,Cn:285,Nh:286,Fl:289,Mc:290,Lv:293,Ts:294,Og:294};
@@ -1091,19 +1117,19 @@ function mRecord(f,row,val,vals){
   }
   function ensure(el){
     if(!el||!el.getBoundingClientRect)return;
-    try{el.scrollIntoView({block:'center'});}catch(e){try{el.scrollIntoView();}catch(e2){}}
-    var r=el.getBoundingClientRect();
-    var padTop=76,padBottom=96;
-    if(r.top<visTop()+padTop){
-      window.scrollBy(0,r.top-(visTop()+padTop));
-    }else if(r.bottom>visBottom()-padBottom){
-      window.scrollBy(0,r.bottom-(visBottom()-padBottom));
-    }
+    try{
+      var padTop=76,padBottom=96,top=visTop(),bottom=visBottom();
+      var r=el.getBoundingClientRect();
+      if(r.top>=top+padTop&&r.bottom<=bottom-padBottom)return;  // 已在可见区就不再滚动（旧版无条件 scrollIntoView 居中，一聚焦就跳屏）
+      if(r.bottom>bottom-padBottom)window.scrollBy(0,r.bottom-(bottom-padBottom)+12);
+      else if(r.top<top+padTop)window.scrollBy(0,r.top-(top+padTop)-12);
+    }catch(e){}
   }
   var last=null;
   document.addEventListener('focusin',function(e){
     var el=e.target;
     if(!el||!el.tagName||!/^(INPUT|SELECT|TEXTAREA)$/.test(el.tagName))return;
+    if(el.dataset&&el.dataset.kbd==='1')return; // 自带数字键盘的只读框不走原生键盘定位，否则会重复滚动、触发 safari 聚焦放大和跳屏
     last=el;
     document.body.classList.add('kb-open');
     setTimeout(function(){ensure(el);},260);
@@ -1118,7 +1144,7 @@ function mRecord(f,row,val,vals){
   if(window.visualViewport){
     window.visualViewport.addEventListener('resize',function(){
       var a=document.activeElement;
-      if(a&&last===a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName||''))setTimeout(function(){ensure(a);},140);
+      if(a&&last===a&&!(a.dataset&&a.dataset.kbd==='1')&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName||''))setTimeout(function(){ensure(a);},140);
     });
   }
 })();
@@ -1138,6 +1164,17 @@ function kbdBuild(){
   document.body.appendChild(d);
   kbdEl=d;
 }
+var kbdMetrics={h:0,mh:0};
+function kbdLayout(){
+  if(!kbdEl)return;
+  try{
+    var mb=document.querySelector('.mobilebar');
+    kbdMetrics.mh=mb?Math.round(mb.getBoundingClientRect().height):0;
+    kbdEl.style.bottom=kbdMetrics.mh+'px';
+    kbdMetrics.h=kbdEl.offsetHeight||280;
+    document.body.style.paddingBottom=(kbdMetrics.h+kbdMetrics.mh+12)+'px';
+  }catch(e){}
+}
 function kbdShow(el){
   kbdBuild();
   kbdTarget=el;
@@ -1148,35 +1185,27 @@ function kbdShow(el){
   kbdLayout();
   var lb=document.getElementById('kbdLabel');
   if(lb){var f=el.closest&&el.closest('.field');var t=f&&f.querySelector('label');lb.textContent=t?t.textContent:'输入数字';}
-  setTimeout(function(){kbdEnsure(el);},60);
-  setTimeout(function(){kbdEnsure(el);},240);
+  var keep=function(){kbdKeepVisible(el,true);};
+  if(window.requestAnimationFrame)requestAnimationFrame(keep);else setTimeout(keep,30);
+  setTimeout(keep,200);
 }
-function kbdLayout(){
-  if(!kbdEl)return;
-  try{
-    var mb=document.querySelector('.mobilebar');
-    var mh=mb?Math.round(mb.getBoundingClientRect().height):0;
-    kbdEl.style.bottom=mh+'px';
-    document.body.style.paddingBottom=(kbdEl.offsetHeight+mh+12)+'px';
-  }catch(e){}
-}
-function kbdEnsure(el){
+// 只读位置判断，不再每次按键都重新量键盘尺寸、强制 scrollIntoView 居中（旧写法每按一位都滚屏，苹果上明显发跳）
+function kbdKeepVisible(el,full){
   if(!el||!el.getBoundingClientRect)return;
-  kbdLayout();
-  try{el.scrollIntoView({block:'center'});}catch(e){}
-  var r=el.getBoundingClientRect();
-  var mb=document.querySelector('.mobilebar');
-  var mh=mb?Math.round(mb.getBoundingClientRect().height):0;
-  var kbH=kbdEl?kbdEl.offsetHeight:280;
-  var limit=window.innerHeight-kbH-mh-20;
-  if(r.bottom>limit)window.scrollBy(0,r.bottom-limit+24);
-  if(r.top<80)window.scrollBy(0,r.top-80);
+  try{
+    var kbH=kbdMetrics.h||280,mh=kbdMetrics.mh||0;
+    var limit=window.innerHeight-kbH-mh-18;
+    var r=el.getBoundingClientRect();
+    if(r.bottom>limit){var d=r.bottom-limit+12;window.scrollBy(0,full?d:Math.min(d,140));}
+    else if(r.top<72)window.scrollBy(0,r.top-80);
+  }catch(e){}
 }
 function kbdHide(force){
   if(!force&&Date.now()-kbdShownAt<600)return;
   if(kbdEl){kbdEl.style.display='none';kbdEl.style.bottom='';}
   document.body.style.paddingBottom='';
   document.body.classList.remove('kbd-open');
+  kbdMetrics.h=0;kbdMetrics.mh=0;
   kbdTarget=null;
 }
 function kbdPress(v){
@@ -1191,7 +1220,6 @@ function kbdPress(v){
   else{cur=(fresh?'':cur)+v;el.dataset.fresh='0';}
   el.value=cur;
   el.dispatchEvent(new Event('input',{bubbles:true}));
-  kbdEnsure(el);
 }
 // 只有「点一下」才唤起键盘：手指在滑屏时抬起不弹，避免误触
 var tapState=null;
@@ -1661,7 +1689,7 @@ function recordCalc(f,vals,val){
 function doCalc(id){let f=formulas.find(x=>x.id===id);try{let vals=readVals(f),val=calcExpr(f.expr,vals);showResult(val,f.unit,'计算完成');history.unshift({name:f.name,result:fmt(val),unit:f.unit,time:nowText(),expr:f.expr,fid:f.id,params:f.vars.map(v=>[v[1],String(vals[v[0]]??'')])});history=history.slice(0,HISTORY_CAP);saveHistory();document.getElementById('calcResult').innerHTML=`<div class="result"><small>计算结果 · ${esc(f.unit)}</small><strong>${fmt(val)}</strong><small>结果已保存到本机历史记录</small></div>`}catch(e){document.getElementById('calcResult').innerHTML=`<div class="hint" style="color:var(--red)">${esc(e.message)}</div>`}}
 function reverseCalc(id){let f=formulas.find(x=>x.id===id);let body=`<div class="field"><label>需要反算的参数</label><select id="revKey">${f.vars.map(v=>`<option value="${esc(v[0])}">${esc(v[1])}（${esc(v[0])}）</option>`).join('')}</select></div><div class="field" style="margin-top:12px"><label>已知目标结果（${esc(f.unit)}）</label><input id="revTarget" type="number" step="any" placeholder="输入已知检测结果"></div><div class="hint">其他变量使用计算页面当前填写的数值。请先填写所有已知参数。</div><button class="btn primary" style="margin-top:10px" onclick="solveReverse('${escJs(id)}')">开始反算</button><div id="revOut"></div>`;openModal('反算参数',body)}function solveReverse(id){let f=formulas.find(x=>x.id===id);try{let vals=readVals(f),key=document.getElementById('revKey').value,target=Number(document.getElementById('revTarget').value);if(!Number.isFinite(target))throw Error('请输入目标结果');let x=solve(f.expr,vals,key,target);document.getElementById('revOut').innerHTML=`<div class="result"><small>反算结果 · ${esc(key)}</small><strong>${fmt(x)}</strong></div>`;history.unshift({name:f.name+'（反算'+key+'）',result:fmt(x),unit:f.vars.find(v=>v[0]===key)?.[1]||'',time:nowText(),expr:f.expr,fid:f.id,params:[]});saveHistory()}catch(e){document.getElementById('revOut').innerHTML=`<div class="hint" style="color:var(--red)">${esc(e.message)}</div>`}}
 function showResult(v,u,t){return `<div class="result"><small>${esc(t)} · ${esc(u)}</small><strong>${fmt(v)}</strong></div>`}
-var historyLimit=200;function moreHistory(){historyLimit+=200;render();}function historyPage(){var list=history.slice(0,historyLimit);var rest=history.length-list.length;var rows=list.map(function(h){return '<tr><td>'+esc(h.name)+'</td><td><b>'+esc(h.result)+'</b>'+(h.unit?' <span class="muted" style="font-size:11px">'+esc(h.unit)+'</span>':'')+'</td><td class="nowrap" style="font-size:12px;color:#64748b">'+esc(shortTime(h.time))+'</td></tr>';}).join('');return head('计算记录','本机保存最近计算结果，可导出留档。','<button class="btn" onclick="exportHistory()">导出记录</button><button class="btn danger" onclick="clearHistory()">清空记录</button>')+(history.length?'<div class="card tablewrap"><table><thead><tr><th>检测项目</th><th>结果</th><th>时间</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(rest>0?'<button class="btn" style="margin-top:10px;width:100%" onclick="moreHistory()">显示更多（还有 '+rest+' 条）</button>':'<div class="hint" style="text-align:center;margin-top:8px">共 '+history.length+' 条</div>'):'<div class="card empty">暂无计算记录</div>')}
+var historyLimit=50;function moreHistory(){historyLimit+=100;render();}function historyPage(){var list=history.slice(0,historyLimit);var rest=history.length-list.length;var rows=list.map(function(h){return '<tr><td>'+esc(h.name)+'</td><td><b>'+esc(h.result)+'</b>'+(h.unit?' <span class="muted" style="font-size:11px">'+esc(h.unit)+'</span>':'')+'</td><td class="nowrap" style="font-size:12px;color:#64748b">'+esc(shortTime(h.time))+'</td></tr>';}).join('');return head('计算记录','本机保存最近计算结果，可导出留档。','<button class="btn" onclick="exportHistory()">导出记录</button><button class="btn danger" onclick="clearHistory()">清空记录</button>')+(history.length?'<div class="card tablewrap"><table><thead><tr><th>检测项目</th><th>结果</th><th>时间</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+(rest>0?'<button class="btn" style="margin-top:10px;width:100%" onclick="moreHistory()">显示更多（还有 '+rest+' 条）</button>':'<div class="hint" style="text-align:center;margin-top:8px">共 '+history.length+' 条</div>'):'<div class="card empty">暂无计算记录</div>')}
 function deviceLabel(){
   try{ if(window.LabCoreBridge&&window.LabCoreBridge.deviceInfo){ var d=String(window.LabCoreBridge.deviceInfo()||''); if(d)return d; } }catch(e){}
   var ua=navigator.userAgent||'';
@@ -1730,7 +1758,7 @@ function builtinReagents(){return (typeof REAGENTS!=='undefined'&&Array.isArray(
 function allReagents(){return builtinReagents().concat(customReagents);}
 function isCloudReagentAdmin(){try{return !!(window.LC&&LC.cloud&&LC.cloud.isAdmin&&LC.cloud.isAdmin());}catch(e){return false;}}
 function reagentCats(){var a=[];allReagents().forEach(function(r){if(a.indexOf(r.cat)<0)a.push(r.cat);});return a;}
-function setReagentCat(c){reagentCat=c;reagentOpen={};render();}
+function setReagentCat(c){reagentCat=c;reagentShown=30;reagentOpen={};render();}
 function reagentFiltered(){
   var q=String(reagentQuery||'').trim().toLowerCase();
   var all=allReagents();
@@ -1787,22 +1815,27 @@ function adminSubsHtml(){
       +'</div>';
   }).join('');
 }
+var reagentShown=30,reagentSearchTimer=null;
+function reagentMore(){reagentShown+=40;renderReagentList();}
+function reagentSearchInput(v){reagentQuery=v;reagentShown=30;if(reagentSearchTimer)clearTimeout(reagentSearchTimer);reagentSearchTimer=setTimeout(function(){reagentSearchTimer=null;renderReagentList();},90);}
+function reagentMoreHtml(total){if(total<=reagentShown)return '';return '<div style="text-align:center;margin:14px 0 8px"><button class="btn" onclick="reagentMore()">显示更多（还有 '+(total-reagentShown)+' 条）</button></div>';}
 function reagentListHtml(){
-  var list=reagentFiltered();
+  var list=reagentFiltered(),total=list.length;
   if(reagentCat==='待审核'&&!String(reagentQuery||'').trim()){
     var pc=adminReagentSubs.filter(function(x){return x.status==='pending';}).length;
     return '<div class="sectiontitle"><h2>同事提交的配方</h2><span class="muted">待审核 '+pc+' 条</span></div>'+adminSubsHtml();
   }
-  if(!list.length)return '<div class="card empty">没有找到匹配的药剂。点右上角「＋ 新增药剂」可以自己添加配方。</div>';
+  if(!total)return '<div class="card empty">没有找到匹配的药剂。点右上角「＋ 新增药剂」可以自己添加配方。</div>';
+  var shownList=list.slice(0,reagentShown),more=reagentMoreHtml(total);
   if(String(reagentQuery||'').trim()){
-    return '<div class="sectiontitle"><h2>搜索结果</h2><span class="muted">共 '+list.length+' 条</span></div>'+list.map(reagentCard).join('');
+    return '<div class="sectiontitle"><h2>搜索结果</h2><span class="muted">共 '+total+' 条</span></div>'+shownList.map(reagentCard).join('')+more;
   }
   if(reagentCat!=='全部'){
-    return '<div class="sectiontitle"><h2>'+(reagentCat==='我的配方'?'我的配方':esc(reagentCat))+'</h2><span class="muted">'+list.length+' 条</span></div>'+list.map(reagentCard).join('');
+    return '<div class="sectiontitle"><h2>'+(reagentCat==='我的配方'?'我的配方':esc(reagentCat))+'</h2><span class="muted">'+total+' 条</span></div>'+shownList.map(reagentCard).join('')+more;
   }
   var groups=[],map={};
-  list.forEach(function(r){if(!map[r.cat]){map[r.cat]=[];groups.push(r.cat);}map[r.cat].push(r);});
-  return groups.map(function(c){var arr=map[c];return '<div class="sectiontitle"><h2>'+esc(c)+'</h2><span class="muted">'+arr.length+' 条</span></div>'+arr.map(reagentCard).join('');}).join('');
+  shownList.forEach(function(r){if(!map[r.cat]){map[r.cat]=[];groups.push(r.cat);}map[r.cat].push(r);});
+  return groups.map(function(c){var arr=map[c];return '<div class="sectiontitle"><h2>'+esc(c)+'</h2><span class="muted">'+arr.length+' 条</span></div>'+arr.map(reagentCard).join('');}).join('')+more;
 }
 function renderReagentList(){var el=document.getElementById('reagentList');if(el)el.innerHTML=reagentListHtml();}
 function toggleReagent(id){reagentOpen[id]=!reagentOpen[id];renderReagentList();}
@@ -1824,7 +1857,7 @@ function reagentsPage(){
     setTimeout(function(){try{if(page==='reagents'&&window.LC&&LC.cloud&&LC.cloud.syncReagents)LC.cloud.syncReagents(true);}catch(e){}},150);
   }
   var html=head('配药表','实验室常用药剂配制方法，共 '+total+' 条，可搜索；自己的配方随时添加和修改。','<button class="btn primary" onclick="openReagent()">＋ 新增药剂</button>')
-   +'<div style="display:flex;gap:8px;align-items:center"><input class="search" id="rq" style="flex:1;min-width:0;width:auto" placeholder="搜索药剂名称、浓度或配制方法…" value="'+esc(reagentQuery)+'" oninput="reagentQuery=this.value;renderReagentList()"><button class="btn" onclick="LC.cloud.syncReagents()">云端更新</button></div>'
+   +'<div style="display:flex;gap:8px;align-items:center"><input class="search" id="rq" style="flex:1;min-width:0;width:auto" placeholder="搜索药剂名称、浓度或配制方法…" value="'+esc(reagentQuery)+'" oninput="reagentSearchInput(this.value)"><button class="btn" onclick="LC.cloud.syncReagents()">云端更新</button></div>'
    +'<div class="hint" id="reagentSyncTip" style="margin:8px 0 0">'+esc(tip)+'</div>'
    +'<div class="tabs rcats">'+cats.map(function(c){var lab=c==='待审核'?('待审核'+(pendingCount?' ('+pendingCount+')':'')):c;return '<button class="tab'+(c===reagentCat?' active':'')+'" onclick="setReagentCat(\''+escJs(c)+'\')">'+esc(lab)+'</button>';}).join('')+'</div>'
    +'<div id="reagentList">'+reagentListHtml()+'</div>';

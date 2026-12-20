@@ -88,8 +88,15 @@
     try { if (typeof save === 'function') { save(); return; } } catch (e) { /* 忽略 */ }
     writeList(LS_HISTORY, localHistory());
   }
-  function repaint() {
-    try { if (typeof render === 'function') render(); } catch (e) { /* 忽略 */ }
+  function repaint(force) {
+    // 后台同步/合并完历史时，用户可能正在计算、多组录入、规程、查摩尔质量或聊天：
+    // 只在非输入页面或强制刷新时才整页重绘，避免同步回来把正在输入的界面冲掉造成卡顿和失焦
+    try {
+      var cur = '';
+      try { cur = page; } catch (e) { cur = ''; }
+      var busy = cur === 'calc' || cur === 'multi' || cur === 'molar' || cur === 'procs' || cur === 'chat';
+      if (force || !busy) { if (typeof render === 'function') render(); }
+    } catch (e) { /* 忽略 */ }
     // 主程序重绘会把注入的云卡片冲掉，设置页、公式库页要补回来
     try {
       var stamp = document.querySelector('[data-page="settings"].active');
@@ -289,7 +296,8 @@
     });
     if (dirty) {
       mine.sort(function (a, b) { return (b.updated_at || 0) - (a.updated_at || 0); });
-      if (mine.length > 3000) mine.length = 3000;
+      var cap = (typeof HISTORY_CAP !== 'undefined' ? HISTORY_CAP : 2000);
+      if (mine.length > cap) mine.length = cap;
       commit(); repaint();
     }
   }
@@ -906,7 +914,7 @@
         if (g) g.remove();
         clearAuthLost();
         addNav();
-        repaint();
+        repaint(true);
         toast('欢迎，' + (res.user.name || res.user.username));
         syncNow({ silent: true });
         loadLibrary(true);
@@ -1111,7 +1119,7 @@
         source: '团队库' + (f.updater ? ' · ' + f.updater : '')
       });
       if (typeof save === 'function') save();
-      repaint();
+      repaint(true);
       toast('已添加到本机公式库');
       renderLibrary();
     } catch (e) { toast('添加失败：' + e.message); }
@@ -1132,7 +1140,7 @@
       target.source = '团队库' + (f.updater ? ' · ' + f.updater : '');
       target.updated_at = Date.now();
       if (typeof save === 'function') save();
-      repaint();
+      repaint(true);
       toast('已更新为团队库版本');
     } catch (e) { toast('更新失败：' + e.message); }
   }
